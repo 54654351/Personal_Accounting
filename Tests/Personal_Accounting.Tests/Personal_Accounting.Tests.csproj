@@ -25,6 +25,7 @@
     <Compile Include="..\..\Personal_Accounting\Models\Enums.cs" Link="Sources\Enums.cs" />
     <Compile Include="..\..\Personal_Accounting\Models\Entities.cs" Link="Sources\Entities.cs" />
     <Compile Include="..\..\Personal_Accounting\Utilities\ChineseNumber.cs" Link="Sources\ChineseNumber.cs" />
+    <Compile Include="..\..\Personal_Accounting\Utilities\LunarHelper.cs" Link="Sources\LunarHelper.cs" />
     <Compile Include="..\..\Personal_Accounting\Utilities\RecurringDateRules.cs" Link="Sources\RecurringDateRules.cs" />
     <Compile Include="..\..\Personal_Accounting\Services\BillFileService.cs" Link="Sources\BillFileService.cs" />
   </ItemGroup>

@@ -174,6 +174,9 @@
 
     <!-- 通用工具图标 -->
     <FontImageSource x:Key="IconMoreVert" Glyph="{x:Static fonts:FluentUI.more_vertical_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconChevronLeftSmall" Glyph="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontFamily="FluentUI" Size="16" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconDragSmall" Glyph="{x:Static fonts:FluentUI.line_horizontal_3_20_regular}" FontFamily="FluentUI" Size="13" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconCalendarAdd" Glyph="{x:Static fonts:FluentUI.calendar_add_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource Primary}" />
     <FontImageSource x:Key="IconMoreHoriz" Glyph="{x:Static fonts:FluentUI.more_horizontal_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
     <FontImageSource x:Key="IconDelete" Glyph="{x:Static fonts:FluentUI.delete_24_regular}" FontFamily="FluentUI" Size="20" Color="#E55C5C" />
     <FontImageSource x:Key="IconEdit" Glyph="{x:Static fonts:FluentUI.edit_24_regular}" FontFamily="FluentUI" Size="20" Color="{StaticResource TextSecondary}" />

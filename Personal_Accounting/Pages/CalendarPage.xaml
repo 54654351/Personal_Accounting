@@ -12,185 +12,163 @@
 
     <Grid>
         <ScrollView>
-            <VerticalStackLayout Padding="16,10,16,100" Spacing="12">
+            <VerticalStackLayout Padding="16,4,16,104" Spacing="0">
 
-                <!-- 月份切换 -->
-                <Border Style="{StaticResource Card}" Padding="8">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Border Style="{StaticResource IconButton}">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding PrevMonthCommand}" />
-                            </Border.GestureRecognizers>
-                            <Label
-                                Style="{StaticResource GlyphLabel}"
-                                Text="{x:Static fonts:FluentUI.chevron_left_24_regular}"
-                                FontSize="16" />
-                        </Border>
+                <!-- ===== 顶部：月份 + 回到今天 + 记账 + 更多 ===== -->
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10" Margin="2,2,0,6">
+                    <Label
+                        Text="{Binding MonthTitle}"
+                        FontSize="21"
+                        FontAttributes="Bold"
+                        VerticalTextAlignment="Center"
+                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+
+                    <Border
+                        Grid.Column="1"
+                        WidthRequest="28"
+                        HeightRequest="28"
+                        BackgroundColor="Transparent"
+                        StrokeThickness="0"
+                        VerticalOptions="Center">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding GoTodayCommand}" />
+                        </Border.GestureRecognizers>
                         <Label
-                            Grid.Column="1"
-                            Text="{Binding MonthTitle}"
-                            FontSize="17"
-                            FontAttributes="Bold"
-                            HorizontalTextAlignment="Center"
-                            VerticalTextAlignment="Center"
-                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                        <Border Grid.Column="2" Style="{StaticResource IconButton}">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding NextMonthCommand}" />
-                            </Border.GestureRecognizers>
-                            <Label
-                                Style="{StaticResource GlyphLabel}"
-                                Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
-                                FontSize="16" />
-                        </Border>
-                    </Grid>
-                </Border>
+                            Style="{StaticResource GlyphLabel}"
+                            Text="{x:Static fonts:FluentUI.calendar_arrow_counterclockwise_20_regular}"
+                            FontSize="18"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </Border>
 
-                <!-- 日历 -->
-                <Border Style="{StaticResource Card}" Padding="8,10">
-                    <VerticalStackLayout Spacing="2">
-                        <Grid ColumnDefinitions="*,*,*,*,*,*,*" Margin="0,0,0,4">
-                            <Label Style="{StaticResource MutedLabel}" Text="一" HorizontalTextAlignment="Center" />
-                            <Label Grid.Column="1" Style="{StaticResource MutedLabel}" Text="二" HorizontalTextAlignment="Center" />
-                            <Label Grid.Column="2" Style="{StaticResource MutedLabel}" Text="三" HorizontalTextAlignment="Center" />
-                            <Label Grid.Column="3" Style="{StaticResource MutedLabel}" Text="四" HorizontalTextAlignment="Center" />
-                            <Label Grid.Column="4" Style="{StaticResource MutedLabel}" Text="五" HorizontalTextAlignment="Center" />
-                            <Label Grid.Column="5" Style="{StaticResource MutedLabel}" Text="六" HorizontalTextAlignment="Center" />
-                            <Label Grid.Column="6" Style="{StaticResource MutedLabel}" Text="日" HorizontalTextAlignment="Center" />
-                        </Grid>
+                    <ImageButton
+                        Grid.Column="3"
+                        Source="{StaticResource IconCalendarAdd}"
+                        Aspect="AspectFit"
+                        WidthRequest="30"
+                        HeightRequest="30"
+                        Padding="4"
+                        BackgroundColor="Transparent"
+                        Clicked="OnAddClicked"
+                        VerticalOptions="Center" />
 
-                        <CollectionView
-                            x:Name="DaysView"
-                            ItemsSource="{Binding Days}"
-                            HeightRequest="396"
-                            SelectionMode="None"
-                            ItemSizingStrategy="MeasureFirstItem"
-                            BackgroundColor="Transparent">
-                            <CollectionView.ItemsLayout>
-                                <GridItemsLayout Orientation="Vertical" Span="7" HorizontalItemSpacing="2" VerticalItemSpacing="2" />
-                            </CollectionView.ItemsLayout>
-                            <CollectionView.ItemTemplate>
-                                <DataTemplate x:DataType="models:CalendarDay">
+                    <ImageButton
+                        Grid.Column="4"
+                        Source="{StaticResource IconMoreVert}"
+                        Aspect="AspectFit"
+                        WidthRequest="30"
+                        HeightRequest="30"
+                        Padding="4"
+                        BackgroundColor="Transparent"
+                        Clicked="OnMoreTapped"
+                        VerticalOptions="Center" />
+                </Grid>
+
+                <!-- ===== 星期表头（周日起） ===== -->
+                <Grid ColumnDefinitions="*,*,*,*,*,*,*" Margin="0,2,0,2">
+                    <Label Style="{StaticResource MutedLabel}" Text="日" HorizontalTextAlignment="Center" />
+                    <Label Grid.Column="1" Style="{StaticResource MutedLabel}" Text="一" HorizontalTextAlignment="Center" />
+                    <Label Grid.Column="2" Style="{StaticResource MutedLabel}" Text="二" HorizontalTextAlignment="Center" />
+                    <Label Grid.Column="3" Style="{StaticResource MutedLabel}" Text="三" HorizontalTextAlignment="Center" />
+                    <Label Grid.Column="4" Style="{StaticResource MutedLabel}" Text="四" HorizontalTextAlignment="Center" />
+                    <Label Grid.Column="5" Style="{StaticResource MutedLabel}" Text="五" HorizontalTextAlignment="Center" />
+                    <Label Grid.Column="6" Style="{StaticResource MutedLabel}" Text="六" HorizontalTextAlignment="Center" />
+                </Grid>
+
+                <!-- ===== 日期格子：42 个控件只在首次创建，翻月/选中只更新数据 ===== -->
+                <Grid
+                    x:Name="DaysGrid"
+                    ColumnDefinitions="*,*,*,*,*,*,*"
+                    RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+                    RowSpacing="2"
+                    Margin="0,4,0,0">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnGridTapped" />
+                        <SwipeGestureRecognizer Direction="Left" Swiped="OnSwipeLeft" />
+                        <SwipeGestureRecognizer Direction="Right" Swiped="OnSwipeRight" />
+                    </Grid.GestureRecognizers>
+                </Grid>
+
+                <!-- ===== 当日汇总 ===== -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="6,12,6,10">
+                    <Label
+                        Text="{Binding LunarText}"
+                        FontSize="14"
+                        VerticalTextAlignment="Center"
+                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    <HorizontalStackLayout Grid.Column="2" Spacing="12" VerticalOptions="Center">
+                        <Label
+                            Text="{Binding IncomeSummaryText}"
+                            FontSize="12"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label
+                            Text="{Binding ExpenseSummaryText}"
+                            FontSize="12"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label
+                            Text="{Binding BalanceSummaryText}"
+                            FontSize="12"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </HorizontalStackLayout>
+                </Grid>
+
+                <!-- ===== 当日明细 ===== -->
+                <Border Style="{StaticResource Card}" Padding="14,6" IsVisible="{Binding HasDayRecords}">
+                    <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding DayItems}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:TransactionItem">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,10">
                                     <Border
-                                        BackgroundColor="{Binding BackgroundColor}"
+                                        WidthRequest="38"
+                                        HeightRequest="38"
+                                        VerticalOptions="Center"
                                         StrokeThickness="0"
-                                        HeightRequest="62">
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}">
                                         <Border.StrokeShape>
-                                            <RoundRectangle CornerRadius="10" />
+                                            <RoundRectangle CornerRadius="19" />
                                         </Border.StrokeShape>
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer Tapped="OnDayTapped" />
-                                        </Border.GestureRecognizers>
-                                        <VerticalStackLayout Padding="0,4" Spacing="0" VerticalOptions="Center">
-                                            <Label
-                                                Text="{Binding DayText}"
-                                                FontSize="13"
-                                                FontAttributes="Bold"
-                                                HorizontalTextAlignment="Center"
-                                                TextColor="{Binding DayColor}" />
-                                            <Label
-                                                Text="{Binding SubText}"
-                                                FontSize="8"
-                                                HorizontalTextAlignment="Center"
-                                                TextColor="{Binding SubColor}" />
-                                            <Label
-                                                Text="{Binding ExpenseText}"
-                                                FontSize="8"
-                                                HorizontalTextAlignment="Center"
-                                                TextColor="{Binding ExpenseColor}"
-                                                IsVisible="{Binding HasExpense}" />
-                                            <Label
-                                                Text="{Binding IncomeText}"
-                                                FontSize="8"
-                                                HorizontalTextAlignment="Center"
-                                                TextColor="{Binding IncomeColor}"
-                                                IsVisible="{Binding HasIncome}" />
-                                        </VerticalStackLayout>
-                                    </Border>
-                                </DataTemplate>
-                            </CollectionView.ItemTemplate>
-                        </CollectionView>
-                    </VerticalStackLayout>
-                </Border>
-
-                <!-- 当日明细 -->
-                <Border Style="{StaticResource Card}">
-                    <VerticalStackLayout Spacing="10">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <Label
-                                Text="{Binding SelectedDateText}"
-                                FontSize="15"
-                                FontAttributes="Bold"
-                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                            <Label
-                                Grid.Column="1"
-                                Text="{Binding DayIncomeText}"
-                                FontSize="12"
-                                TextColor="{StaticResource IncomeColor}"
-                                IsVisible="{Binding HasDayIncome}" />
-                            <Label
-                                Grid.Column="2"
-                                Text="{Binding DayExpenseText}"
-                                FontSize="12"
-                                TextColor="{StaticResource ExpenseColor}"
-                                IsVisible="{Binding HasDayExpense}" />
-                        </Grid>
-
-                        <BoxView Style="{StaticResource DividerBox}" />
-
-                        <VerticalStackLayout
-                            Spacing="12"
-                            IsVisible="{Binding HasDayRecords}"
-                            BindableLayout.ItemsSource="{Binding DayItems}">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="models:TransactionItem">
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                        <Border
-                                            WidthRequest="34"
-                                            HeightRequest="34"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
-                                            StrokeThickness="0">
-                                            <Border.StrokeShape>
-                                                <RoundRectangle CornerRadius="11" />
-                                            </Border.StrokeShape>
-                                            <Label Text="{Binding Icon}" FontSize="16" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
-                                        </Border>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                            <Label
-                                                Text="{Binding Title}"
-                                                FontSize="14"
-                                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                                            <Label
-                                                Text="{Binding Note}"
-                                                FontSize="11"
-                                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                                                IsVisible="{Binding Note, Converter={StaticResource NotEmptyConverter}}" />
-                                        </VerticalStackLayout>
                                         <Label
-                                            Grid.Column="2"
-                                            Text="{Binding AmountText}"
-                                            FontSize="14"
-                                            FontAttributes="Bold"
-                                            VerticalTextAlignment="Center"
-                                            TextColor="{Binding IsExpense, Converter={StaticResource AmountColorConverter}}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </VerticalStackLayout>
+                                            Text="{Binding Icon}"
+                                            FontSize="18"
+                                            HorizontalTextAlignment="Center"
+                                            VerticalTextAlignment="Center" />
+                                    </Border>
 
-                        <VerticalStackLayout
-                            Spacing="8"
-                            Padding="0,20,0,24"
-                            IsVisible="{Binding HasDayRecords, Converter={StaticResource InverseBoolConverter}}">
-                            <Label Text="📄" FontSize="40" HorizontalTextAlignment="Center" />
-                            <Label
-                                Text="这一天你还没有任何记账"
-                                FontSize="13"
-                                HorizontalTextAlignment="Center"
-                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
-                        </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label
+                                            Text="{Binding Title}"
+                                            FontSize="15"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                        <Label
+                                            Text="{Binding Note}"
+                                            FontSize="11"
+                                            IsVisible="{Binding ShowNote}"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                    </VerticalStackLayout>
+
+                                    <Label
+                                        Grid.Column="2"
+                                        Text="{Binding AmountText}"
+                                        FontSize="15"
+                                        FontAttributes="Bold"
+                                        VerticalTextAlignment="Center"
+                                        TextColor="{Binding IsExpense, Converter={StaticResource AmountColorConverter}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
                 </Border>
+
+                <VerticalStackLayout
+                    Spacing="8"
+                    Padding="0,26,0,24"
+                    IsVisible="{Binding HasDayRecords, Converter={StaticResource InverseBoolConverter}}">
+                    <Label Text="📄" FontSize="40" HorizontalTextAlignment="Center" />
+                    <Label
+                        Text="这一天你还没有任何记账"
+                        FontSize="13"
+                        HorizontalTextAlignment="Center"
+                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
 

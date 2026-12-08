@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Personal_Accounting.Data;
@@ -19,9 +17,15 @@ public partial class CalendarPageModel : ObservableObject
     private DateTime _anchor;
     private DateTime _selected;
 
-    // 上次加载时的数据版本与月份：两者都没变就不重建月份，避免每次切页都刷新 42 个格子
-    private int _loadedVersion = int.MinValue;
+    // 上次加载时的数据版本 / 月份 / 选中日：都没变就直接返回，切 Tab 不再做任何数据库或布局工作
+    private bool _loaded;
+    private int _loadedTxVersion = int.MinValue;
+    private int _loadedCategoryVersion = int.MinValue;
     private DateTime _loadedAnchor = DateTime.MinValue;
+    private DateTime _loadedSelected = DateTime.MinValue;
+
+    // 连续点日期时，只让最后一次查询结果落地，避免旧结果覆盖新结果
+    private int _dayLoadToken;
 
     public CalendarPageModel(LedgerContext ledger, TransactionRepository transactions,
         CategoryRepository categories, AccountRepository accounts)
@@ -34,127 +38,161 @@ public partial class CalendarPageModel : ObservableObject
         var today = DateTime.Today;
         _anchor = new DateTime(today.Year, today.Month, 1);
         _selected = today;
+
+        _days = new CalendarDay[42];
+        for (var i = 0; i < _days.Length; i++) _days[i] = new CalendarDay();
     }
 
     [ObservableProperty] private string monthTitle = "";
-    [ObservableProperty] private string selectedDateText = "";
-    [ObservableProperty] private string dayIncomeText = "";
-    [ObservableProperty] private string dayExpenseText = "";
-    [ObservableProperty] private bool hasDayIncome;
-    [ObservableProperty] private bool hasDayExpense;
+    [ObservableProperty] private string lunarText = "";
+    [ObservableProperty] private string incomeSummaryText = "收 0.00";
+    [ObservableProperty] private string expenseSummaryText = "支 0.00";
+    [ObservableProperty] private string balanceSummaryText = "余 0.00";
     [ObservableProperty] private bool hasDayRecords;
 
-    /// <summary>整月格子；整体赋值只触发一次集合刷新。</summary>
-    [ObservableProperty] private IReadOnlyList<CalendarDay> days = Array.Empty<CalendarDay>();
+    private readonly CalendarDay[] _days;
 
-    public ObservableCollection<TransactionItem> DayItems { get; } = new();
+    /// <summary>固定 42 个格子实例，页面只绑定一次，之后全部就地更新</summary>
+    public IReadOnlyList<CalendarDay> Days => _days;
+
+    /// <summary>选中日的明细；整体赋值只触发一次界面刷新</summary>
+    [ObservableProperty] private IReadOnlyList<TransactionItem> dayItems = Array.Empty<TransactionItem>();
 
     public async Task LoadAsync()
     {
+        var txVersion = TransactionRepository.DataVersion;
+        var categoryVersion = CategoryRepository.DataVersion;
+
+        var monthStale = !_loaded || _anchor != _loadedAnchor || txVersion != _loadedTxVersion;
+        var dayStale = !_loaded || _selected != _loadedSelected || categoryVersion != _loadedCategoryVersion;
+
+        // 热路径：数据没变、月份没变、选中日没变 —— 直接返回
+        if (!monthStale && !dayStale) return;
+
         var ledgerId = await _ledger.EnsureValidAsync();
-        var version = TransactionRepository.DataVersion;
+        if (monthStale) await ApplyMonthAsync(ledgerId);
+        ApplySelection();
+        if (monthStale || dayStale) await ApplyDayAsync(ledgerId);
 
-        if (version != _loadedVersion || _anchor != _loadedAnchor)
-            await BuildMonthAsync(ledgerId);
-
-        await LoadDayAsync(ledgerId);
-
-        _loadedVersion = version;
-        _loadedAnchor = _anchor;
+        MarkLoaded(txVersion, categoryVersion);
     }
 
     [RelayCommand]
-    private Task PrevMonthAsync()
-    {
-        _anchor = _anchor.AddMonths(-1);
-        _selected = _anchor;
-        return LoadAsync();
-    }
+    private Task PrevMonthAsync() => GoMonthAsync(-1);
 
     [RelayCommand]
-    private Task NextMonthAsync()
+    private Task NextMonthAsync() => GoMonthAsync(1);
+
+    [RelayCommand]
+    private Task GoTodayAsync()
     {
-        _anchor = _anchor.AddMonths(1);
-        _selected = _anchor;
+        var today = DateTime.Today;
+        _anchor = new DateTime(today.Year, today.Month, 1);
+        _selected = today;
         return LoadAsync();
     }
 
+    /// <summary>选中某一天，并把该天的明细展示出来</summary>
     public async Task SelectDayAsync(CalendarDay day)
     {
-        var monthChanged = !day.InMonth;
-        if (monthChanged) _anchor = new DateTime(day.Date.Year, day.Date.Month, 1);
+        if (day.Date == DateTime.MinValue || day.Date == _selected) return;
 
-        _selected = day.Date;
+        var monthChanged = day.Date.Year != _anchor.Year || day.Date.Month != _anchor.Month;
+        _selected = day.Date.Date;
+        if (monthChanged) _anchor = new DateTime(_selected.Year, _selected.Month, 1);
 
-        // 选中态只需切换两个格子的背景，不必重建整月
-        foreach (var item in Days)
-            item.IsSelected = item.Date.Date == _selected.Date;
+        // 先落选中态，手感即时；明细随后补上
+        if (!monthChanged) ApplySelection();
 
         var ledgerId = await _ledger.EnsureValidAsync();
-        if (monthChanged) await BuildMonthAsync(ledgerId);
+        if (monthChanged) await ApplyMonthAsync(ledgerId);
+        ApplySelection();
+        await ApplyDayAsync(ledgerId);
 
-        await LoadDayAsync(ledgerId);
+        MarkLoaded(TransactionRepository.DataVersion, CategoryRepository.DataVersion);
     }
 
-    private async Task BuildMonthAsync(long ledgerId)
+    /// <summary>主题切换后重刷格子颜色</summary>
+    public void RefreshTheme()
+    {
+        foreach (var day in _days) day.RefreshTheme();
+    }
+
+    private async Task GoMonthAsync(int offset)
+    {
+        _anchor = _anchor.AddMonths(offset);
+        _selected = _anchor;
+        await LoadAsync();
+    }
+
+    private async Task ApplyMonthAsync(long ledgerId)
     {
         MonthTitle = $"{_anchor.Year}年{_anchor.Month}月";
 
         var first = new DateTime(_anchor.Year, _anchor.Month, 1);
-        var offset = ((int)first.DayOfWeek + 6) % 7;
+        var offset = (int)first.DayOfWeek; // 周日为一周首日
         var start = first.AddDays(-offset);
+        var today = DateTime.Today;
         var totals = await _transactions.GetDailyTotalsAsync(ledgerId, start, start.AddDays(42));
 
-        var list = new List<CalendarDay>(42);
-        for (var i = 0; i < 42; i++)
+        for (var i = 0; i < _days.Length; i++)
         {
             var date = start.AddDays(i);
-            totals.TryGetValue(date, out var total);
-            list.Add(new CalendarDay
-            {
-                Date = date,
-                DayText = date.Day.ToString(),
-                SubText = LunarHelper.GetShortLunarText(date),
-                InMonth = date.Month == _anchor.Month,
-                IsToday = date.Date == DateTime.Today,
-                IsSelected = date.Date == _selected.Date,
-                HasExpense = total.Expense > 0,
-                HasIncome = total.Income > 0,
-                ExpenseText = total.Expense > 0 ? "-" + ShortYuan(total.Expense) : "",
-                IncomeText = total.Income > 0 ? "+" + ShortYuan(total.Income) : "",
-            });
+            totals.TryGetValue(date.Date, out var total);
+            _days[i].Update(
+                date,
+                date.Month == _anchor.Month && date.Year == _anchor.Year,
+                today,
+                LunarHelper.GetShortLunarText(date),
+                total.Income,
+                total.Expense);
         }
-
-        Days = list;
     }
 
-    private async Task LoadDayAsync(long ledgerId)
+    private void ApplySelection()
     {
-        var week = "日一二三四五六"[(int)_selected.DayOfWeek];
-        SelectedDateText = $"{_selected:MM月dd日} 周{week}";
+        foreach (var day in _days)
+            day.IsSelected = day.Date.Date == _selected.Date;
+    }
+
+    private async Task ApplyDayAsync(long ledgerId)
+    {
+        var token = ++_dayLoadToken;
+        LunarText = LunarHelper.GetShortLunarText(_selected);
 
         var list = await _transactions.GetByDateAsync(ledgerId, _selected);
         var categories = await _categories.GetAllAsync();
         var accounts = await _accounts.GetAllAsync(ledgerId);
 
-        DayItems.Clear();
-        foreach (var tx in list)
-            DayItems.Add(RecordMapper.ToItem(tx, categories, accounts));
-
         long income = 0, expense = 0;
+        var items = new List<TransactionItem>(list.Count);
         foreach (var tx in list)
         {
             if (tx.Type == TxType.Income) income += tx.Amount;
             else if (tx.Type == TxType.Expense) expense += tx.Amount;
+
+            var item = RecordMapper.ToItem(tx, categories, accounts);
+            item.ShowNote = !string.IsNullOrWhiteSpace(item.Note);
+            items.Add(item);
         }
 
-        HasDayIncome = income > 0;
-        HasDayExpense = expense > 0;
-        DayIncomeText = income > 0 ? "+" + Money.Format(income) : "";
-        DayExpenseText = expense > 0 ? "-" + Money.Format(expense) : "";
-        HasDayRecords = DayItems.Count > 0;
+        // 期间又点了别的日期，丢弃这次结果
+        if (token != _dayLoadToken) return;
+
+        DayItems = items;
+        IncomeSummaryText = "收 " + Money.Format(income);
+        ExpenseSummaryText = "支 " + Money.Format(expense);
+        var balance = income - expense;
+        BalanceSummaryText = "余 " + (balance < 0 ? "-" : "") + Money.Format(Math.Abs(balance));
+        HasDayRecords = items.Count > 0;
     }
 
-    private static string ShortYuan(long cents) =>
-        (cents / 100m).ToString("0.##", CultureInfo.InvariantCulture);
+    private void MarkLoaded(int txVersion, int categoryVersion)
+    {
+        _loaded = true;
+        _loadedTxVersion = txVersion;
+        _loadedCategoryVersion = categoryVersion;
+        _loadedAnchor = _anchor;
+        _loadedSelected = _selected;
+    }
 }

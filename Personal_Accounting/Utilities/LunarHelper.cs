@@ -88,7 +88,8 @@ public static class LunarHelper
             else
             {
                 var day = text[(index + 1)..];
-                result = day == "初一" ? text[..index] : day;
+                // 初一显示月份（如「冬月」「腊月」），其余只显示日名
+                result = day == "初一" ? text[..(index + 1)] : day;
             }
         }
 

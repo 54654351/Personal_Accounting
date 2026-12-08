@@ -19,7 +19,10 @@ public partial class CategoryRow : ObservableObject
 
     public ObservableCollection<CategoryChild> Children { get; } = new();
 
-    public string Chevron => Expanded ? "▾" : "▸";
+    /// <summary>展开箭头：用字体图标，比文本三角更清晰、大小可控</summary>
+    public string Chevron => Expanded
+        ? Fonts.FluentUI.chevron_down_20_regular
+        : Fonts.FluentUI.chevron_right_20_regular;
 
     /// <summary>展开区域是否可见</summary>
     public bool ShowChildren => Expanded;

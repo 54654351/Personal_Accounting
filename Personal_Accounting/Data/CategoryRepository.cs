@@ -5,6 +5,13 @@ namespace Personal_Accounting.Data;
 
 public class CategoryRepository
 {
+    private static int _dataVersion;
+
+    /// <summary>分类写操作计数：页面据此判断缓存的图标/名称是否过期</summary>
+    public static int DataVersion => Volatile.Read(ref _dataVersion);
+
+    private static void BumpDataVersion() => Interlocked.Increment(ref _dataVersion);
+
     private readonly AppDatabase _db;
 
     public CategoryRepository(AppDatabase db) => _db = db;
@@ -50,7 +57,9 @@ public class CategoryRepository
             """;
         BindAdd(cmd, category);
         await cmd.ExecuteNonQueryAsync();
-        return await conn.ScalarLongAsync("SELECT last_insert_rowid()");
+        var id = await conn.ScalarLongAsync("SELECT last_insert_rowid()");
+        BumpDataVersion();
+        return id;
     }
 
     public async Task UpdateAsync(Category category)
@@ -66,12 +75,14 @@ public class CategoryRepository
         BindAdd(cmd, category);
         cmd.Parameters.AddWithValue("@id", category.Id);
         await cmd.ExecuteNonQueryAsync();
+        BumpDataVersion();
     }
 
     public async Task RenameAsync(long id, string name)
     {
         await using var conn = await _db.OpenAsync();
         await conn.ExecuteAsync("UPDATE Category SET Name=@n WHERE Id=@id", ("@n", name), ("@id", id));
+        BumpDataVersion();
     }
 
     /// <summary>批量更新排序：items 需已带新的 SortOrder</summary>
@@ -82,6 +93,7 @@ public class CategoryRepository
         foreach (var c in items)
             await conn.ExecuteAsync(tx, "UPDATE Category SET SortOrder=@o WHERE Id=@id", ("@o", c.SortOrder), ("@id", c.Id));
         tx.Commit();
+        BumpDataVersion();
     }
 
     /// <summary>
@@ -131,6 +143,7 @@ public class CategoryRepository
             await AppDatabase.SeedCategoriesOnlyAsync(conn, tx);
 
         tx.Commit();
+        BumpDataVersion();
     }
 
     public async Task<long> GetUsageAsync(long id)
@@ -154,6 +167,7 @@ public class CategoryRepository
         await conn.ExecuteAsync(trans, "DELETE FROM Category WHERE ParentId=@id", ("@id", id));
         await conn.ExecuteAsync(trans, "DELETE FROM Category WHERE Id=@id", ("@id", id));
         trans.Commit();
+        BumpDataVersion();
     }
 
     /// <summary>把 fromId（及其所有子分类）的账单和周期规则转移到 toId</summary>
@@ -172,6 +186,7 @@ public class CategoryRepository
         await conn.ExecuteAsync(tx,
             $"UPDATE RecurringBill SET CategoryId=@to WHERE CategoryId IN ({placeholders})", args);
         tx.Commit();
+        BumpDataVersion();
         return moved;
     }
 
