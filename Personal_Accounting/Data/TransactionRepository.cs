@@ -5,6 +5,13 @@ namespace Personal_Accounting.Data;
 
 public class TransactionRepository
 {
+    private static int _dataVersion;
+
+    /// <summary>数据变更版本号：任何账单写操作后自增，页面据此判断缓存是否失效，避免每次进入都重建。</summary>
+    public static int DataVersion => Volatile.Read(ref _dataVersion);
+
+    private static void BumpDataVersion() => Interlocked.Increment(ref _dataVersion);
+
     private readonly AppDatabase _db;
 
     public TransactionRepository(AppDatabase db) => _db = db;
@@ -152,6 +159,7 @@ public class TransactionRepository
         using var trans = conn.BeginTransaction();
         var id = await InsertCoreAsync(conn, trans, tx);
         trans.Commit();
+        BumpDataVersion();
         return id;
     }
 
@@ -166,6 +174,7 @@ public class TransactionRepository
         foreach (var tx in list)
             await InsertCoreAsync(conn, trans, tx);
         trans.Commit();
+        BumpDataVersion();
     }
 
     private static async Task<long> InsertCoreAsync(SqliteConnection conn, SqliteTransaction trans, Transaction tx)
@@ -213,6 +222,7 @@ public class TransactionRepository
         await SaveTagsAsync(conn, trans, tx.Id, tx.TagIds);
         await ApplyBalanceAsync(conn, trans, tx, 1);
         trans.Commit();
+        BumpDataVersion();
     }
 
     public async Task DeleteAsync(long id)
@@ -226,6 +236,7 @@ public class TransactionRepository
         await conn.ExecuteAsync(trans, "DELETE FROM TxTag WHERE TxId=@id", ("@id", id));
         await conn.ExecuteAsync(trans, "DELETE FROM TxRecord WHERE Id=@id", ("@id", id));
         trans.Commit();
+        BumpDataVersion();
     }
 
     /// <summary>区间收入/支出合计（分）</summary>

@@ -7,16 +7,39 @@ using Personal_Accounting.Services;
 
 namespace Personal_Accounting.PageModels;
 
-/// <summary>分类管理的一行（父或子，扁平列表中的一个单元格）</summary>
+/// <summary>一级分类卡片：头部一行 + 展开后的二级图标网格</summary>
 public partial class CategoryRow : ObservableObject
 {
     public long Id { get; set; }
-    public bool IsParent { get; set; }
-    public long ParentId { get; set; }
+    public string Icon { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int SortOrder { get; set; }
 
-    [ObservableProperty] private string icon = "";
-    [ObservableProperty] private string name = "";
     [ObservableProperty] private bool expanded;
+
+    public ObservableCollection<CategoryChild> Children { get; } = new();
+
+    public string Chevron => Expanded ? "▾" : "▸";
+
+    /// <summary>展开区域是否可见</summary>
+    public bool ShowChildren => Expanded;
+
+    partial void OnExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(Chevron));
+        OnPropertyChanged(nameof(ShowChildren));
+    }
+}
+
+/// <summary>二级分类格子；IsAdd 表示网格末尾的「新增」入口</summary>
+public class CategoryChild
+{
+    public long Id { get; set; }
+    public long ParentId { get; set; }
+    public string Icon { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool IsAdd { get; set; }
+    public bool IsNormal => !IsAdd;
 }
 
 /// <summary>账本/标签简表的一行</summary>
@@ -39,9 +62,6 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     private string _mode = "category";
     private long _currentLedgerId;
 
-    /// <summary>父分类 Id → 子行缓存，用于展开时增量插入</summary>
-    private readonly Dictionary<long, List<CategoryRow>> _childCache = new();
-
     public ManageListPageModel(CategoryRepository categories, TagRepository tags,
         LedgerRepository ledgers, LedgerContext ledger)
     {
@@ -56,7 +76,10 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     [ObservableProperty] private TxType currentTab = TxType.Expense;
     [ObservableProperty] private bool onlyThisLedger;
 
-    /// <summary>扁平分类列表：父行 + 已展开父行的子行，整表替换只触发一次通知</summary>
+    /// <summary>提示条是否显示（关闭后记住）</summary>
+    [ObservableProperty] private bool showTip = !Preferences.Default.Get("category_tip_hidden", false);
+
+    /// <summary>一级分类集合；整表替换只触发一次通知</summary>
     [ObservableProperty] private ObservableCollection<CategoryRow> categoryRows = new();
 
     /// <summary>非分类模式的简表（账本/标签）</summary>
@@ -64,10 +87,18 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
 
     public bool IsCategoryMode => _mode == "category";
 
+    /// <summary>提示条仅在分类模式且未被关闭时显示</summary>
+    public bool ShowCategoryTip => ShowTip && IsCategoryMode;
+
+    partial void OnShowTipChanged(bool value) => OnPropertyChanged(nameof(ShowCategoryTip));
+
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         if (query.TryGetValue("mode", out var mode) && mode?.ToString() is { Length: > 0 } value)
             _mode = value;
+
+        OnPropertyChanged(nameof(IsCategoryMode));
+        OnPropertyChanged(nameof(ShowCategoryTip));
     }
 
     public async Task LoadAsync()
@@ -98,54 +129,51 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
             ? await _categories.GetByLedgerAsync(_currentLedgerId)
             : await _categories.GetAllAsync();
 
-        // 保留已展开的父分类
+        // 保留已展开状态
         var expandedIds = CategoryRows
-            .Where(r => r.IsParent && r.Expanded)
+            .Where(r => r.Expanded)
             .Select(r => r.Id)
             .ToHashSet();
-
-        _childCache.Clear();
 
         var parents = list
             .Where(c => c.ParentId == 0 && c.Type == CurrentTab)
             .OrderBy(c => c.SortOrder)
             .ToList();
+
         var childrenByParent = list
             .Where(c => c.ParentId != 0 && c.Type == CurrentTab)
             .GroupBy(c => c.ParentId)
             .ToDictionary(g => g.Key, g => g.OrderBy(c => c.SortOrder).ToList());
 
-        var flat = new List<CategoryRow>(parents.Count * 2);
+        var rows = new List<CategoryRow>(parents.Count);
         foreach (var p in parents)
         {
-            var kids = new List<CategoryRow>();
-            if (childrenByParent.TryGetValue(p.Id, out var raw))
-                foreach (var c in raw)
-                    kids.Add(new CategoryRow
+            var row = new CategoryRow
+            {
+                Id = p.Id,
+                Icon = p.Icon,
+                Name = p.Name,
+                SortOrder = p.SortOrder,
+                Expanded = expandedIds.Contains(p.Id),
+            };
+
+            if (childrenByParent.TryGetValue(p.Id, out var kids))
+                foreach (var c in kids)
+                    row.Children.Add(new CategoryChild
                     {
                         Id = c.Id,
-                        IsParent = false,
                         ParentId = p.Id,
                         Icon = c.Icon,
                         Name = c.Name,
                     });
-            _childCache[p.Id] = kids;
 
-            var isExpanded = expandedIds.Contains(p.Id);
-            flat.Add(new CategoryRow
-            {
-                Id = p.Id,
-                IsParent = true,
-                ParentId = 0,
-                Icon = p.Icon,
-                Name = p.Name,
-                Expanded = isExpanded,
-            });
-            if (isExpanded) flat.AddRange(kids);
+            // 网格末尾的「新增」格子
+            row.Children.Add(new CategoryChild { Id = 0, ParentId = p.Id, Name = "新增", IsAdd = true });
+
+            rows.Add(row);
         }
 
-        // 整表替换：只触发一次 PropertyChanged，避免逐项增删引起的重复布局
-        CategoryRows = new ObservableCollection<CategoryRow>(flat);
+        CategoryRows = new ObservableCollection<CategoryRow>(rows);
     }
 
     private async Task LoadSimpleRowsAsync()
@@ -171,7 +199,7 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         }
     }
 
-    // ---- 分类相关命令 ----
+    // ---- 分类相关 ----
 
     [RelayCommand]
     public async Task AddParentAsync()
@@ -179,64 +207,74 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         await Shell.Current.GoToAsync($"categoryedit?id=0&type={(int)CurrentTab}&parent=0");
     }
 
-    [RelayCommand]
-    public async Task AddChildAsync(CategoryRow? parent)
+    public async Task AddChildAsync(long parentId)
     {
-        if (parent == null) return;
-        await Shell.Current.GoToAsync($"categoryedit?id=0&type={(int)CurrentTab}&parent={parent.Id}");
+        await Shell.Current.GoToAsync($"categoryedit?id=0&type={(int)CurrentTab}&parent={parentId}");
     }
 
-    [RelayCommand]
-    public async Task EditAsync(CategoryRow? row)
+    public async Task EditCategoryAsync(long id)
     {
-        if (row == null) return;
-        await Shell.Current.GoToAsync($"categoryedit?id={row.Id}");
+        if (id <= 0) return;
+        await Shell.Current.GoToAsync($"categoryedit?id={id}");
     }
 
-    /// <summary>展开/折叠：只对扁平列表做局部增删，避免整行重测</summary>
-    [RelayCommand]
-    public void ToggleExpand(CategoryRow? row)
+    public async Task DeleteCategoryAsync(long id, string name)
     {
-        if (row == null || !row.IsParent) return;
-        var idx = CategoryRows.IndexOf(row);
-        if (idx < 0) return;
+        if (id <= 0) return;
 
-        if (row.Expanded)
-        {
-            row.Expanded = false;
-            while (idx + 1 < CategoryRows.Count && !CategoryRows[idx + 1].IsParent)
-                CategoryRows.RemoveAt(idx + 1);
-        }
-        else
-        {
-            row.Expanded = true;
-            if (!_childCache.TryGetValue(row.Id, out var kids)) return;
-            var insertAt = idx + 1;
-            foreach (var kid in kids)
-                CategoryRows.Insert(insertAt++, kid);
-        }
-    }
-
-    [RelayCommand]
-    public async Task DeleteAsync(CategoryRow? row)
-    {
-        if (row == null) return;
-        var usage = await _categories.GetUsageAsync(row.Id);
+        var usage = await _categories.GetUsageAsync(id);
         if (usage > 0)
         {
             await Shell.Current.DisplayAlert("无法删除", "该分类下还有记账记录，请先修改或删除这些账单。", "好");
             return;
         }
-        var confirm = await Shell.Current.DisplayAlert("删除确认", $"确定删除「{row.Name}」吗？", "删除", "取消");
+
+        var confirm = await Shell.Current.DisplayAlert("删除确认", $"确定删除「{name}」吗？", "删除", "取消");
         if (!confirm) return;
-        await _categories.DeleteAsync(row.Id);
+
+        await _categories.DeleteAsync(id);
+        await LoadCategoriesAsync();
+    }
+
+    /// <summary>展开/折叠：网格内嵌在卡片里，只需切换可见性</summary>
+    [RelayCommand]
+    public void ToggleExpand(CategoryRow? row)
+    {
+        if (row == null) return;
+        row.Expanded = !row.Expanded;
+    }
+
+    [RelayCommand]
+    public Task MoveUpAsync(CategoryRow? row) => MoveAsync(row, -1);
+
+    [RelayCommand]
+    public Task MoveDownAsync(CategoryRow? row) => MoveAsync(row, 1);
+
+    private async Task MoveAsync(CategoryRow? row, int delta)
+    {
+        if (row == null) return;
+
+        var list = CategoryRows.ToList();
+        var index = list.IndexOf(row);
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= list.Count) return;
+
+        var other = list[target];
+        (row.SortOrder, other.SortOrder) = (other.SortOrder, row.SortOrder);
+
+        await _categories.UpdateSortOrderAsync(new[]
+        {
+            new Category { Id = row.Id, SortOrder = row.SortOrder },
+            new Category { Id = other.Id, SortOrder = other.SortOrder },
+        });
+
         await LoadCategoriesAsync();
     }
 
     [RelayCommand]
     public async Task QuickDeleteAsync()
     {
-        var confirm = await Shell.Current.DisplayAlert("快捷删除", "允许删除系统分类吗？\n1. 自动把引用这些分类的账单转移到「其他支出/其他收入」\n2. 删除所有可删除分类\n确定继续？", "继续", "取消");
+        var confirm = await Shell.Current.DisplayAlert("快捷删除分类", "允许删除系统分类吗？\n1. 自动把引用这些分类的账单转移到「其他支出/其他收入」\n2. 删除所有可删除分类\n确定继续？", "继续", "取消");
         if (!confirm) return;
 
         var all = await _categories.GetAllAsync();
@@ -280,6 +318,19 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     {
         // 由 OnOnlyThisLedgerChanged 统一触发一次重新加载
         OnlyThisLedger = !OnlyThisLedger;
+    }
+
+    [RelayCommand]
+    private void DismissTip()
+    {
+        ShowTip = false;
+        Preferences.Default.Set("category_tip_hidden", true);
+    }
+
+    [RelayCommand]
+    private async Task ShareAsync()
+    {
+        await Shell.Current.DisplayAlert("分享分类", "分类方案分享与导入尚未开放，后续版本会支持导出分类模板。", "好");
     }
 
     // ---- 通用分支（账本 / 标签） ----
@@ -343,7 +394,7 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         await LoadSimpleRowsAsync();
     }
 
-    // 属性变更后统一在 UI 线程重新加载，避免跨线程修改集合
+    // 属性变更后统一重新加载，避免跨线程修改集合
     partial void OnCurrentTabChanged(TxType value) => _ = ReloadCategoriesSafeAsync();
     partial void OnOnlyThisLedgerChanged(bool value) => _ = ReloadCategoriesSafeAsync();
 

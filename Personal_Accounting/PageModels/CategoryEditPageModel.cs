@@ -23,6 +23,13 @@ public partial class CategoryEditPageModel : ObservableObject, IQueryAttributabl
     [ObservableProperty] private bool onlyThisLedger;
     [ObservableProperty] private TxType type = TxType.Expense;
 
+    /// <summary>所属一级分类名称，用于顶部面包屑提示</summary>
+    [ObservableProperty] private string parentName = "";
+
+    public bool HasParent => !string.IsNullOrEmpty(ParentName);
+
+    partial void OnParentNameChanged(string value) => OnPropertyChanged(nameof(HasParent));
+
     /// <summary>编辑模式（已存在）还是新增模式</summary>
     public bool IsEditing => _editId > 0;
 
@@ -63,6 +70,12 @@ public partial class CategoryEditPageModel : ObservableObject, IQueryAttributabl
             Color = c.Color ?? "#67B39F";
             Type = c.Type;
             OnlyThisLedger = c.OnlyLedgerId == ledgerId;
+
+            if (c.ParentId > 0)
+            {
+                var parent = await _categories.GetByIdAsync(c.ParentId);
+                ParentName = parent?.Name ?? "";
+            }
             return;
         }
 
@@ -70,6 +83,12 @@ public partial class CategoryEditPageModel : ObservableObject, IQueryAttributabl
         Title = _parentId > 0 ? "新增子分类" : "新增分类";
         Type = _predefinedType;
         OnlyThisLedger = false;
+
+        if (_parentId > 0)
+        {
+            var parent = await _categories.GetByIdAsync(_parentId);
+            ParentName = parent?.Name ?? "";
+        }
     }
 
     [RelayCommand]

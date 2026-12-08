@@ -3,198 +3,329 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
-    xmlns:utilities="clr-namespace:Personal_Accounting.Utilities"
     x:DataType="vm:ManageListPageModel"
     x:Class="Personal_Accounting.Pages.ManageListPage"
     Title="{Binding Title}"
     Shell.NavBarIsVisible="False"
     BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
 
-    <ContentPage.Resources>
-        <!-- 父分类行 -->
-        <DataTemplate x:Key="CategoryParentTemplate" x:DataType="vm:CategoryRow">
-            <Grid Padding="12,10,8,10" Margin="0,2,0,0"
-                  BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+    <Grid RowDefinitions="Auto,Auto,*">
 
-                <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
-                    <Image Source="{StaticResource IconDrag}"
-                           Opacity="0.4"
-                           Aspect="AspectFit"
-                           WidthRequest="18" HeightRequest="18" />
-                    <Label Text="{Binding Icon}" FontSize="22" VerticalOptions="Center" />
-                </HorizontalStackLayout>
+        <!-- ===== 顶部栏：支出 / 收入 + 分享中心 + 更多 ===== -->
+        <Grid
+            Grid.Row="0"
+            Padding="4,10,12,6"
+            ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto"
+            ColumnSpacing="10">
 
-                <Label Grid.Column="1"
-                       Text="{Binding Name}"
-                       FontSize="18" FontAttributes="Bold"
-                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                       VerticalOptions="Center" />
+            <ImageButton
+                Grid.Column="0"
+                Source="{StaticResource IconChevronLeft}"
+                Aspect="AspectFit"
+                WidthRequest="26"
+                HeightRequest="26"
+                BackgroundColor="Transparent"
+                Clicked="OnBack"
+                VerticalOptions="Center" />
 
-                <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
-                    <ImageButton Source="{StaticResource IconAdd}"
-                                 Aspect="AspectFit"
-                                 WidthRequest="22" HeightRequest="22"
-                                 BackgroundColor="Transparent"
-                                 Clicked="OnAddChildClicked" />
-                    <ImageButton Source="{StaticResource IconEdit}"
-                                 Aspect="AspectFit"
-                                 WidthRequest="22" HeightRequest="22"
-                                 BackgroundColor="Transparent"
-                                 Clicked="OnEditClicked" />
-                    <ImageButton Source="{StaticResource IconDelete}"
-                                 Aspect="AspectFit"
-                                 WidthRequest="22" HeightRequest="22"
-                                 BackgroundColor="Transparent"
-                                 Clicked="OnDeleteClicked" />
-                    <ImageButton Source="{Binding Expanded, Converter={StaticResource BoolToChevron}}"
-                                 Aspect="AspectFit"
-                                 WidthRequest="22" HeightRequest="22"
-                                 BackgroundColor="Transparent"
-                                 Clicked="OnToggleExpandClicked" />
-                </HorizontalStackLayout>
-            </Grid>
-        </DataTemplate>
-
-        <!-- 子分类行 -->
-        <DataTemplate x:Key="CategoryChildTemplate" x:DataType="vm:CategoryRow">
-            <Grid Padding="10,7,8,7" Margin="16,0,0,0"
-                  BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Label Grid.Column="0"
-                       Text="{Binding Icon}"
-                       FontSize="18"
-                       VerticalOptions="Center"
-                       Margin="4,0,8,0" />
-                <Label Grid.Column="1"
-                       Text="{Binding Name}"
-                       FontSize="14"
-                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                       VerticalOptions="Center" />
-                <ImageButton Grid.Column="2"
-                             Source="{StaticResource IconEdit}"
-                             Aspect="AspectFit"
-                             WidthRequest="20" HeightRequest="20"
-                             BackgroundColor="Transparent"
-                             Clicked="OnEditClicked" />
-                <ImageButton Grid.Column="3"
-                             Source="{StaticResource IconDelete}"
-                             Aspect="AspectFit"
-                             WidthRequest="20" HeightRequest="20"
-                             BackgroundColor="Transparent"
-                             Clicked="OnDeleteClicked" />
-            </Grid>
-        </DataTemplate>
-
-        <utilities:CategoryRowTemplateSelector x:Key="CategoryRowSelector"
-                                               ParentTemplate="{StaticResource CategoryParentTemplate}"
-                                               ChildTemplate="{StaticResource CategoryChildTemplate}" />
-    </ContentPage.Resources>
-
-    <Grid RowDefinitions="Auto, Auto, *, Auto" Padding="0,0,0,12">
-
-        <!-- Header -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="8,14,16,14">
-            <ImageButton Source="{StaticResource IconChevronLeft}"
-                         Aspect="AspectFit"
-                         WidthRequest="28" HeightRequest="28"
-                         BackgroundColor="Transparent"
-                         Clicked="OnBack"
-                         VerticalOptions="Center" />
-            <Label Grid.Column="1"
-                   Text="{Binding Title}"
-                   FontSize="22" FontAttributes="Bold"
-                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                   VerticalOptions="Center"
-                   Margin="6,0,0,0" />
-            <ImageButton Grid.Column="2"
-                         Source="{StaticResource IconMoreVert}"
-                         Aspect="AspectFit"
-                         WidthRequest="26" HeightRequest="26"
-                         BackgroundColor="Transparent"
-                         Clicked="OnMoreMenu"
-                         VerticalOptions="Center"
-                         IsVisible="{Binding IsCategoryMode}" />
-        </Grid>
-
-        <!-- Expense/Income Tabs -->
-        <Grid Grid.Row="1" IsVisible="{Binding IsCategoryMode}" Padding="16,0,16,8">
-            <Grid ColumnDefinitions="*,*">
-                <Button Grid.Column="0" x:Name="TabExpense"
-                        Text="支出" FontAttributes="Bold"
-                        HeightRequest="40" CornerRadius="8"
-                        Clicked="OnExpenseTab" />
-                <Button Grid.Column="1" x:Name="TabIncome"
-                        Text="收入" FontAttributes="Bold"
-                        HeightRequest="40" Margin="8,0,0,0" CornerRadius="8"
-                        Clicked="OnIncomeTab" />
-            </Grid>
-        </Grid>
-
-        <!-- Content -->
-        <Grid Grid.Row="2">
-            <!-- Category Tree (扁平列表) -->
-            <CollectionView ItemsSource="{Binding CategoryRows}"
-                            IsVisible="{Binding IsCategoryMode}"
-                            ItemTemplate="{StaticResource CategoryRowSelector}"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}" />
-
-            <!-- Simple Rows (Ledger / Tag) -->
-            <CollectionView ItemsSource="{Binding SimpleRows}"
-                            IsVisible="{Binding IsCategoryMode, Converter={StaticResource InverseBoolConverter}}"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ManageRow">
-                        <Border Padding="16,12" Margin="16,4"
-                                BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
-                                Stroke="Transparent"
-                                StrokeThickness="0">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnSimpleRowTapped" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="*,Auto,Auto">
-                                <VerticalStackLayout>
-                                    <Label Text="{Binding Title}" FontSize="16"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                                    <Label Text="{Binding Subtitle}" FontSize="12"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
-                                </VerticalStackLayout>
-                                <Label Grid.Column="1" Text="{Binding Badge}" FontSize="12"
-                                       TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
-                                       VerticalOptions="Center" Margin="0,0,12,0"
-                                       IsVisible="{Binding Badge, Converter={StaticResource NotEmptyConverter}}" />
-                                <ImageButton Grid.Column="2"
-                                             Source="{StaticResource IconDelete}"
-                                             Aspect="AspectFit"
-                                             WidthRequest="20" HeightRequest="20"
-                                             BackgroundColor="Transparent"
-                                             Clicked="OnSimpleRowDeleteClicked" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
-        </Grid>
-
-        <!-- Floating Add -->
-        <Button Grid.Row="3"
-                Text="{Binding AddText}"
-                Command="{Binding AddCommand}"
-                HorizontalOptions="Fill"
-                Margin="16,8"
-                BackgroundColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
-                TextColor="White"
+            <Label
+                x:Name="TabExpense"
+                Grid.Column="1"
+                Text="支出"
+                FontSize="20"
                 FontAttributes="Bold"
-                CornerRadius="10"
-                HeightRequest="46" />
+                Padding="2,4"
+                VerticalOptions="Center">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnExpenseTab" />
+                </Label.GestureRecognizers>
+            </Label>
+
+            <Label
+                x:Name="TabIncome"
+                Grid.Column="2"
+                Text="收入"
+                FontSize="18"
+                Padding="2,4"
+                VerticalOptions="Center">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnIncomeTab" />
+                </Label.GestureRecognizers>
+            </Label>
+
+            <Label
+                Grid.Column="4"
+                Text="分享中心"
+                FontSize="13"
+                TextColor="{StaticResource Primary}"
+                VerticalOptions="Center"
+                IsVisible="{Binding IsCategoryMode}">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ShareCommand}" />
+                </Label.GestureRecognizers>
+            </Label>
+
+            <ImageButton
+                Grid.Column="5"
+                Source="{StaticResource IconMoreVert}"
+                Aspect="AspectFit"
+                WidthRequest="24"
+                HeightRequest="24"
+                BackgroundColor="Transparent"
+                Clicked="OnMoreMenu"
+                VerticalOptions="Center"
+                IsVisible="{Binding IsCategoryMode}" />
+        </Grid>
+
+        <!-- ===== 提示条 ===== -->
+        <Border
+            Grid.Row="1"
+            Margin="12,2,12,8"
+            Padding="12,9"
+            StrokeThickness="0"
+            IsVisible="{Binding ShowCategoryTip}"
+            BackgroundColor="{AppThemeBinding Light=#F0F7F4, Dark=#1B2A26}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="8" />
+            </Border.StrokeShape>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label
+                    Text="点击右侧手柄可排序，右上角可设置不同账本显示不同分类"
+                    FontSize="11"
+                    VerticalTextAlignment="Center"
+                    TextColor="{AppThemeBinding Light=#4E9B87, Dark=#7CC4B0}" />
+                <Label
+                    Grid.Column="1"
+                    Text="✕"
+                    FontSize="12"
+                    Padding="6,0"
+                    VerticalTextAlignment="Center"
+                    TextColor="{AppThemeBinding Light=#8FA8A0, Dark=#6E8A82}">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding DismissTipCommand}" />
+                    </Label.GestureRecognizers>
+                </Label>
+            </Grid>
+        </Border>
+
+        <!-- ===== 分类模式 ===== -->
+        <CollectionView
+            Grid.Row="2"
+            ItemsSource="{Binding CategoryRows}"
+            IsVisible="{Binding IsCategoryMode}"
+            Margin="0,0,0,72"
+            BackgroundColor="Transparent">
+            <CollectionView.Header>
+                <Border
+                    Margin="12,0,12,10"
+                    Padding="14,13"
+                    StrokeThickness="0"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnAddCategoryTapped" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout Spacing="9" VerticalOptions="Center">
+                        <Border
+                            WidthRequest="24"
+                            HeightRequest="24"
+                            Stroke="{StaticResource Primary}"
+                            StrokeThickness="1.2"
+                            BackgroundColor="Transparent">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12" />
+                            </Border.StrokeShape>
+                            <Label
+                                Text="＋"
+                                FontSize="13"
+                                TextColor="{StaticResource Primary}"
+                                HorizontalTextAlignment="Center"
+                                VerticalTextAlignment="Center" />
+                        </Border>
+                        <Label
+                            Text="新增分类"
+                            FontSize="15"
+                            VerticalTextAlignment="Center"
+                            TextColor="{StaticResource Primary}" />
+                    </HorizontalStackLayout>
+                </Border>
+            </CollectionView.Header>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:CategoryRow">
+                    <Border
+                        Margin="12,0,12,10"
+                        Padding="10,8,8,8"
+                        StrokeThickness="0"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="12" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="2">
+                            <!-- 头部：展开箭头 + 图标 + 名称 + 拖动手柄 -->
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" Padding="0,4">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnHeaderTapped" />
+                                </Grid.GestureRecognizers>
+                                <Label
+                                    Text="{Binding Chevron}"
+                                    FontSize="13"
+                                    WidthRequest="14"
+                                    VerticalTextAlignment="Center"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                <Label
+                                    Grid.Column="1"
+                                    Text="{Binding Icon}"
+                                    FontSize="20"
+                                    VerticalTextAlignment="Center" />
+                                <Label
+                                    Grid.Column="2"
+                                    Text="{Binding Name}"
+                                    FontSize="16"
+                                    FontAttributes="Bold"
+                                    VerticalTextAlignment="Center"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                <ImageButton
+                                    Grid.Column="3"
+                                    Source="{StaticResource IconDrag}"
+                                    Aspect="AspectFit"
+                                    WidthRequest="26"
+                                    HeightRequest="26"
+                                    BackgroundColor="Transparent"
+                                    Clicked="OnSortClicked" />
+                            </Grid>
+
+                            <!-- 展开后的二级分类网格 -->
+                            <FlexLayout
+                                Wrap="Wrap"
+                                AlignItems="Start"
+                                Padding="0,2,0,4"
+                                IsVisible="{Binding ShowChildren}"
+                                BindableLayout.ItemsSource="{Binding Children}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CategoryChild">
+                                        <VerticalStackLayout
+                                            FlexLayout.Basis="20%"
+                                            Padding="0,4"
+                                            Spacing="5">
+                                            <VerticalStackLayout.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnChildTapped" />
+                                            </VerticalStackLayout.GestureRecognizers>
+
+                                            <Grid HeightRequest="46">
+                                                <Border
+                                                    IsVisible="{Binding IsNormal}"
+                                                    WidthRequest="44"
+                                                    HeightRequest="44"
+                                                    HorizontalOptions="Center"
+                                                    StrokeThickness="0"
+                                                    BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}">
+                                                    <Border.StrokeShape>
+                                                        <RoundRectangle CornerRadius="14" />
+                                                    </Border.StrokeShape>
+                                                    <Label
+                                                        Text="{Binding Icon}"
+                                                        FontSize="19"
+                                                        HorizontalTextAlignment="Center"
+                                                        VerticalTextAlignment="Center" />
+                                                </Border>
+
+                                                <Border
+                                                    IsVisible="{Binding IsAdd}"
+                                                    WidthRequest="44"
+                                                    HeightRequest="44"
+                                                    HorizontalOptions="Center"
+                                                    Stroke="{StaticResource Primary}"
+                                                    StrokeThickness="1"
+                                                    BackgroundColor="Transparent">
+                                                    <Border.StrokeShape>
+                                                        <RoundRectangle CornerRadius="22" />
+                                                    </Border.StrokeShape>
+                                                    <Label
+                                                        Text="＋"
+                                                        FontSize="18"
+                                                        TextColor="{StaticResource Primary}"
+                                                        HorizontalTextAlignment="Center"
+                                                        VerticalTextAlignment="Center" />
+                                                </Border>
+                                            </Grid>
+
+                                            <Label
+                                                Text="{Binding Name}"
+                                                FontSize="10.5"
+                                                MaxLines="1"
+                                                LineBreakMode="TailTruncation"
+                                                HorizontalTextAlignment="Center"
+                                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- ===== 账本 / 标签模式 ===== -->
+        <CollectionView
+            Grid.Row="2"
+            ItemsSource="{Binding SimpleRows}"
+            IsVisible="{Binding IsCategoryMode, Converter={StaticResource InverseBoolConverter}}"
+            BackgroundColor="Transparent">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ManageRow">
+                    <Border
+                        Padding="16,12"
+                        Margin="16,4"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
+                        Stroke="Transparent"
+                        StrokeThickness="0">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="12" />
+                        </Border.StrokeShape>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnSimpleRowTapped" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <VerticalStackLayout>
+                                <Label Text="{Binding Title}" FontSize="16"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                <Label Text="{Binding Subtitle}" FontSize="12"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding Badge}" FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                                   VerticalOptions="Center" Margin="0,0,12,0"
+                                   IsVisible="{Binding Badge, Converter={StaticResource NotEmptyConverter}}" />
+                            <ImageButton Grid.Column="2"
+                                         Source="{StaticResource IconDelete}"
+                                         Aspect="AspectFit"
+                                         WidthRequest="20" HeightRequest="20"
+                                         BackgroundColor="Transparent"
+                                         Clicked="OnSimpleRowDeleteClicked" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- 非分类模式下的新增按钮 -->
+        <Button
+            Grid.Row="2"
+            Text="{Binding AddText}"
+            Command="{Binding AddCommand}"
+            VerticalOptions="End"
+            HorizontalOptions="Fill"
+            Margin="16,8,16,16"
+            BackgroundColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+            TextColor="White"
+            FontAttributes="Bold"
+            CornerRadius="10"
+            HeightRequest="46"
+            IsVisible="{Binding IsCategoryMode, Converter={StaticResource InverseBoolConverter}}" />
     </Grid>
 </ContentPage>

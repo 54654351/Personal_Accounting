@@ -13,9 +13,15 @@ public partial class CalendarPage : ContentPage
         BindingContext = _model = model;
     }
 
+    private bool _loading;
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+
+        // 快速来回切 Tab 时避免重复加载叠加
+        if (_loading) return;
+        _loading = true;
         try
         {
             await _model.LoadAsync();
@@ -23,6 +29,10 @@ public partial class CalendarPage : ContentPage
         catch (Exception ex)
         {
             await DisplayAlert("加载失败", ex.Message, "好");
+        }
+        finally
+        {
+            _loading = false;
         }
     }
 

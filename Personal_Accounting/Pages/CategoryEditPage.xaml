@@ -35,6 +35,14 @@
         <ScrollView Grid.Row="1" BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
             <VerticalStackLayout Padding="16,4,16,16" Spacing="12">
 
+                <!-- 所属一级分类 -->
+                <Label
+                    Text="{Binding ParentName, StringFormat='一级分类：{0}'}"
+                    IsVisible="{Binding HasParent}"
+                    FontSize="12"
+                    Margin="0,-4,0,0"
+                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+
                 <!-- 分类名称 -->
                 <Label Text="分类名称" FontSize="13"
                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />

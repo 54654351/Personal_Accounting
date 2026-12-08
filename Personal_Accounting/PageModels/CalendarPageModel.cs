@@ -19,6 +19,10 @@ public partial class CalendarPageModel : ObservableObject
     private DateTime _anchor;
     private DateTime _selected;
 
+    // 上次加载时的数据版本与月份：两者都没变就不重建月份，避免每次切页都刷新 42 个格子
+    private int _loadedVersion = int.MinValue;
+    private DateTime _loadedAnchor = DateTime.MinValue;
+
     public CalendarPageModel(LedgerContext ledger, TransactionRepository transactions,
         CategoryRepository categories, AccountRepository accounts)
     {
@@ -40,55 +44,60 @@ public partial class CalendarPageModel : ObservableObject
     [ObservableProperty] private bool hasDayExpense;
     [ObservableProperty] private bool hasDayRecords;
 
-    public ObservableCollection<CalendarDay> Days { get; } = new();
+    /// <summary>整月格子；整体赋值只触发一次集合刷新。</summary>
+    [ObservableProperty] private IReadOnlyList<CalendarDay> days = Array.Empty<CalendarDay>();
+
     public ObservableCollection<TransactionItem> DayItems { get; } = new();
 
     public async Task LoadAsync()
     {
-        await BuildMonthAsync();
-        await LoadDayAsync();
+        var ledgerId = await _ledger.EnsureValidAsync();
+        var version = TransactionRepository.DataVersion;
+
+        if (version != _loadedVersion || _anchor != _loadedAnchor)
+            await BuildMonthAsync(ledgerId);
+
+        await LoadDayAsync(ledgerId);
+
+        _loadedVersion = version;
+        _loadedAnchor = _anchor;
     }
 
     [RelayCommand]
-    private async Task PrevMonthAsync()
+    private Task PrevMonthAsync()
     {
         _anchor = _anchor.AddMonths(-1);
         _selected = _anchor;
-        await BuildMonthAsync();
-        await LoadDayAsync();
+        return LoadAsync();
     }
 
     [RelayCommand]
-    private async Task NextMonthAsync()
+    private Task NextMonthAsync()
     {
         _anchor = _anchor.AddMonths(1);
         _selected = _anchor;
-        await BuildMonthAsync();
-        await LoadDayAsync();
+        return LoadAsync();
     }
 
     public async Task SelectDayAsync(CalendarDay day)
     {
-        if (!day.InMonth)
-        {
-            _anchor = new DateTime(day.Date.Year, day.Date.Month, 1);
-        }
+        var monthChanged = !day.InMonth;
+        if (monthChanged) _anchor = new DateTime(day.Date.Year, day.Date.Month, 1);
 
         _selected = day.Date;
+
+        // 选中态只需切换两个格子的背景，不必重建整月
         foreach (var item in Days)
             item.IsSelected = item.Date.Date == _selected.Date;
 
-        if (!day.InMonth)
-        {
-            await BuildMonthAsync();
-        }
+        var ledgerId = await _ledger.EnsureValidAsync();
+        if (monthChanged) await BuildMonthAsync(ledgerId);
 
-        await LoadDayAsync();
+        await LoadDayAsync(ledgerId);
     }
 
-    private async Task BuildMonthAsync()
+    private async Task BuildMonthAsync(long ledgerId)
     {
-        var ledgerId = await _ledger.EnsureValidAsync();
         MonthTitle = $"{_anchor.Year}年{_anchor.Month}月";
 
         var first = new DateTime(_anchor.Year, _anchor.Month, 1);
@@ -96,12 +105,12 @@ public partial class CalendarPageModel : ObservableObject
         var start = first.AddDays(-offset);
         var totals = await _transactions.GetDailyTotalsAsync(ledgerId, start, start.AddDays(42));
 
-        Days.Clear();
+        var list = new List<CalendarDay>(42);
         for (var i = 0; i < 42; i++)
         {
             var date = start.AddDays(i);
             totals.TryGetValue(date, out var total);
-            Days.Add(new CalendarDay
+            list.Add(new CalendarDay
             {
                 Date = date,
                 DayText = date.Day.ToString(),
@@ -115,11 +124,12 @@ public partial class CalendarPageModel : ObservableObject
                 IncomeText = total.Income > 0 ? "+" + ShortYuan(total.Income) : "",
             });
         }
+
+        Days = list;
     }
 
-    private async Task LoadDayAsync()
+    private async Task LoadDayAsync(long ledgerId)
     {
-        var ledgerId = await _ledger.EnsureValidAsync();
         var week = "日一二三四五六"[(int)_selected.DayOfWeek];
         SelectedDateText = $"{_selected:MM月dd日} 周{week}";
 
@@ -131,8 +141,13 @@ public partial class CalendarPageModel : ObservableObject
         foreach (var tx in list)
             DayItems.Add(RecordMapper.ToItem(tx, categories, accounts));
 
-        var income = list.Where(t => t.Type == TxType.Income).Sum(t => t.Amount);
-        var expense = list.Where(t => t.Type == TxType.Expense).Sum(t => t.Amount);
+        long income = 0, expense = 0;
+        foreach (var tx in list)
+        {
+            if (tx.Type == TxType.Income) income += tx.Amount;
+            else if (tx.Type == TxType.Expense) expense += tx.Amount;
+        }
+
         HasDayIncome = income > 0;
         HasDayExpense = expense > 0;
         DayIncomeText = income > 0 ? "+" + Money.Format(income) : "";

@@ -69,16 +69,31 @@ public static class LunarHelper
     }
 
     /// <summary>日历格用短文本：初一显示月份，其余显示日名，节气显示节气</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> ShortTextCache = new();
+
     public static string GetShortLunarText(DateTime date)
     {
-        var text = GetLunarText(date);
-        if (string.IsNullOrEmpty(text)) return "";
-        if (text.Length <= 2) return text; // 节气
+        // 相邻月份的格子会重叠，缓存后翻月不必重复换算
+        var key = date.Year * 10000 + date.Month * 100 + date.Day;
+        if (ShortTextCache.TryGetValue(key, out var cached)) return cached;
 
-        var index = text.IndexOf('月');
-        if (index < 0) return text;
-        var day = text[(index + 1)..];
-        return day == "初一" ? text[..index] : day;
+        var text = GetLunarText(date);
+        string result;
+        if (string.IsNullOrEmpty(text)) result = "";
+        else if (text.Length <= 2) result = text; // 节气
+        else
+        {
+            var index = text.IndexOf('月');
+            if (index < 0) result = text;
+            else
+            {
+                var day = text[(index + 1)..];
+                result = day == "初一" ? text[..index] : day;
+            }
+        }
+
+        ShortTextCache[key] = result;
+        return result;
     }
 
     /// <summary>当天为节气则返回节气名，否则 null</summary>

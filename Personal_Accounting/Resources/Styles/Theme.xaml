@@ -182,7 +182,7 @@
     <FontImageSource x:Key="IconChevronLeft" Glyph="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
     <FontImageSource x:Key="IconChevronDown" Glyph="{x:Static fonts:FluentUI.chevron_down_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
     <FontImageSource x:Key="IconChevronUp" Glyph="{x:Static fonts:FluentUI.chevron_up_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
-    <FontImageSource x:Key="IconDrag" Glyph="{x:Static fonts:FluentUI.drag_24_regular}" FontFamily="FluentUI" Size="20" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconDrag" Glyph="{x:Static fonts:FluentUI.line_horizontal_3_20_regular}" FontFamily="FluentUI" Size="20" Color="{StaticResource TextSecondary}" />
     <FontImageSource x:Key="IconCheck" Glyph="{x:Static fonts:FluentUI.checkmark_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource Primary}" />
     <FontImageSource x:Key="IconDismiss" Glyph="{x:Static fonts:FluentUI.dismiss_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
     <FontImageSource x:Key="IconGrid" Glyph="{x:Static fonts:FluentUI.grid_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />

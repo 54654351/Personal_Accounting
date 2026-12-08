@@ -64,6 +64,7 @@
                             ItemsSource="{Binding Days}"
                             HeightRequest="396"
                             SelectionMode="None"
+                            ItemSizingStrategy="MeasureFirstItem"
                             BackgroundColor="Transparent">
                             <CollectionView.ItemsLayout>
                                 <GridItemsLayout Orientation="Vertical" Span="7" HorizontalItemSpacing="2" VerticalItemSpacing="2" />
