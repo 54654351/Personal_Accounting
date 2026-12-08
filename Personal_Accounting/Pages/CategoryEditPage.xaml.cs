@@ -8,6 +8,10 @@ public partial class CategoryEditPage : ContentPage
 {
     private readonly CategoryEditPageModel _model;
 
+    /// <summary>图标格只建一次；夜间图标与主图标共用同一片网格，靠上方两行切换目标</summary>
+    private bool _iconsBuilt;
+    private bool _editingDark;
+
     public CategoryEditPage(CategoryEditPageModel model)
     {
         InitializeComponent();
@@ -21,69 +25,109 @@ public partial class CategoryEditPage : ContentPage
         try
         {
             await _model.LoadAsync();
-            if (IconGridMain.Children.Count == 0)
-                BuildIconGrids();
         }
         catch (Exception ex)
         {
             await DisplayAlert("加载失败", ex.Message, "好");
         }
+
+        UpdateIconTarget();
+
+        // 图标格有近两百个格子：等页面切换动画结束后再建，避免和转场抢主线程造成「点进去卡一下」
+        if (!_iconsBuilt)
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), BuildIconGrid);
     }
 
-    private void BuildIconGrids()
-    {
-        IconGridMain.Children.Clear();
-        IconGridDark.Children.Clear();
+    // ---- 图标目标切换 ----
 
-        foreach (var (group, icons) in EmojiLibrary.Groups)
-        {
-            IconGridMain.Children.Add(BuildGroup(group, icons, true));
-            IconGridDark.Children.Add(BuildGroup(group, icons, false));
-        }
+    private void OnPickMainIcon(object? sender, TappedEventArgs e)
+    {
+        _editingDark = false;
+        UpdateIconTarget();
     }
 
-    private View BuildGroup(string group, string[] icons, bool forMain)
+    private void OnPickDarkIcon(object? sender, TappedEventArgs e)
     {
-        var stack = new VerticalStackLayout { Spacing = 2 };
-        stack.Children.Add(new Label
-        {
-            Text = group,
-            FontSize = 12,
-            TextColor = Colors.Gray,
-            Margin = new Thickness(0, 6, 0, 2),
-        });
+        _editingDark = true;
+        UpdateIconTarget();
+    }
 
+    private void UpdateIconTarget()
+    {
+        var primary = Application.Current?.Resources.TryGetValue("Primary", out var p) == true && p is Color c
+            ? c
+            : Color.FromArgb("#67B39F");
+
+        MainIconRow.Stroke = _editingDark ? Colors.Transparent : primary;
+        DarkIconRow.Stroke = _editingDark ? primary : Colors.Transparent;
+        MainIconCheck.IsVisible = !_editingDark;
+        DarkIconCheck.IsVisible = _editingDark;
+        IconHint.Text = _editingDark
+            ? "点选下方图标设为夜间图标，再点一次可取消"
+            : "点选下方图标替换主图标";
+    }
+
+    private void OnEmojiTapped(string emoji)
+    {
+        if (_editingDark)
+            _model.DarkIcon = _model.DarkIcon == emoji ? "" : emoji;
+        else
+            _model.Icon = emoji;
+    }
+
+    // ---- 图标网格 ----
+
+    private void BuildIconGrid()
+    {
+        if (_iconsBuilt) return;
+        _iconsBuilt = true;
+
+        var dark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var groupColor = Color.FromArgb(dark ? "#7E938C" : "#8C9A94");
+
+        // 只用一个 FlexLayout 承载全部分组：分组标题占满一行，减少几十次换行测量
         var flex = new FlexLayout
         {
             Wrap = FlexWrap.Wrap,
             Direction = FlexDirection.Row,
-            JustifyContent = FlexJustify.Start,
             AlignItems = FlexAlignItems.Center,
         };
 
-        foreach (var emoji in icons)
+        foreach (var (group, icons) in EmojiLibrary.Groups)
         {
-            var cell = new Label
+            var title = new Label
             {
-                Text = emoji,
-                FontSize = 22,
-                WidthRequest = 44,
-                HeightRequest = 44,
-                HorizontalTextAlignment = TextAlignment.Center,
-                VerticalTextAlignment = TextAlignment.Center,
+                Text = group,
+                FontSize = 12,
+                TextColor = groupColor,
+                Margin = new Thickness(2, 10, 0, 2),
             };
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
-            {
-                if (forMain) _model.Icon = emoji;
-                else _model.DarkIcon = _model.DarkIcon == emoji ? "" : emoji;
-            };
-            cell.GestureRecognizers.Add(tap);
-            flex.Children.Add(cell);
+            FlexLayout.SetBasis(title, new FlexBasis(1f, isRelative: true));
+            flex.Children.Add(title);
+
+            foreach (var emoji in icons)
+                flex.Children.Add(BuildEmojiCell(emoji));
         }
 
-        stack.Children.Add(flex);
-        return stack;
+        IconHost.Children.Add(flex);
+    }
+
+    private View BuildEmojiCell(string emoji)
+    {
+        var cell = new Label
+        {
+            Text = emoji,
+            FontSize = 22,
+            WidthRequest = 44,
+            HeightRequest = 44,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalTextAlignment = TextAlignment.Center,
+        };
+
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => OnEmojiTapped(emoji);
+        cell.GestureRecognizers.Add(tap);
+        return cell;
     }
 
     private async void OnCancel(object? sender, EventArgs e) => await Shell.Current.GoToAsync("..");

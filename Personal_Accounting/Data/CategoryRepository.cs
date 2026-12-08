@@ -134,6 +134,9 @@ public class CategoryRepository
         {
             var allPlaceholders = string.Join(",", allIds.Select((_, i) => $"@cid{i}"));
             await conn.ExecuteAsync(tx,
+                $"DELETE FROM SmartKeyword WHERE CategoryId IN ({allPlaceholders})",
+                allIds.Select((id, i) => ($"@cid{i}", (object?)id)).ToArray());
+            await conn.ExecuteAsync(tx,
                 $"DELETE FROM Category WHERE Id IN ({allPlaceholders})",
                 allIds.Select((id, i) => ($"@cid{i}", (object?)id)).ToArray());
         }
@@ -162,6 +165,11 @@ public class CategoryRepository
         // 周期规则可能引用该分类（或其子分类），清空后生成逻辑会停用规则而不是继续产生脏数据。
         await conn.ExecuteAsync(trans, """
             UPDATE RecurringBill SET CategoryId=0
+            WHERE CategoryId=@id OR CategoryId IN (SELECT Id FROM Category WHERE ParentId=@id)
+            """, ("@id", id));
+        // 自定义智能分类里指向它的规则也一并清掉，避免留下无效映射
+        await conn.ExecuteAsync(trans, """
+            DELETE FROM SmartKeyword
             WHERE CategoryId=@id OR CategoryId IN (SELECT Id FROM Category WHERE ParentId=@id)
             """, ("@id", id));
         await conn.ExecuteAsync(trans, "DELETE FROM Category WHERE ParentId=@id", ("@id", id));

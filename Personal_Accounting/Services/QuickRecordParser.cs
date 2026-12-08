@@ -28,12 +28,15 @@ public class QuickRecordParser
 {
     private readonly CategoryRepository _categories;
     private readonly AccountRepository _accounts;
+    private readonly SmartKeywordRepository _keywords;
     private readonly LedgerContext _ledger;
 
-    public QuickRecordParser(CategoryRepository categories, AccountRepository accounts, LedgerContext ledger)
+    public QuickRecordParser(CategoryRepository categories, AccountRepository accounts,
+        SmartKeywordRepository keywords, LedgerContext ledger)
     {
         _categories = categories;
         _accounts = accounts;
+        _keywords = keywords;
         _ledger = ledger;
     }
 
@@ -73,7 +76,11 @@ public class QuickRecordParser
         var keyword = "";
         if (type != TxType.Transfer)
         {
-            (category, keyword) = MatchCategory(text, type, categories);
+            var rules = await _keywords.GetAllAsync();
+            (category, keyword) = MatchCategory(text, type, categories, rules);
+
+            // 用户自定义规则指向的是收入分类时，以规则为准
+            if (category != null && category.Type != type) type = category.Type;
         }
 
         if (category != null)
@@ -238,10 +245,19 @@ public class QuickRecordParser
             .OrderBy(a => text.IndexOf(a.Name, StringComparison.Ordinal))
             .ToList();
 
-    private static (Category? Category, string Keyword) MatchCategory(string text, TxType type, List<Category> all)
+    private static (Category? Category, string Keyword) MatchCategory(string text, TxType type, List<Category> all,
+        List<SmartKeyword> rules)
     {
         var pool = all.Where(c => c.Type == type).ToList();
         if (pool.Count == 0) return (null, "");
+
+        // 0) 用户自定义的关键词规则优先级最高（长关键词优先，避免「午餐」压过「午餐肉」）
+        foreach (var (keyword, categoryId) in SmartKeyword.Flatten(rules))
+        {
+            if (!text.Contains(keyword, StringComparison.Ordinal)) continue;
+            var custom = all.FirstOrDefault(c => c.Id == categoryId);
+            if (custom != null) return (custom, keyword);
+        }
 
         foreach (var (keyword, name) in Aliases.OrderByDescending(a => a.Keyword.Length))
         {

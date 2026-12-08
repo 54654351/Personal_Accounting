@@ -13,13 +13,18 @@ public class ProfileEntry
     public string Param { get; set; } = "";
 }
 
-public class ProfileRow
+public partial class ProfileRow : ObservableObject
 {
     public string Icon { get; set; } = "";
     public string Title { get; set; } = "";
-    public string Subtitle { get; set; } = "";
     public string Route { get; set; } = "";
     public string Param { get; set; } = "";
+
+    /// <summary>副标题是可变项（如主题名），做成可观察属性即可原地刷新，不必重建整行</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSubtitle))]
+    private string subtitle = "";
+
     public bool ShowSubtitle => !string.IsNullOrEmpty(Subtitle);
 }
 
@@ -28,6 +33,14 @@ public partial class ProfilePageModel : ObservableObject
     private readonly AppSettings _settings;
     private readonly LedgerContext _ledger;
     private readonly TransactionRepository _transactions;
+
+    // 页面上的四块数据都只建一次，之后只改需要变的文字
+    private ProfileRow? _themeRow;
+    private bool _rowsBuilt;
+
+    // 账本/账单没变时跳过统计查询
+    private long _loadedLedgerId;
+    private int _loadedVersion = int.MinValue;
 
     public ProfilePageModel(AppSettings settings, LedgerContext ledger, TransactionRepository transactions)
     {
@@ -49,50 +62,83 @@ public partial class ProfilePageModel : ObservableObject
 
     public async Task LoadAsync()
     {
+        EnsureRows();
+
         var ledgerId = await _ledger.EnsureValidAsync();
-        var ledger = await _ledger.GetCurrentAsync();
 
-        Nickname = _settings.Nickname;
-        AvatarText = string.IsNullOrEmpty(Nickname) ? "爱" : Nickname[..1];
-        ThemeText = _settings.ThemeDisplay;
-        LedgerName = ledger?.Name ?? "日常账本";
+        var nickname = _settings.Nickname;
+        if (Nickname != nickname)
+        {
+            Nickname = nickname;
+            AvatarText = string.IsNullOrEmpty(nickname) ? "爱" : nickname[..1];
+        }
 
-        var count = await _transactions.CountAsync(ledgerId);
-        var first = await _transactions.GetFirstDateAsync(ledgerId);
+        var theme = _settings.ThemeDisplay;
+        if (ThemeText != theme)
+        {
+            ThemeText = theme;
+            if (_themeRow != null) _themeRow.Subtitle = theme;
+        }
+
+        // 账单条数/第一天：只有换账本或账单有变化才查一次
+        var version = TransactionRepository.DataVersion;
+        if (version == _loadedVersion && ledgerId == _loadedLedgerId) return;
+
+        if (ledgerId != _loadedLedgerId)
+        {
+            var ledger = await _ledger.GetCurrentAsync();
+            LedgerName = ledger?.Name ?? "日常账本";
+        }
+
+        var (count, first) = await _transactions.GetSummaryAsync(ledgerId);
         var days = first == null ? 1 : Math.Max(1, (DateTime.Today - first.Value.Date).Days + 1);
 
         CountText = $"已记录 {count} 条账单";
         DaysText = $"坚持记账的第 {days} 天";
 
-        Tiles.Clear();
+        _loadedLedgerId = ledgerId;
+        _loadedVersion = version;
+    }
+
+    /// <summary>九宫格与两段列表都是固定内容，只构建一次</summary>
+    private void EnsureRows()
+    {
+        if (_rowsBuilt) return;
+        _rowsBuilt = true;
+
         Tiles.Add(new ProfileEntry { Icon = "🤖", Title = "自动记账" });
         Tiles.Add(new ProfileEntry { Icon = "🔁", Title = "周期记账", Route = "recurring" });
         Tiles.Add(new ProfileEntry { Icon = "🌟", Title = "愿望清单" });
-        Tiles.Add(new ProfileEntry { Icon = "🔤", Title = "分类关键词" });
+        Tiles.Add(new ProfileEntry { Icon = "🔤", Title = "分类关键词", Route = "keywords" });
         Tiles.Add(new ProfileEntry { Icon = "📚", Title = "账本管理", Route = "manage", Param = "ledger" });
         Tiles.Add(new ProfileEntry { Icon = "🏷️", Title = "标签管理", Route = "manage", Param = "tag" });
         Tiles.Add(new ProfileEntry { Icon = "🗂️", Title = "分类管理", Route = "manage", Param = "category" });
         Tiles.Add(new ProfileEntry { Icon = "⚙️", Title = "更多设置", Route = "settings" });
 
-        DataRows.Clear();
         DataRows.Add(new ProfileRow
         {
-            Icon = "☁️", Title = "云同步", Subtitle = "尚未开放，数据仅存本地",
+            Icon = "☁️", Title = "云同步",
+            Subtitle = "尚未开放，数据仅存本地",
             Route = "placeholder", Param = "云同步",
         });
         DataRows.Add(new ProfileRow { Icon = "💾", Title = "数据备份", Route = "backup" });
-        DataRows.Add(new ProfileRow { Icon = "📤", Title = "导入导出", Route = "importexport", Param = "" });
-        DataRows.Add(new ProfileRow { Icon = "📅", Title = "月度预算", Route = "budget", Param = "" });
+        DataRows.Add(new ProfileRow { Icon = "📤", Title = "导入导出", Route = "importexport" });
+        DataRows.Add(new ProfileRow { Icon = "📅", Title = "月度预算", Route = "budget" });
 
-        OtherRows.Clear();
-        OtherRows.Add(new ProfileRow { Icon = "🎨", Title = "主题外观", Subtitle = ThemeText, Route = "theme", Param = "" });
+        _themeRow = new ProfileRow { Icon = "🎨", Title = "主题外观", Subtitle = ThemeText, Route = "theme" };
+        OtherRows.Add(_themeRow);
         OtherRows.Add(new ProfileRow { Icon = "📊", Title = "桌面小部件", Route = "placeholder", Param = "桌面小部件" });
         OtherRows.Add(new ProfileRow { Icon = "📖", Title = "使用手册", Route = "placeholder", Param = "使用手册" });
         OtherRows.Add(new ProfileRow { Icon = "💌", Title = "邀请好友", Route = "placeholder", Param = "邀请好友" });
         OtherRows.Add(new ProfileRow { Icon = "💬", Title = "建议与反馈", Route = "placeholder", Param = "建议与反馈" });
         OtherRows.Add(new ProfileRow { Icon = "⭐", Title = "给应用评分", Route = "placeholder", Param = "给应用评分" });
-        OtherRows.Add(new ProfileRow { Icon = "ℹ️", Title = "关于我们", Route = "about", Param = "" });
-        OtherRows.Add(new ProfileRow { Icon = "📄", Title = "导出诊断日志", Subtitle = "用于反馈崩溃问题", Route = "diagnostics", Param = "" });
+        OtherRows.Add(new ProfileRow { Icon = "ℹ️", Title = "关于我们", Route = "about" });
+        OtherRows.Add(new ProfileRow
+        {
+            Icon = "📄", Title = "导出诊断日志",
+            Subtitle = "用于反馈崩溃问题",
+            Route = "diagnostics",
+        });
     }
 
     private static async Task ExportDiagnosticsAsync()
@@ -160,6 +206,9 @@ public partial class ProfilePageModel : ObservableObject
                 break;
             case "manage":
                 await Shell.Current.GoToAsync($"manage?mode={param}");
+                break;
+            case "keywords":
+                await Shell.Current.GoToAsync("keywords");
                 break;
             case "recurring":
                 await Shell.Current.GoToAsync("recurring");

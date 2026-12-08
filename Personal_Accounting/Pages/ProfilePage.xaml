@@ -46,35 +46,35 @@
 
             <!-- 九宫格 -->
             <Border Style="{StaticResource Card}" Padding="8,12">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="常用功能" Style="{StaticResource SectionTitle}" Margin="6,0,0,0" />
-                    <CollectionView x:Name="TilesView" ItemsSource="{Binding Tiles}" HeightRequest="196"
-                                    SelectionMode="Single" SelectionChanged="OnTileSelected" BackgroundColor="Transparent">
-                        <CollectionView.ItemsLayout>
-                            <GridItemsLayout Orientation="Vertical" Span="4" VerticalItemSpacing="10" HorizontalItemSpacing="0" />
-                        </CollectionView.ItemsLayout>
-                        <CollectionView.ItemTemplate>
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="常用功能" Style="{StaticResource SectionTitle}" Margin="6,0,0,4" />
+                    <FlexLayout
+                        Wrap="Wrap"
+                        AlignItems="Start"
+                        BindableLayout.ItemsSource="{Binding Tiles}">
+                        <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="pm:ProfileEntry">
-                                <Border BackgroundColor="Transparent" StrokeThickness="0" Padding="2,6">
-                                    <VerticalStackLayout Spacing="6">
-                                        <Border
-                                            WidthRequest="42"
-                                            HeightRequest="42"
-                                            HorizontalOptions="Center"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
-                                            StrokeThickness="0">
-                                            <Border.StrokeShape>
-                                                <RoundRectangle CornerRadius="14" />
-                                            </Border.StrokeShape>
-                                            <Label Text="{Binding Icon}" FontSize="19" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
-                                        </Border>
-                                        <Label Text="{Binding Title}" FontSize="11" HorizontalTextAlignment="Center"
-                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                                    </VerticalStackLayout>
-                                </Border>
+                                <VerticalStackLayout FlexLayout.Basis="25%" Padding="2,6" Spacing="6">
+                                    <VerticalStackLayout.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnTileTapped" />
+                                    </VerticalStackLayout.GestureRecognizers>
+                                    <Border
+                                        WidthRequest="42"
+                                        HeightRequest="42"
+                                        HorizontalOptions="Center"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
+                                        StrokeThickness="0">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="14" />
+                                        </Border.StrokeShape>
+                                        <Label Text="{Binding Icon}" FontSize="19" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                    <Label Text="{Binding Title}" FontSize="11" HorizontalTextAlignment="Center"
+                                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                </VerticalStackLayout>
                             </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
                 </VerticalStackLayout>
             </Border>
 
@@ -86,16 +86,17 @@
                     <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding DataRows}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="pm:ProfileRow">
-                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Padding="2,6">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="2,6">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnRowTapped" />
+                                    </Grid.GestureRecognizers>
                                     <Label Text="{Binding Icon}" FontSize="16" VerticalTextAlignment="Center" />
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                         <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
                                         <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11" IsVisible="{Binding ShowSubtitle}" />
                                     </VerticalStackLayout>
-                                    <Label Grid.Column="3" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                                    <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
                                            FontSize="12" TextColor="{StaticResource TextSecondary}" />
-                                    <Button Grid.ColumnSpan="4" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
-                                            Clicked="OnRowClicked" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
@@ -111,16 +112,17 @@
                     <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding OtherRows}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="pm:ProfileRow">
-                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Padding="2,6">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="2,6">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnRowTapped" />
+                                    </Grid.GestureRecognizers>
                                     <Label Text="{Binding Icon}" FontSize="16" VerticalTextAlignment="Center" />
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                         <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
                                         <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11" IsVisible="{Binding ShowSubtitle}" />
                                     </VerticalStackLayout>
-                                    <Label Grid.Column="3" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                                    <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
                                            FontSize="12" TextColor="{StaticResource TextSecondary}" />
-                                    <Button Grid.ColumnSpan="4" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
-                                            Clicked="OnRowClicked" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

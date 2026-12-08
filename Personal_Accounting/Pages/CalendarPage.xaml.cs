@@ -154,6 +154,55 @@ public partial class CalendarPage : ContentPage
     private async void OnSwipeRight(object? sender, SwipedEventArgs e) =>
         await _model.PrevMonthCommand.ExecuteAsync(null);
 
+    // ---- 年月选择弹层 ----
+
+    private const int FirstYear = 2000;
+
+    private static readonly string[] MonthNames =
+        Enumerable.Range(1, 12).Select(m => m.ToString()).ToArray();
+
+    private static string[] YearNames =>
+        Enumerable.Range(FirstYear, DateTime.Today.Year + 10 - FirstYear + 1)
+            .Select(y => y.ToString())
+            .ToArray();
+
+    private void OnMonthTapped(object? sender, TappedEventArgs e)
+    {
+        YearWheel.SetItems(YearNames, _model.AnchorYear - FirstYear);
+        MonthWheel.SetItems(MonthNames, _model.AnchorMonth - 1);
+
+        MonthPickerLayer.IsVisible = true;
+        MonthPickerLayer.Opacity = 0;
+        _ = MonthPickerLayer.FadeTo(1, 120, Easing.CubicOut);
+    }
+
+    private void OnCancelMonthPicker(object? sender, EventArgs e) => HideMonthPicker();
+
+    private void OnDismissMonthPicker(object? sender, TappedEventArgs e) => HideMonthPicker();
+
+    private async void OnConfirmMonthPicker(object? sender, EventArgs e)
+    {
+        var year = FirstYear + YearWheel.SelectedIndex;
+        var month = MonthWheel.SelectedIndex + 1;
+        HideMonthPicker();
+
+        try
+        {
+            await _model.GoToMonthAsync(year, month);
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("加载失败", ex.Message, "好");
+        }
+    }
+
+    private void HideMonthPicker()
+    {
+        if (!MonthPickerLayer.IsVisible) return;
+        MonthPickerLayer.IsVisible = false;
+        MonthPickerLayer.Opacity = 1;
+    }
+
     private async void OnMoreTapped(object? sender, EventArgs e)
     {
         var choice = await DisplayActionSheet("日历", "取消", null, "上个月", "下个月", "回到今天");

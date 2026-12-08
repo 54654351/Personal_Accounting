@@ -324,6 +324,19 @@ public class TransactionRepository
         return await conn.ScalarLongAsync("SELECT COUNT(*) FROM TxRecord WHERE LedgerId=@l", ("@l", ledgerId));
     }
 
+    /// <summary>条数 + 最早一条日期：合成一次查询，省掉一次开连接</summary>
+    public async Task<(long Count, DateTime? First)> GetSummaryAsync(long ledgerId)
+    {
+        await using var conn = await _db.OpenAsync();
+        var rows = await conn.QueryAsync("""
+            SELECT COUNT(*), MIN(OccurredAt) FROM TxRecord WHERE LedgerId=@l
+            """,
+            r => (Count: r.IsDBNull(0) ? 0L : r.GetInt64(0),
+                  First: r.IsDBNull(1) ? (DateTime?)null : DbDate.ParseDate(r.GetString(1))),
+            ("@l", ledgerId));
+        return rows.Count > 0 ? rows[0] : (0L, null);
+    }
+
     public async Task<int> GetActiveDaysAsync(long ledgerId)
     {
         await using var conn = await _db.OpenAsync();

@@ -50,6 +50,10 @@ public partial class CalendarPageModel : ObservableObject
     [ObservableProperty] private string balanceSummaryText = "余 0.00";
     [ObservableProperty] private bool hasDayRecords;
 
+    /// <summary>当前显示的年月（供年月选择器定位）</summary>
+    public int AnchorYear => _anchor.Year;
+    public int AnchorMonth => _anchor.Month;
+
     private readonly CalendarDay[] _days;
 
     /// <summary>固定 42 个格子实例，页面只绑定一次，之后全部就地更新</summary>
@@ -89,6 +93,16 @@ public partial class CalendarPageModel : ObservableObject
         var today = DateTime.Today;
         _anchor = new DateTime(today.Year, today.Month, 1);
         _selected = today;
+        return LoadAsync();
+    }
+
+    /// <summary>跳到指定年月：当月就选今天，其他月选 1 号</summary>
+    public Task GoToMonthAsync(int year, int month)
+    {
+        var first = new DateTime(year, month, 1);
+        var today = DateTime.Today;
+        _anchor = first;
+        _selected = today.Year == year && today.Month == month ? today : first;
         return LoadAsync();
     }
 

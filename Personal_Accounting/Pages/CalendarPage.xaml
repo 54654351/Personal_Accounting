@@ -3,6 +3,7 @@
     x:Class="Personal_Accounting.Pages.CalendarPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Personal_Accounting.Controls"
     xmlns:fonts="clr-namespace:Fonts"
     xmlns:models="clr-namespace:Personal_Accounting.Models"
     xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
@@ -14,34 +15,48 @@
         <ScrollView>
             <VerticalStackLayout Padding="16,4,16,104" Spacing="0">
 
-                <!-- ===== 顶部：月份 + 回到今天 + 记账 + 更多 ===== -->
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10" Margin="2,2,0,6">
-                    <Label
-                        Text="{Binding MonthTitle}"
-                        FontSize="21"
-                        FontAttributes="Bold"
-                        VerticalTextAlignment="Center"
-                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                <!-- ===== 顶部：月份（可点击选年月）+ 今天 + 记账 + 更多 ===== -->
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" Margin="2,2,2,6">
+                    <HorizontalStackLayout Spacing="0" VerticalOptions="Center">
+                        <Border Padding="0,2,4,2" BackgroundColor="Transparent" StrokeThickness="0"
+                                VerticalOptions="Center">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnMonthTapped" />
+                            </Border.GestureRecognizers>
+                            <HorizontalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label
+                                    Text="{Binding MonthTitle}"
+                                    FontSize="21"
+                                    FontAttributes="Bold"
+                                    VerticalTextAlignment="Center"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                <Label
+                                    Style="{StaticResource GlyphLabel}"
+                                    Text="{x:Static fonts:FluentUI.chevron_down_24_regular}"
+                                    FontSize="11"
+                                    Margin="0,1,0,0"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                            </HorizontalStackLayout>
+                        </Border>
 
-                    <Border
-                        Grid.Column="1"
-                        WidthRequest="28"
-                        HeightRequest="28"
-                        BackgroundColor="Transparent"
-                        StrokeThickness="0"
-                        VerticalOptions="Center">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding GoTodayCommand}" />
-                        </Border.GestureRecognizers>
-                        <Label
-                            Style="{StaticResource GlyphLabel}"
-                            Text="{x:Static fonts:FluentUI.calendar_arrow_counterclockwise_20_regular}"
-                            FontSize="18"
-                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
-                    </Border>
+                        <Border
+                            Padding="10,4"
+                            BackgroundColor="Transparent"
+                            StrokeThickness="0"
+                            VerticalOptions="Center">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding GoTodayCommand}" />
+                            </Border.GestureRecognizers>
+                            <Label
+                                Text="今"
+                                FontSize="15"
+                                VerticalTextAlignment="Center"
+                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        </Border>
+                    </HorizontalStackLayout>
 
                     <ImageButton
-                        Grid.Column="3"
+                        Grid.Column="2"
                         Source="{StaticResource IconCalendarAdd}"
                         Aspect="AspectFit"
                         WidthRequest="30"
@@ -52,7 +67,7 @@
                         VerticalOptions="Center" />
 
                     <ImageButton
-                        Grid.Column="4"
+                        Grid.Column="3"
                         Source="{StaticResource IconMoreVert}"
                         Aspect="AspectFit"
                         WidthRequest="30"
@@ -208,5 +223,54 @@
                 </Border>
             </Grid>
         </Border>
+
+        <!-- ===== 年月选择弹层（点标题栏的年月弹出） ===== -->
+        <Grid x:Name="MonthPickerLayer" IsVisible="False">
+            <BoxView Color="#7A000000">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnDismissMonthPicker" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+
+            <Border
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                WidthRequest="306"
+                Padding="0"
+                StrokeThickness="0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="18" />
+                </Border.StrokeShape>
+
+                <VerticalStackLayout Spacing="0">
+                    <Grid ColumnDefinitions="1.15*,Auto,*,Auto" ColumnSpacing="0" Padding="18,14,18,2">
+                        <controls:WheelPicker x:Name="YearWheel" Grid.Column="0" />
+                        <Label Grid.Column="1" Text="年" FontSize="16" VerticalOptions="Center" Margin="2,0,8,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <controls:WheelPicker x:Name="MonthWheel" Grid.Column="2" />
+                        <Label Grid.Column="3" Text="月" FontSize="16" VerticalOptions="Center" Margin="2,0,0,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                    </Grid>
+
+                    <BoxView Style="{StaticResource DividerBox}" Margin="0,4,0,0" />
+
+                    <Grid ColumnDefinitions="*,*" Padding="10,6,10,8" ColumnSpacing="6">
+                        <Button Text="取消"
+                                BackgroundColor="Transparent"
+                                FontSize="15"
+                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                Clicked="OnCancelMonthPicker" />
+                        <Button Grid.Column="1"
+                                Text="确定"
+                                BackgroundColor="Transparent"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                TextColor="{StaticResource Primary}"
+                                Clicked="OnConfirmMonthPicker" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>

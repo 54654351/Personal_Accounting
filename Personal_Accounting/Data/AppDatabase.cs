@@ -159,6 +159,14 @@ public sealed class AppDatabase
                 Name TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS SmartKeyword(
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Keywords TEXT NOT NULL,
+                CategoryId INTEGER NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS TxRecord(
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 LedgerId INTEGER NOT NULL,

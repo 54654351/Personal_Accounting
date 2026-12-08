@@ -12,12 +12,13 @@
     <Grid RowDefinitions="Auto,*,Auto">
 
         <!-- Header -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="8,14">
-            <ImageButton Source="{StaticResource IconChevronLeft}"
-                         Aspect="AspectFit"
-                         WidthRequest="28" HeightRequest="28"
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="6,10,8,6">
+            <ImageButton Source="{StaticResource IconChevronLeftSmall}"
+                         Aspect="Center"
+                         WidthRequest="30" HeightRequest="30"
                          BackgroundColor="Transparent"
-                         Clicked="OnCancel" />
+                         Clicked="OnCancel"
+                         VerticalOptions="Center" />
             <Label Grid.Column="1" Text="{Binding Title}"
                    FontSize="18" FontAttributes="Bold"
                    HorizontalOptions="Center"
@@ -33,87 +34,103 @@
 
         <!-- Body -->
         <ScrollView Grid.Row="1" BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
-            <VerticalStackLayout Padding="16,4,16,16" Spacing="12">
+            <VerticalStackLayout Padding="16,0,16,24" Spacing="10">
 
                 <!-- 所属一级分类 -->
                 <Label
                     Text="{Binding ParentName, StringFormat='一级分类：{0}'}"
                     IsVisible="{Binding HasParent}"
                     FontSize="12"
-                    Margin="0,-4,0,0"
+                    Margin="0,-2,0,0"
                     TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
 
                 <!-- 分类名称 -->
-                <Label Text="分类名称" FontSize="13"
+                <Label Text="分类名称" FontSize="13" Margin="0,4,0,0"
                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
-                <Entry Text="{Binding Name}"
-                       Placeholder="请输入分类名称"
-                       ClearButtonVisibility="WhileEditing"
-                       BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
-                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
-                       PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                       FontSize="16"
-                       Margin="0,4" />
+                <Border Padding="12,0" StrokeThickness="0"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <Entry Text="{Binding Name}"
+                           Placeholder="请输入分类名称"
+                           ClearButtonVisibility="WhileEditing"
+                           BackgroundColor="Transparent"
+                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                           PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                           FontSize="16"
+                           HeightRequest="48" />
+                </Border>
 
-                <!-- 分类图标（主图标） -->
-                <VerticalStackLayout Padding="0,4">
-                    <Label Text="分类图标" FontSize="13"
-                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                           Margin="0,0,0,4" />
-                    <Border Padding="14"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
-                            Stroke="Transparent" StrokeThickness="0">
-                        <Grid ColumnDefinitions="Auto,*">
-                            <Label Text="{Binding Icon}" FontSize="28" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="点击下方图标替换"
-                                   FontSize="13"
-                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                                   VerticalOptions="Center" Margin="8,0,0,0" />
-                        </Grid>
-                    </Border>
-                </VerticalStackLayout>
+                <!-- 图标：点哪一行，下方图标格就设置哪个 -->
+                <Label Text="分类图标" FontSize="13" Margin="0,8,0,0"
+                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
 
-                <!-- 夜间模式图标 -->
-                <VerticalStackLayout Padding="0,4">
-                    <Label Text="夜间模式图标（可选，留空使用主图标）" FontSize="13"
-                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                           Margin="0,0,0,4" />
-                    <Border Padding="14"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
-                            Stroke="Transparent" StrokeThickness="0">
-                        <Grid ColumnDefinitions="Auto,*">
-                            <Label Text="{Binding DarkIcon, Converter={StaticResource DarkIconOrDefault}}"
-                                   FontSize="28" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="深色主题下使用的替代图标"
-                                   FontSize="13"
-                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                                   VerticalOptions="Center" Margin="8,0,0,0" />
-                        </Grid>
-                    </Border>
-                </VerticalStackLayout>
+                <Border x:Name="MainIconRow" Padding="12,10" StrokeThickness="1.5"
+                        Stroke="Transparent"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnPickMainIcon" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Label Text="{Binding Icon}" FontSize="26" VerticalOptions="Center" WidthRequest="34"
+                               HorizontalTextAlignment="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="主图标" FontSize="15"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            <Label Text="浅色主题下显示" FontSize="11"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        </VerticalStackLayout>
+                        <Label x:Name="MainIconCheck" Grid.Column="2" Text="✓" FontSize="16"
+                               VerticalOptions="Center" IsVisible="False"
+                               TextColor="{StaticResource Primary}" />
+                    </Grid>
+                </Border>
+
+                <Border x:Name="DarkIconRow" Padding="12,10" StrokeThickness="1.5"
+                        Stroke="Transparent"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnPickDarkIcon" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Label Text="{Binding DarkIcon, Converter={StaticResource DarkIconOrDefault}}"
+                               FontSize="26" VerticalOptions="Center" WidthRequest="34"
+                               HorizontalTextAlignment="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="夜间图标" FontSize="15"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            <Label Text="可选，留空则沿用主图标" FontSize="11"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        </VerticalStackLayout>
+                        <Label x:Name="DarkIconCheck" Grid.Column="2" Text="✓" FontSize="16"
+                               VerticalOptions="Center" IsVisible="False"
+                               TextColor="{StaticResource Primary}" />
+                    </Grid>
+                </Border>
 
                 <!-- 仅在当前账本显示 -->
-                <Grid Padding="12,10" ColumnDefinitions="*,Auto"
+                <Grid Padding="12,10" ColumnDefinitions="*,Auto" Margin="0,4,0,0"
                       BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
                     <VerticalStackLayout>
                         <Label Text="仅在当前账本显示" FontSize="15"
                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                        <Label Text="开启后，该分类不会在其他账本中出现" FontSize="12"
+                        <Label Text="开启后，该分类不会在其他账本中出现" FontSize="11"
                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
                     </VerticalStackLayout>
                     <Switch Grid.Column="1" IsToggled="{Binding OnlyThisLedger}" VerticalOptions="Center" />
                 </Grid>
 
-                <!-- 图标分组网格 -->
-                <Label Text="选择主图标" FontSize="13"
-                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                       Margin="0,8,0,4" />
-                <VerticalStackLayout x:Name="IconGridMain" Spacing="6" />
-
-                <Label Text="选择夜间图标" FontSize="13"
-                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
-                       Margin="0,12,0,4" />
-                <VerticalStackLayout x:Name="IconGridDark" Spacing="6" />
+                <!-- 图标网格：单层 FlexLayout，首次进入后延迟构建，避免挡住页面切换动画 -->
+                <Label x:Name="IconHint" Text="点选下方图标替换" FontSize="12" Margin="0,6,0,0"
+                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                <VerticalStackLayout x:Name="IconHost" Spacing="0" />
 
             </VerticalStackLayout>
         </ScrollView>

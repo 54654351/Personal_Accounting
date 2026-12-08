@@ -42,6 +42,7 @@ namespace Personal_Accounting
             builder.Services.AddSingleton<AccountRepository>();
             builder.Services.AddSingleton<CategoryRepository>();
             builder.Services.AddSingleton<TagRepository>();
+            builder.Services.AddSingleton<SmartKeywordRepository>();
             builder.Services.AddSingleton<LedgerRepository>();
             builder.Services.AddSingleton<BudgetRepository>();
             builder.Services.AddSingleton<RecurringBillRepository>();
@@ -75,6 +76,8 @@ namespace Personal_Accounting
             builder.Services.AddTransientWithShellRoute<AccountEditPage, AccountEditPageModel>("account");
             builder.Services.AddTransientWithShellRoute<ManageListPage, ManageListPageModel>("manage");
             builder.Services.AddTransientWithShellRoute<CategoryEditPage, CategoryEditPageModel>("categoryedit");
+            builder.Services.AddTransientWithShellRoute<SmartKeywordListPage, SmartKeywordListPageModel>("keywords");
+            builder.Services.AddTransientWithShellRoute<SmartKeywordEditPage, SmartKeywordEditPageModel>("keywordedit");
             builder.Services.AddTransientWithShellRoute<BudgetPage, BudgetPageModel>("budget");
             builder.Services.AddTransientWithShellRoute<PlaceholderPage, PlaceholderPageModel>("placeholder");
             builder.Services.AddTransientWithShellRoute<AboutPage, AboutPageModel>("about");

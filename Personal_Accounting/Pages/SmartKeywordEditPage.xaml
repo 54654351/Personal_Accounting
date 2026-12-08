@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Personal_Accounting.Controls"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:Class="Personal_Accounting.Pages.SmartKeywordEditPage"
+    x:DataType="vm:SmartKeywordEditPageModel"
+    Title="{Binding Title}"
+    Shell.NavBarIsVisible="False"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
+
+    <Grid>
+        <Grid RowDefinitions="Auto,*">
+
+            <!-- 顶栏：关闭 / 标题 / 保存 -->
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="4,10,6,6">
+                <ImageButton
+                    Source="{StaticResource IconDismiss}"
+                    Aspect="Center"
+                    WidthRequest="30"
+                    HeightRequest="30"
+                    BackgroundColor="Transparent"
+                    Clicked="OnClose"
+                    VerticalOptions="Center" />
+                <Label
+                    Grid.Column="1"
+                    Text="{Binding Title}"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    HorizontalTextAlignment="Start"
+                    Margin="6,0,0,0"
+                    VerticalTextAlignment="Center"
+                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                <ImageButton
+                    Grid.Column="2"
+                    Source="{StaticResource IconCheck}"
+                    Aspect="Center"
+                    WidthRequest="30"
+                    HeightRequest="30"
+                    BackgroundColor="Transparent"
+                    Clicked="OnSave"
+                    VerticalOptions="Center" />
+            </Grid>
+
+            <ScrollView Grid.Row="1">
+                <VerticalStackLayout Padding="16,10,16,16" Spacing="0">
+
+                    <!-- 关键词 -->
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="10" Padding="0,10">
+                        <Label Text="关键词" FontSize="15" FontAttributes="Bold" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Entry
+                            x:Name="KeywordEntry"
+                            Grid.Column="1"
+                            Text="{Binding Keywords}"
+                            Placeholder="多个关键词请用空格分隔"
+                            ClearButtonVisibility="WhileEditing"
+                            BackgroundColor="Transparent"
+                            FontSize="15"
+                            HeightRequest="44"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                            PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </Grid>
+                    <BoxView Style="{StaticResource DividerBox}" />
+
+                    <!-- 类别 -->
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="10" Padding="0,16">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPickCategory" />
+                        </Grid.GestureRecognizers>
+                        <Label Text="类别" FontSize="15" FontAttributes="Bold" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                            <Label
+                                Text="点击选择类别"
+                                FontSize="15"
+                                VerticalTextAlignment="Center"
+                                IsVisible="{Binding HasCategory, Converter={StaticResource InverseBoolConverter}}"
+                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                            <Label Text="{Binding CategoryIcon}" FontSize="14" VerticalTextAlignment="Center"
+                                   IsVisible="{Binding HasCategory}" />
+                            <Label Text="{Binding CategoryText}" FontSize="15" VerticalTextAlignment="Center"
+                                   IsVisible="{Binding HasCategory}"
+                                   TextColor="{StaticResource Primary}" />
+                        </HorizontalStackLayout>
+                    </Grid>
+                    <BoxView Style="{StaticResource DividerBox}" />
+
+                    <Label
+                        Text="一句话记账时，命中这些关键词就会自动归到所选类别；关键词之间用空格分隔，越长的关键词优先。"
+                        FontSize="12"
+                        LineHeight="1.6"
+                        Margin="0,14,0,0"
+                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+
+        <!-- 分类选择弹层 -->
+        <controls:CategoryPickerSheet x:Name="Picker" />
+    </Grid>
+</ContentPage>

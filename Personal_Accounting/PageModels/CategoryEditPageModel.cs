@@ -80,7 +80,7 @@ public partial class CategoryEditPageModel : ObservableObject, IQueryAttributabl
         }
 
         // 新增
-        Title = _parentId > 0 ? "新增子分类" : "新增分类";
+        Title = _parentId > 0 ? "新增子分类" : "新增一级分类";
         Type = _predefinedType;
         OnlyThisLedger = false;
 

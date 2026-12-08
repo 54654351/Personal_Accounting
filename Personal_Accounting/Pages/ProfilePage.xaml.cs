@@ -27,18 +27,18 @@ public partial class ProfilePage : ContentPage
 
     private async void OnEditNicknameTapped(object sender, TappedEventArgs e) => await _model.ChangeNicknameAsync();
 
-    private async void OnTileSelected(object sender, SelectionChangedEventArgs e)
+    /// <summary>九宫格格子：没有配置路由的入口只提示「后续开放」</summary>
+    private async void OnTileTapped(object sender, TappedEventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is not ProfileEntry entry) return;
-        TilesView.SelectedItem = null;
+        if ((sender as BindableObject)?.BindingContext is not ProfileEntry entry) return;
         var route = string.IsNullOrEmpty(entry.Route) ? "placeholder" : entry.Route;
         var param = string.IsNullOrEmpty(entry.Param) ? entry.Title : entry.Param;
         await _model.OpenAsync(route, param);
     }
 
-    private async void OnRowClicked(object sender, EventArgs e)
+    private async void OnRowTapped(object sender, TappedEventArgs e)
     {
-        if (sender is not Button { BindingContext: ProfileRow row }) return;
+        if ((sender as BindableObject)?.BindingContext is not ProfileRow row) return;
         await _model.OpenAsync(row.Route, row.Param);
     }
 }

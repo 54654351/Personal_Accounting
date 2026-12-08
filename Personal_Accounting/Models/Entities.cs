@@ -54,6 +54,28 @@ public class Tag
     public string Name { get; set; } = "";
 }
 
+/// <summary>自定义智能分类：一句话记账时，命中关键词就归到指定分类</summary>
+public class SmartKeyword
+{
+    public long Id { get; set; }
+    /// <summary>多个关键词以空格分隔</summary>
+    public string Keywords { get; set; } = "";
+    public long CategoryId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    /// <summary>拆成数组，供匹配用</summary>
+    public string[] SplitKeywords() =>
+        Keywords.Split(new[] { ' ', '\u3000', ',', '，', '、', ';', '；' },
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>把规则摊平成「关键词 → 分类」，按关键词长度倒序：长关键词先匹配，避免短词抢走</summary>
+    public static IEnumerable<(string Keyword, long CategoryId)> Flatten(IEnumerable<SmartKeyword> rules) =>
+        rules.SelectMany(r => r.SplitKeywords().Select(k => (Keyword: k, r.CategoryId)))
+             .Where(x => x.Keyword.Length > 0)
+             .OrderByDescending(x => x.Keyword.Length);
+}
+
 public class Transaction
 {
     public long Id { get; set; }
