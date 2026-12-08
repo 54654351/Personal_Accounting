@@ -308,14 +308,27 @@
                     Text="{x:Static fonts:FluentUI.mic_24_regular}"
                     FontSize="24"
                     TextColor="White" />
-                <Label
-                    Style="{StaticResource GlyphLabel}"
-                    Text="{x:Static fonts:FluentUI.add_24_regular}"
-                    FontSize="13"
-                    TextColor="White"
+                <Grid
+                    WidthRequest="13"
+                    HeightRequest="13"
                     HorizontalOptions="End"
                     VerticalOptions="End"
-                    Margin="0,0,7,8" />
+                    Margin="0,0,10,11">
+                    <BoxView
+                        Color="White"
+                        WidthRequest="9"
+                        HeightRequest="2"
+                        CornerRadius="1"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center" />
+                    <BoxView
+                        Color="White"
+                        WidthRequest="2"
+                        HeightRequest="9"
+                        CornerRadius="1"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center" />
+                </Grid>
             </Grid>
         </Border>
 
