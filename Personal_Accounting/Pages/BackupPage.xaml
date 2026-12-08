@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.BackupPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:BackupPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*" Padding="16,10,16,14" RowSpacing="12">
+        <Grid ColumnDefinitions="36,*">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="数据备份" FontSize="17" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Groups}" Margin="0,0,0,30">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BackupGroup">
+                        <Border Style="{StaticResource Card}" Padding="6,8">
+                            <VerticalStackLayout Spacing="0">
+                                <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="8,6,8,4" />
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="0">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BackupRow">
+                                            <Grid ColumnDefinitions="*,Auto" Padding="12,10">
+                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                                    <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
+                                                    <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11"
+                                                           IsVisible="{Binding Subtitle, Converter={StaticResource NotEmptyConverter}}" />
+                                                </VerticalStackLayout>
+                                                <Grid Grid.Column="1" VerticalOptions="Center">
+                                                    <Switch IsToggled="{Binding BoolValue}" IsVisible="{Binding IsToggle}"
+                                                            Toggled="OnToggle" Scale="0.85" HorizontalOptions="End" />
+                                                    <HorizontalStackLayout IsVisible="{Binding IsToggle, Converter={StaticResource InverseBoolConverter}}"
+                                                                           Spacing="6" VerticalOptions="Center">
+                                                        <Label Text="{Binding ValueText}" Style="{StaticResource MutedLabel}" FontSize="12"
+                                                               IsVisible="{Binding ValueText, Converter={StaticResource NotEmptyConverter}}"
+                                                               LineBreakMode="TailTruncation" WidthRequest="120" HorizontalTextAlignment="End" />
+                                                        <Label Style="{StaticResource GlyphLabel}"
+                                                               Text="{x:Static fonts:FluentUI.chevron_right_24_regular}" FontSize="13"
+                                                               TextColor="{StaticResource TextSecondary}"
+                                                               IsVisible="{Binding ShowChevron}" />
+                                                    </HorizontalStackLayout>
+                                                </Grid>
+                                                <BoxView HeightRequest="0.5" Color="{StaticResource Divider}" Grid.ColumnSpan="2"
+                                                         VerticalOptions="End" Margin="12,0,0,0" />
+                                                <Grid.GestureRecognizers>
+                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.ItemTappedCommand}"
+                                                                          CommandParameter="{Binding .}" />
+                                                </Grid.GestureRecognizers>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

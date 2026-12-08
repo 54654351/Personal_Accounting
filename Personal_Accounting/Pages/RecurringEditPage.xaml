@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.RecurringEditPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:RecurringEditPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*" Padding="16,10,16,14" RowSpacing="12">
+        <!-- 顶部栏 -->
+        <Grid ColumnDefinitions="36,*,36">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.dismiss_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="设置重复" FontSize="17" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Border Grid.Column="2" Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding SaveCommand}" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.checkmark_24_regular}" FontSize="16"
+                       TextColor="{StaticResource Primary}" />
+            </Border>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12" Margin="0,0,0,30">
+
+                <!-- 重复设置 -->
+                <Border Style="{StaticResource Card}" Padding="4,6">
+                    <VerticalStackLayout Spacing="0">
+                        <!-- 重复周期 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11" >
+                            <Label Text="重复周期" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding RepeatModeText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickRepeatModeCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 结束重复 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11">
+                            <Label Text="结束重复" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding EndModeText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickEndModeCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 结束日期 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,0" IsVisible="{Binding ShowEndDate}" >
+                            <Label Text="结束日期" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
+                            <DatePicker Grid.Column="1" Date="{Binding EndDateValue}" HorizontalOptions="End"
+                                        TextColor="{StaticResource TextSecondary}" BackgroundColor="Transparent" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" IsVisible="{Binding ShowEndDate}" />
+                        <!-- 生效日期 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,0">
+                            <Label Text="生效日期" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
+                            <DatePicker Grid.Column="1" Date="{Binding StartDate}" HorizontalOptions="End"
+                                        TextColor="{StaticResource TextSecondary}" BackgroundColor="Transparent" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 账单时间 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11">
+                            <Label Text="账单时间" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding BillTimeText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickBillTimeCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" IsVisible="{Binding ShowFixedTime}" />
+                        <!-- 固定时间 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,0" IsVisible="{Binding ShowFixedTime}">
+                            <Label Text="固定时间" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
+                            <TimePicker Grid.Column="1" Time="{Binding FixedTime}" HorizontalOptions="End"
+                                        TextColor="{StaticResource TextSecondary}" BackgroundColor="Transparent" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 账单内容 -->
+                <Border Style="{StaticResource Card}" Padding="4,6">
+                    <VerticalStackLayout Spacing="0">
+                        <!-- 分类 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11" IsVisible="{Binding IsTransfer, Converter={StaticResource InverseBoolConverter}}">
+                            <Label Text="分类" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding CategoryName}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickCategoryCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" IsVisible="{Binding IsTransfer, Converter={StaticResource InverseBoolConverter}}" />
+                        <!-- 金额 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,6">
+                            <Label Text="金额" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
+                            <Entry Grid.Column="1" Text="{Binding AmountText}" Keyboard="Numeric" HorizontalTextAlignment="End"
+                                   Placeholder="0.00" FontSize="16" BackgroundColor="Transparent" WidthRequest="160"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 账本 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11">
+                            <Label Text="账本" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding LedgerName}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickLedgerCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 账户 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11">
+                            <Label Text="账户" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding AccountName}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickAccountCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <!-- 转入账户 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11" IsVisible="{Binding IsTransfer}">
+                            <Label Text="转入账户" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding ToAccountName}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickToAccountCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" IsVisible="{Binding IsTransfer}" />
+                        <!-- 报销 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11">
+                            <Label Text="报销" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding ReimburseText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickReimburseCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 备注 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,6">
+                            <Label Text="备注" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
+                            <Entry Grid.Column="1" Text="{Binding Note}" Placeholder="输入备注" HorizontalTextAlignment="End"
+                                   BackgroundColor="Transparent" WidthRequest="180"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 标签 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11">
+                            <Label Text="标签" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding TagsText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End"
+                                   LineBreakMode="TailTruncation" WidthRequest="180" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickTagsCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 附件 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,11">
+                            <Label Text="附件" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="无" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" HorizontalTextAlignment="End" />
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding AttachmentCommand}" />
+                            </Grid.GestureRecognizers>
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 不计入收支 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,8">
+                            <Label Text="不计入收支" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding ExcludeFromIncome}" HorizontalOptions="End" Scale="0.9" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <!-- 不计入预算 -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,8">
+                            <Label Text="不计入预算" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding ExcludeFromBudget}" HorizontalOptions="End" Scale="0.9" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Button Text="保存" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

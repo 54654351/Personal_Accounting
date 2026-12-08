@@ -1,0 +1,124 @@
+using Microsoft.Maui.Storage;
+
+namespace Personal_Accounting.Services;
+
+/// <summary>轻量设置存储（Preferences），保存昵称、主题、隐藏金额、当前账本等</summary>
+public class AppSettings
+{
+    private const string KeyLedger = "current_ledger_id";
+    private const string KeyNickname = "nickname";
+    private const string KeyHideAmount = "hide_amount";
+    private const string KeyTheme = "app_theme";
+    private const string KeyHintDismissed = "asset_hint_dismissed";
+
+    public long CurrentLedgerId
+    {
+        get => Preferences.Default.Get(KeyLedger, 0L);
+        set => Preferences.Default.Set(KeyLedger, value);
+    }
+
+    public string Nickname
+    {
+        get => Preferences.Default.Get(KeyNickname, "我爱记账");
+        set => Preferences.Default.Set(KeyNickname, value);
+    }
+
+    public bool HideAmount
+    {
+        get => Preferences.Default.Get(KeyHideAmount, false);
+        set => Preferences.Default.Set(KeyHideAmount, value);
+    }
+
+    public string ThemeRaw
+    {
+        get => Preferences.Default.Get(KeyTheme, "system");
+        set => Preferences.Default.Set(KeyTheme, value);
+    }
+
+    public AppTheme Theme => ThemeRaw switch
+    {
+        "light" => AppTheme.Light,
+        "dark" => AppTheme.Dark,
+        _ => AppTheme.Unspecified,
+    };
+
+    public void SetTheme(string raw)
+    {
+        ThemeRaw = raw;
+        Application.Current!.UserAppTheme = Theme;
+    }
+
+    public string ThemeDisplay => ThemeRaw switch
+    {
+        "light" => "浅色",
+        "dark" => "深色",
+        _ => "跟随系统"
+    };
+
+    public bool AssetHintDismissed
+    {
+        get => Preferences.Default.Get(KeyHintDismissed, false);
+        set => Preferences.Default.Set(KeyHintDismissed, value);
+    }
+
+    // ==================== 更多设置 ====================
+
+    // 安全设置
+    public bool BiometricUnlock { get => G("set_biometric", false); set => S("set_biometric", value); }
+    public bool GestureUnlock { get => G("set_gesture", false); set => S("set_gesture", value); }
+
+    // 多币种
+    public bool ShowExchangeRate { get => G("set_rate", false); set => S("set_rate", value); }
+    public bool NotePriority { get => G("set_note_priority", false); set => S("set_note_priority", value); }
+
+    // 分类
+    public bool CategoryCompact { get => G("set_cat_compact", false); set => S("set_cat_compact", value); }
+    public string CategorySort { get => G("set_cat_sort", "desc"); set => S("set_cat_sort", value); }
+
+    // 金额
+    public bool AutoLocate { get => G("set_locate", false); set => S("set_locate", value); }
+    public string AmountColorMode { get => G("set_amount_color", "green_red"); set => S("set_amount_color", value); }
+
+    // 图标 / 显示
+    public string AppIcon { get => G("set_icon", "default"); set => S("set_icon", value); }
+    public string FontSize { get => G("set_font_size", "standard"); set => S("set_font_size", value); }
+    public bool ShowNavText { get => G("set_nav_text", true); set => S("set_nav_text", value); }
+
+    // 快速操作
+    public int BillMonthStart { get => G("set_month_start", 1); set => S("set_month_start", value); }
+    public string WeekStart { get => G("set_week_start", "sunday"); set => S("set_week_start", value); }
+    public bool QuickActions { get => G("set_quick", true); set => S("set_quick", value); }
+
+    // 默认账户 / 预算
+    public bool HomeBudgetShow { get => G("set_home_budget", true); set => S("set_home_budget", value); }
+    public bool AutoBudget { get => G("set_auto_budget", false); set => S("set_auto_budget", value); }
+
+    // 智能助手
+    public bool QuickRecordButton { get => G("set_quick_record", true); set => S("set_quick_record", value); }
+    public bool ShowHistory { get => G("set_history", true); set => S("set_history", value); }
+    public bool AccountLowRemind { get => G("set_low_remind", false); set => S("set_low_remind", value); }
+    public bool JpyNoInterest { get => G("set_jpy", false); set => S("set_jpy", value); }
+
+    // 功能模块 / 悬浮窗
+    public bool NumberKeyboardSeq { get => G("set_kb_seq", false); set => S("set_kb_seq", value); }
+    public string WalletShow { get => G("set_wallet_show", "desktop"); set => S("set_wallet_show", value); }
+    public bool FloatingWindow { get => G("set_float", false); set => S("set_float", value); }
+    public bool ExitGesture { get => G("set_exit_gesture", false); set => S("set_exit_gesture", value); }
+
+    // ==================== 数据备份 ====================
+    public bool CloudBackupEnabled { get => G("bk_cloud", false); set => S("bk_cloud", value); }
+    public bool MultiDevice { get => G("bk_multi", false); set => S("bk_multi", value); }
+    public bool AttachmentAutoUpload { get => G("bk_attach", false); set => S("bk_attach", value); }
+    public bool LocalAutoBackup { get => G("bk_local_auto", false); set => S("bk_local_auto", value); }
+    public bool WebDavAutoBackup { get => G("bk_webdav_auto", false); set => S("bk_webdav_auto", value); }
+    public string BackupPath { get => G("bk_path", ""); set => S("bk_path", value); }
+    public int DailyBackupLimit { get => G("bk_daily_limit", 0); set => S("bk_daily_limit", value); } // 0=无限制
+    public string WebDavConfig { get => G("bk_webdav_cfg", ""); set => S("bk_webdav_cfg", value); }
+
+    private static bool G(string key, bool def) => Preferences.Default.Get(key, def);
+    private static void S(string key, bool value) => Preferences.Default.Set(key, value);
+    private static string G(string key, string def) => Preferences.Default.Get(key, def);
+    private static void S(string key, string value) => Preferences.Default.Set(key, value);
+    private static int G(string key, int def) => Preferences.Default.Get(key, def);
+    private static void S(string key, int value) => Preferences.Default.Set(key, value);
+}

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.AccountEditPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:pm="clr-namespace:Personal_Accounting.PageModels"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:AccountEditPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,10,16,14" RowSpacing="12">
+
+        <Grid ColumnDefinitions="36,*,36">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.dismiss_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="{Binding Title}" FontSize="16" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Border Grid.Column="2" Style="{StaticResource IconButton}" IsVisible="{Binding IsEditing}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding DeleteCommand}" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.delete_24_regular}" FontSize="16" TextColor="{StaticResource ExpenseColor}" />
+            </Border>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="账户名称" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Name}" Placeholder="如：招商银行卡" Style="{StaticResource FormEntry}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="账户类型" Style="{StaticResource MutedLabel}" />
+                        <FlexLayout
+                            Wrap="Wrap"
+                            JustifyContent="Start"
+                            BindableLayout.ItemsSource="{Binding Kinds}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="pm:AccountKindOption">
+                                    <Border
+                                        BackgroundColor="{Binding BackgroundColor}"
+                                        StrokeThickness="0"
+                                        Padding="12,6"
+                                        Margin="0,0,8,8">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="16" />
+                                        </Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnKindTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="{Binding Name}" FontSize="13" TextColor="{Binding TextColor}" VerticalTextAlignment="Center" />
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding BalanceTitle}" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding BalanceText}" Keyboard="Numeric" Style="{StaticResource FormEntry}" />
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding IsInvestment}">
+                            <Label Text="本金（用于计算盈亏）" Style="{StaticResource MutedLabel}" />
+                            <Entry Text="{Binding PrincipalText}" Keyboard="Numeric" Style="{StaticResource FormEntry}" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding IsReimbursement}">
+                            <Label Text="已报金额" Style="{StaticResource MutedLabel}" />
+                            <Entry Text="{Binding SettledText}" Keyboard="Numeric" Style="{StaticResource FormEntry}" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding IsDebt}">
+                            <Label Text="债务方向" Style="{StaticResource MutedLabel}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Border BackgroundColor="Transparent" StrokeThickness="0" Padding="10,8">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}" />
+                                            <Style.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsPayable}" Value="True">
+                                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnPayableTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="应付" FontSize="13" HorizontalTextAlignment="Center">
+                                        <Label.Style>
+                                            <Style TargetType="Label">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding IsPayable}" Value="True">
+                                                        <Setter Property="TextColor" Value="White" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Label.Style>
+                                    </Label>
+                                </Border>
+                                <Border Grid.Column="1" StrokeThickness="0" Padding="10,8">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}" />
+                                            <Style.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsPayable}" Value="False">
+                                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnReceivableTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="应收" FontSize="13" HorizontalTextAlignment="Center">
+                                        <Label.Style>
+                                            <Style TargetType="Label">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding IsPayable}" Value="False">
+                                                        <Setter Property="TextColor" Value="White" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Label.Style>
+                                    </Label>
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <Label Text="备注" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" />
+                        <Entry Text="{Binding Note}" Placeholder="选填" Style="{StaticResource FormEntry}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Grid.Row="2" Text="保存账户" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" />
+    </Grid>
+</ContentPage>

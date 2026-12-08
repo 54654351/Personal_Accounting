@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.RecurringListPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:RecurringListPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*" Padding="16,10,16,14" RowSpacing="12">
+        <!-- 顶部栏 -->
+        <Grid ColumnDefinitions="36,*,Auto,36">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="周期记账" FontSize="17" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Label Grid.Column="2" Text="新增" FontSize="15" FontAttributes="Bold" VerticalTextAlignment="Center"
+                   TextColor="{StaticResource Primary}" Margin="0,0,10,0">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding AddCommand}" />
+                </Label.GestureRecognizers>
+            </Label>
+            <Border Grid.Column="3" Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding MoreCommand}" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.more_horizontal_24_regular}" FontSize="16" />
+            </Border>
+        </Grid>
+
+        <!-- 内容 -->
+        <ScrollView Grid.Row="1">
+            <Grid RowDefinitions="Auto,Auto">
+                <!-- 列表 -->
+                <CollectionView ItemsSource="{Binding Items}" BackgroundColor="Transparent"
+                                IsVisible="{Binding IsEmpty, Converter={StaticResource InverseBoolConverter}}">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RecurringBillItem">
+                            <SwipeView>
+                                <SwipeView.RightItems>
+                                    <SwipeItems Mode="Reveal">
+                                        <SwipeItem Text="删除" BackgroundColor="#E55C5C"
+                                                   Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.DeleteCommand}"
+                                                   CommandParameter="{Binding .}" />
+                                    </SwipeItems>
+                                </SwipeView.RightItems>
+                                <Border Style="{StaticResource Card}" Padding="14,12">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.EditCommand}"
+                                                              CommandParameter="{Binding Id}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <Label Text="{Binding Icon}" FontSize="22" VerticalTextAlignment="Center" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding Title}" FontSize="15" FontAttributes="Bold"
+                                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                                <Label Grid.Column="1" Text="{Binding KindTag}" FontSize="10" Padding="5,1"
+                                                       BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
+                                                       TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                                                       Margin="6,0,0,0">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding KindTag}" Value="周期记账">
+                                                            <Setter Property="IsVisible" Value="False" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                            </Grid>
+                                            <Label Text="{Binding RepeatText}" Style="{StaticResource MutedLabel}" FontSize="11" />
+                                            <Label Text="{Binding NextText}" Style="{StaticResource MutedLabel}" FontSize="11" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="2" Spacing="4" HorizontalOptions="End" VerticalOptions="Center">
+                                            <Label Text="{Binding AmountText}" FontSize="15" FontAttributes="Bold"
+                                                   TextColor="{Binding AmountColor}" HorizontalTextAlignment="End" />
+                                            <Switch IsToggled="{Binding Enabled}" HorizontalOptions="End"
+                                                    Scale="0.85" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </SwipeView>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <!-- 空状态 -->
+                <VerticalStackLayout Grid.Row="1" Spacing="14" Padding="0,80,0,0" IsVisible="{Binding IsEmpty}"
+                                     HorizontalOptions="Center">
+                    <Label Text="🗂️" FontSize="64" HorizontalTextAlignment="Center" Opacity="0.5" />
+                    <Label Text="空空如也" FontSize="15" HorizontalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    <Label Text="点击右上角「新增」创建周期账单" FontSize="12" HorizontalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                </VerticalStackLayout>
+            </Grid>
+        </ScrollView>
+    </Grid>
+</ContentPage>

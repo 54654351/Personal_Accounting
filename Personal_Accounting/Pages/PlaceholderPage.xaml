@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.PlaceholderPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:PlaceholderPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*" Padding="16,10,16,14">
+        <Grid ColumnDefinitions="36,*,36">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="{Binding Title}" FontSize="16" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+        </Grid>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="12" VerticalOptions="Center" Padding="24">
+            <Label Text="🌱" FontSize="52" HorizontalTextAlignment="Center" />
+            <Label Text="{Binding Title}" FontSize="18" FontAttributes="Bold" HorizontalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Label Text="{Binding Description}" FontSize="13" HorizontalTextAlignment="Center" LineHeight="1.5"
+                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

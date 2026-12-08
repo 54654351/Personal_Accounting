@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.BillImportPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:BillImportPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- 顶部栏 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="16,12" ColumnSpacing="8">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="账单导入" FontSize="18" FontAttributes="Bold" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Button Grid.Column="2" Text="模板下载" FontSize="13" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                    TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                    Command="{Binding DownloadTemplateCommand}" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,4,16,24" Spacing="18">
+
+                <VerticalStackLayout Spacing="14">
+                    <Label Style="{StaticResource MutedLabel}" FontSize="13" LineHeight="1.6"
+                           Text="1. 您可以在电脑上用 Excel 或 WPS 编辑账单后，将文件发送到手机上。" />
+                    <Label Style="{StaticResource MutedLabel}" FontSize="13" LineHeight="1.6"
+                           Text="2. 点击下方「选择账单文件」，选择需要导入的 CSV / Excel 文件即可导入。" />
+                    <Label Style="{StaticResource MutedLabel}" FontSize="13" LineHeight="1.6"
+                           Text="3. 如果无法识别账单，可以点击右上角「模板下载」，按模板填写后再导入。" />
+                </VerticalStackLayout>
+
+                <Button Text="选择账单文件" Style="{StaticResource PrimaryButton}"
+                        Command="{Binding PickFileCommand}" />
+
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
+                                   Color="{StaticResource Primary}" HorizontalOptions="Center" />
+
+                <Border Style="{StaticResource CardSunken}" IsVisible="{Binding HasStatus}">
+                    <Label Text="{Binding StatusText}" Style="{StaticResource BodyLabel}" FontSize="13" LineHeight="1.5" />
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

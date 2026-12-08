@@ -1,0 +1,13 @@
+<Project>
+
+  <!--
+    Android 打包工具 aapt2 在包含非 ASCII 字符（如中文）的路径下会报
+    APT2000: 系统找不到指定的文件 ...\obj\...\assets。
+    将中间输出目录重定向到纯英文路径，避免该问题。
+  -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(LOCALAPPDATA)\Temp\PersonalAccountingBuild\obj\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**;obj_pub\**;bin_pub\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+</Project>

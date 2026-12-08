@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="456" height="456" viewBox="0 0 456 456" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <!-- 账本图形：外框 + 书脊 + 人民币符号 -->
+    <g fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="132" y="128" width="192" height="200" rx="24" />
+        <path d="M 186 128 L 186 328" />
+        <path d="M 224 186 L 254 226 L 284 186" />
+        <path d="M 254 226 L 254 286" />
+        <path d="M 226 244 L 282 244" />
+        <path d="M 226 268 L 282 268" />
+    </g>
+</svg>

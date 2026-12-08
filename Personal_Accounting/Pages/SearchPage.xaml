@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.SearchPage"
+    x:Name="SearchRoot"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:models="clr-namespace:Personal_Accounting.Models"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:SearchPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- 搜索栏 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="10,10" ColumnSpacing="4">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding CloseCommand}" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontSize="16" />
+            </Border>
+
+            <Border
+                Grid.Column="1"
+                Margin="2,0,0,0"
+                Padding="12,0"
+                StrokeThickness="0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="10" />
+                </Border.StrokeShape>
+                <Entry
+                    x:Name="SearchEntry"
+                    Text="{Binding Keyword}"
+                    Placeholder="搜索备注（支持模糊搜索）"
+                    FontSize="14"
+                    HeightRequest="40"
+                    ReturnType="Search"
+                    ClearButtonVisibility="WhileEditing"
+                    BackgroundColor="Transparent"
+                    TextChanged="OnKeywordTextChanged"
+                    Completed="OnSearchCompleted" />
+            </Border>
+
+            <Button
+                Grid.Column="2"
+                Text="{Binding FilterText}"
+                FontSize="13"
+                Padding="6,0"
+                BackgroundColor="Transparent"
+                BorderWidth="0"
+                Command="{Binding OpenFilterCommand}"
+                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+        </Grid>
+
+        <CollectionView
+            x:Name="ResultsView"
+            Grid.Row="1"
+            ItemsSource="{Binding Groups}"
+            IsGrouped="True"
+            SelectionMode="Single"
+            SelectionChanged="OnResultSelected"
+            BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
+
+            <CollectionView.Header>
+                <VerticalStackLayout Padding="16,2,16,0" Spacing="2">
+
+                    <!-- 统计行 -->
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12" Padding="2,6"
+                          IsVisible="{Binding HasSearched}">
+                        <Label Text="{Binding CountText}" FontSize="12" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="1" Text="{Binding SummaryIncomeText}" FontSize="12" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="2" Text="{Binding SummaryExpenseText}" FontSize="12" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="3" Text="{Binding SummaryBalanceText}" FontSize="12" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </Grid>
+
+                    <!-- 历史记录 -->
+                    <VerticalStackLayout IsVisible="{Binding ShowHistory}" Spacing="0">
+                        <Grid ColumnDefinitions="*,Auto" Padding="2,6">
+                            <Label Text="历史记录" Style="{StaticResource MutedLabel}" FontSize="12" VerticalTextAlignment="Center" />
+                            <Button
+                                Grid.Column="1"
+                                Text="清空历史记录"
+                                FontSize="12"
+                                Padding="0"
+                                BackgroundColor="Transparent"
+                                BorderWidth="0"
+                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                Command="{Binding ClearHistoryCommand}" />
+                        </Grid>
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding History}" Spacing="0">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="4,12">
+                                        <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.history_24_regular}"
+                                               FontSize="14" VerticalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        <Label Grid.Column="1" Text="{Binding .}" FontSize="14" VerticalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                        <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                                Clicked="OnHistoryClicked" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+
+            <!-- 日期分组头 -->
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="models:DayGroup">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Padding="18,16,18,6">
+                        <Label Text="{Binding HeaderText}" FontSize="13" FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Label Grid.Column="1" Text="{Binding IncomeText}" FontSize="12"
+                               TextColor="{StaticResource IncomeColor}" />
+                        <Label Grid.Column="2" Text="{Binding ExpenseText}" FontSize="12"
+                               TextColor="{StaticResource ExpenseColor}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:TransactionItem">
+                    <Border Style="{StaticResource Card}" Padding="12,10" Margin="16,3">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border WidthRequest="38" HeightRequest="38"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                    StrokeThickness="0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="19" />
+                                </Border.StrokeShape>
+                                <Label Text="{Binding Icon}" FontSize="18" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                            </Border>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="{Binding Title}" FontSize="14"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                <Label Text="{Binding Note}" FontSize="11"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                       IsVisible="{Binding ShowNote}" />
+                            </VerticalStackLayout>
+
+                            <Label Grid.Column="2" Text="{Binding AmountText}" FontSize="15" FontAttributes="Bold"
+                                   VerticalTextAlignment="Center"
+                                   TextColor="{Binding IsExpense, Converter={StaticResource AmountColorConverter}}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+
+            <CollectionView.Footer>
+                <BoxView HeightRequest="40" Color="Transparent" />
+            </CollectionView.Footer>
+        </CollectionView>
+
+        <!-- 空结果提示（分组模式下 EmptyView 不显示，用独立层） -->
+        <Label
+            Grid.Row="1"
+            Text="{Binding EmptyText}"
+            IsVisible="{Binding IsEmpty}"
+            FontSize="13"
+            Margin="0,56,0,0"
+            HorizontalOptions="Center"
+            VerticalOptions="Start"
+            HorizontalTextAlignment="Center"
+            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+
+        <!-- ===== 筛选面板 ===== -->
+        <BoxView Grid.RowSpan="2" IsVisible="{Binding IsFilterOpen}" Color="#55000000">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Command="{Binding CloseFilterCommand}" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border
+            Grid.RowSpan="2"
+            IsVisible="{Binding IsFilterOpen}"
+            WidthRequest="300"
+            HorizontalOptions="End"
+            VerticalOptions="Fill"
+            Padding="16,14,16,10"
+            StrokeThickness="0"
+            BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+            <Grid RowDefinitions="*,Auto">
+                <ScrollView Grid.Row="0">
+                    <VerticalStackLayout Spacing="10" Padding="0,4,0,0">
+
+                        <Label Text="日期" FontSize="15" FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
+                            <Border Style="{StaticResource ChipBorder}" Padding="6,0">
+                                <DatePicker Date="{Binding FilterStart}" Format="yyyy/M/d" FontSize="12"
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            </Border>
+                            <Label Grid.Column="1" Text="—" VerticalTextAlignment="Center"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Border Grid.Column="2" Style="{StaticResource ChipBorder}" Padding="6,0">
+                                <DatePicker Date="{Binding FilterEnd}" Format="yyyy/M/d" FontSize="12"
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            </Border>
+                        </Grid>
+
+                        <Label Text="金额" FontSize="15" FontAttributes="Bold" Margin="0,10,0,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
+                            <Border Style="{StaticResource ChipBorder}" Padding="10,0">
+                                <Entry Text="{Binding FilterMinAmount}" Keyboard="Numeric" Placeholder="最低金额"
+                                       FontSize="12" HeightRequest="38" BackgroundColor="Transparent" />
+                            </Border>
+                            <Label Grid.Column="1" Text="—" VerticalTextAlignment="Center"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Border Grid.Column="2" Style="{StaticResource ChipBorder}" Padding="10,0">
+                                <Entry Grid.Column="2" Text="{Binding FilterMaxAmount}" Keyboard="Numeric" Placeholder="最高金额"
+                                       FontSize="12" HeightRequest="38" BackgroundColor="Transparent" />
+                            </Border>
+                        </Grid>
+
+                        <Label Text="备注" FontSize="15" FontAttributes="Bold" Margin="0,10,0,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Border Style="{StaticResource ChipBorder}" Padding="10,0">
+                            <Entry Text="{Binding FilterNote}" Placeholder="多个关键词可用空格分隔"
+                                   FontSize="12" HeightRequest="38" BackgroundColor="Transparent" />
+                        </Border>
+
+                        <Label Text="账本" FontSize="15" FontAttributes="Bold" Margin="0,10,0,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding LedgerOptions}" Direction="Row">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FilterOption">
+                                    <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
+                                            Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
+                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                            Clicked="OnFilterChipClicked">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+
+                        <Label Text="账户" FontSize="15" FontAttributes="Bold" Margin="0,6,0,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding AccountOptions}" Direction="Row">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FilterOption">
+                                    <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
+                                            Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
+                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                            Clicked="OnFilterChipClicked">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+
+                        <Label Text="分类" FontSize="15" FontAttributes="Bold" Margin="0,6,0,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding CategoryOptions}" Direction="Row">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FilterOption">
+                                    <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
+                                            Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
+                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                            Clicked="OnFilterChipClicked">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+
+                        <Label Text="标签" FontSize="15" FontAttributes="Bold" Margin="0,6,0,0"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding TagOptions}" Direction="Row">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FilterOption">
+                                    <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
+                                            Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
+                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                            Clicked="OnFilterChipClicked">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+
+                        <BoxView HeightRequest="10" Color="Transparent" />
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="10" Padding="0,10,0,0">
+                    <Button Text="重置" FontSize="14" HeightRequest="42" CornerRadius="10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
+                            TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                            Command="{Binding ResetFilterCommand}" />
+                    <Button Grid.Column="1" Text="确定" FontSize="14" HeightRequest="42" CornerRadius="10"
+                            BackgroundColor="{StaticResource Primary}" TextColor="White"
+                            Command="{Binding ApplyFilterCommand}" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</ContentPage>

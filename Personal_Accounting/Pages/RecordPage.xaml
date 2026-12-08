@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.RecordPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:models="clr-namespace:Personal_Accounting.Models"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:RecordPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <ContentPage.Resources>
+        <Style x:Key="Key" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HeightRequest" Value="52" />
+        </Style>
+        <Style x:Key="SaveKey" TargetType="Button" BasedOn="{StaticResource Key}">
+            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+            <Setter Property="TextColor" Value="White" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="16,10,16,14" RowSpacing="10">
+
+        <!-- 顶部：关闭 / 日期 / 删除 -->
+        <Grid ColumnDefinitions="36,*,36">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.dismiss_24_regular}"
+                    FontSize="16" />
+            </Border>
+
+            <DatePicker
+                x:Name="RecordDatePicker"
+                Grid.Column="1"
+                Date="{Binding SelectedDate}"
+                Format="M月d日"
+                FontSize="15"
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                BackgroundColor="Transparent"
+                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+
+            <Border Grid.Column="2" Style="{StaticResource IconButton}" IsVisible="{Binding IsEditing}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnDeleteTapped" />
+                </Border.GestureRecognizers>
+                <Label
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.delete_24_regular}"
+                    FontSize="16"
+                    TextColor="{StaticResource ExpenseColor}" />
+            </Border>
+        </Grid>
+
+        <!-- 类型 / 金额 / 备注 / 账户 -->
+        <VerticalStackLayout Grid.Row="1" Spacing="6">
+            <Border
+                Padding="4"
+                HorizontalOptions="Center"
+                BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                StrokeThickness="0">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <Grid ColumnDefinitions="84,84,84">
+                    <Border BackgroundColor="Transparent" StrokeThickness="0" HeightRequest="34">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="9" />
+                        </Border.StrokeShape>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BackgroundColor" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsExpenseSelected}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnExpenseTapped" />
+                        </Border.GestureRecognizers>
+                        <Label Text="支出" FontSize="14" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                            <Label.Style>
+                                <Style TargetType="Label">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                    <Style.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsExpenseSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Label.Style>
+                        </Label>
+                    </Border>
+
+                    <Border Grid.Column="1" StrokeThickness="0" HeightRequest="34">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="9" />
+                        </Border.StrokeShape>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BackgroundColor" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsIncomeSelected}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnIncomeTapped" />
+                        </Border.GestureRecognizers>
+                        <Label Text="收入" FontSize="14" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                            <Label.Style>
+                                <Style TargetType="Label">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                    <Style.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsIncomeSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Label.Style>
+                        </Label>
+                    </Border>
+
+                    <Border Grid.Column="2" StrokeThickness="0" HeightRequest="34">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="9" />
+                        </Border.StrokeShape>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BackgroundColor" Value="Transparent" />
+                                <Style.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsTransferSelected}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnTransferTapped" />
+                        </Border.GestureRecognizers>
+                        <Label Text="转账" FontSize="14" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                            <Label.Style>
+                                <Style TargetType="Label">
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                    <Style.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsTransferSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Label.Style>
+                        </Label>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <HorizontalStackLayout HorizontalOptions="End" Spacing="6" Margin="0,4,4,0">
+                <Label Text="¥" FontSize="18" TextColor="{Binding AmountColor}" VerticalTextAlignment="Center" />
+                <Label
+                    Text="{Binding AmountText}"
+                    FontSize="34"
+                    FontAttributes="Bold"
+                    TextColor="{Binding AmountColor}" />
+                <Label Text="元" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalTextAlignment="End" Margin="0,0,0,8" />
+            </HorizontalStackLayout>
+
+            <Entry
+                Text="{Binding Note}"
+                Placeholder="点此添加备注..."
+                Style="{StaticResource FormEntry}"
+                HorizontalTextAlignment="End" />
+
+            <Grid ColumnDefinitions="Auto,*" HorizontalOptions="Fill">
+                <Label Text="{Binding AccountTitle}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                <CollectionView
+                    Grid.Column="1"
+                    ItemsSource="{Binding Accounts}"
+                    SelectionMode="Single"
+                    SelectionChanged="OnAccountSelectionChanged"
+                    HorizontalScrollBarVisibility="Never"
+                    HeightRequest="30"
+                    BackgroundColor="Transparent">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:AccountOption">
+                            <Border
+                                BackgroundColor="{Binding BackgroundColor}"
+                                StrokeThickness="0"
+                                Padding="10,5"
+                                HeightRequest="30">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="15" />
+                                </Border.StrokeShape>
+                                <Label
+                                    Text="{Binding Name}"
+                                    FontSize="12"
+                                    TextColor="{Binding TextColor}"
+                                    VerticalTextAlignment="Center" />
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*" HorizontalOptions="Fill" IsVisible="{Binding IsTransfer}">
+                <Label Text="转入账户" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                <CollectionView
+                    Grid.Column="1"
+                    ItemsSource="{Binding ToAccounts}"
+                    SelectionMode="Single"
+                    SelectionChanged="OnToAccountSelectionChanged"
+                    HorizontalScrollBarVisibility="Never"
+                    HeightRequest="30"
+                    BackgroundColor="Transparent">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:AccountOption">
+                            <Border
+                                BackgroundColor="{Binding BackgroundColor}"
+                                StrokeThickness="0"
+                                Padding="10,5"
+                                HeightRequest="30">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="15" />
+                                </Border.StrokeShape>
+                                <Label
+                                    Text="{Binding Name}"
+                                    FontSize="12"
+                                    TextColor="{Binding TextColor}"
+                                    VerticalTextAlignment="Center" />
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+        </VerticalStackLayout>
+
+        <!-- 分类选择 -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" IsVisible="{Binding ShowCategories}">
+            <CollectionView
+                ItemsSource="{Binding Parents}"
+                SelectionMode="Single"
+                SelectionChanged="OnParentSelectionChanged"
+                HorizontalScrollBarVisibility="Never"
+                HeightRequest="32"
+                BackgroundColor="Transparent">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:CategoryOption">
+                        <Border
+                            BackgroundColor="{Binding BackgroundColor}"
+                            StrokeThickness="0"
+                            Padding="12,6"
+                            HeightRequest="32">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="16" />
+                            </Border.StrokeShape>
+                            <Label
+                                Text="{Binding Name}"
+                                FontSize="13"
+                                TextColor="{Binding TextColor}"
+                                VerticalTextAlignment="Center" />
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <CollectionView
+                Grid.Row="1"
+                x:Name="ChildrenView"
+                ItemsSource="{Binding Children}"
+                SelectionMode="Single"
+                SelectionChanged="OnChildSelectionChanged"
+                BackgroundColor="Transparent"
+                Margin="0,8,0,0">
+                <CollectionView.ItemsLayout>
+                    <GridItemsLayout Orientation="Vertical" Span="5" HorizontalItemSpacing="6" VerticalItemSpacing="8" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:CategoryOption">
+                        <Border
+                            BackgroundColor="{Binding BackgroundColor}"
+                            StrokeThickness="0"
+                            Padding="4,8">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12" />
+                            </Border.StrokeShape>
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="{Binding Icon}" FontSize="19" HorizontalTextAlignment="Center" />
+                                <Label
+                                    Text="{Binding Name}"
+                                    FontSize="11"
+                                    HorizontalTextAlignment="Center"
+                                    TextColor="{Binding TextColor}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+
+        <VerticalStackLayout Grid.Row="2" IsVisible="{Binding IsTransfer}" Spacing="8" Padding="0,20,0,0">
+            <Label Text="🔁" FontSize="36" HorizontalTextAlignment="Center" />
+            <Label
+                Text="在账户之间转移资金，不计入本月收支"
+                Style="{StaticResource MutedLabel}"
+                HorizontalTextAlignment="Center" />
+        </VerticalStackLayout>
+
+        <!-- 键盘 -->
+        <Grid
+            Grid.Row="3"
+            ColumnDefinitions="*,*,*,88"
+            RowDefinitions="52,52,52,52"
+            ColumnSpacing="6"
+            RowSpacing="6">
+            <Button Style="{StaticResource Key}" Text="7" Command="{Binding AppendCommand}" CommandParameter="7" />
+            <Button Grid.Column="1" Style="{StaticResource Key}" Text="8" Command="{Binding AppendCommand}" CommandParameter="8" />
+            <Button Grid.Column="2" Style="{StaticResource Key}" Text="9" Command="{Binding AppendCommand}" CommandParameter="9" />
+            <Button Grid.Column="3" Style="{StaticResource Key}" Text="⌫" Command="{Binding AppendCommand}" CommandParameter="del" />
+
+            <Button Grid.Row="1" Style="{StaticResource Key}" Text="4" Command="{Binding AppendCommand}" CommandParameter="4" />
+            <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource Key}" Text="5" Command="{Binding AppendCommand}" CommandParameter="5" />
+            <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource Key}" Text="6" Command="{Binding AppendCommand}" CommandParameter="6" />
+            <Button
+                Grid.Row="1"
+                Grid.Column="3"
+                Style="{StaticResource Key}"
+                Text="&#xE7FA;"
+                FontFamily="FluentUI"
+                FontSize="22"
+                Command="{Binding ListenCommand}" />
+
+            <Button Grid.Row="2" Style="{StaticResource Key}" Text="1" Command="{Binding AppendCommand}" CommandParameter="1" />
+            <Button Grid.Row="2" Grid.Column="1" Style="{StaticResource Key}" Text="2" Command="{Binding AppendCommand}" CommandParameter="2" />
+            <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource Key}" Text="3" Command="{Binding AppendCommand}" CommandParameter="3" />
+            <Button
+                Grid.Row="2"
+                Grid.Column="3"
+                Grid.RowSpan="2"
+                Style="{StaticResource SaveKey}"
+                Text="保存"
+                Command="{Binding SaveCommand}" />
+
+            <Button Grid.Row="3" Style="{StaticResource Key}" Text="." Command="{Binding AppendCommand}" CommandParameter="." />
+            <Button Grid.Row="3" Grid.Column="1" Style="{StaticResource Key}" Text="0" Command="{Binding AppendCommand}" CommandParameter="0" />
+            <Button Grid.Row="3" Grid.Column="2" Style="{StaticResource Key}" Text="清空" FontSize="15" Command="{Binding AppendCommand}" CommandParameter="clear" />
+        </Grid>
+    </Grid>
+</ContentPage>

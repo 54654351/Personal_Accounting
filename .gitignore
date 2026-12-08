@@ -1,0 +1,30 @@
+# Visual Studio / Rider
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build outputs
+bin/
+obj/
+bin_pub/
+obj_pub/
+**/bin/
+**/obj/
+*.apk
+*.aab
+*.ipa
+*.appx
+*.msix
+
+# Runtime data
+*.db
+*.db-wal
+*.db-shm
+crash.log
+
+# OS files
+Thumbs.db
+.DS_Store

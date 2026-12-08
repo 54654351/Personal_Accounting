@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="Personal_Accounting.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    FlyoutBehavior="Disabled"
+    Shell.FlyoutBehavior="Disabled"
+    Shell.TabBarBackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
+    Shell.TabBarTitleColor="{StaticResource Primary}"
+    Shell.TabBarForegroundColor="{StaticResource Primary}"
+    Shell.TabBarUnselectedColor="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource Gray500}}"
+    Title="家庭记账">
+
+    <TabBar>
+        <ShellContent x:Name="HomeTab" Title="首页" Icon="{StaticResource IconHome}" Route="home" />
+        <ShellContent x:Name="CalendarTab" Title="日历" Icon="{StaticResource IconCalendar}" Route="calendar" />
+        <ShellContent x:Name="AssetsTab" Title="资产" Icon="{StaticResource IconAssets}" Route="assets" />
+        <ShellContent x:Name="StatsTab" Title="统计" Icon="{StaticResource IconStats}" Route="stats" />
+        <ShellContent x:Name="ProfileTab" Title="我的" Icon="{StaticResource IconProfile}" Route="profile" />
+    </TabBar>
+</Shell>

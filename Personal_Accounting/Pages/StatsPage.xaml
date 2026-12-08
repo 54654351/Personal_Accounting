@@ -1,0 +1,483 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.StatsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Personal_Accounting.Controls"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:models="clr-namespace:Personal_Accounting.Models"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:StatsPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <ContentPage.Resources>
+        <Style x:Key="TabButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HeightRequest" Value="36" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderWidth" Value="0" />
+        </Style>
+        <Style x:Key="PeriodChip" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="HeightRequest" Value="32" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="BorderColor" Value="#DFE5E2" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16,12,16,100" Spacing="12">
+
+                <!-- 顶部子标签 -->
+                <Border Style="{StaticResource Card}" Padding="4">
+                    <Grid ColumnDefinitions="*,*,*,*">
+                        <Button Text="日常" Style="{StaticResource TabButton}"
+                                Command="{Binding SelectTabCommand}" CommandParameter="daily">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsDailyTab}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Grid.Column="1" Text="月统计" Style="{StaticResource TabButton}"
+                                Command="{Binding SelectTabCommand}" CommandParameter="month">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsMonthlyTab}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Grid.Column="2" Text="年统计" Style="{StaticResource TabButton}"
+                                Command="{Binding SelectTabCommand}" CommandParameter="year">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsYearlyTab}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Grid.Column="3" Text="自定义" Style="{StaticResource TabButton}"
+                                Command="{Binding SelectTabCommand}" CommandParameter="custom">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsCustomTab}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                    <Setter Property="TextColor" Value="White" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- 月份/年份选择 -->
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                            IsVisible="{Binding ShowPeriodChips}">
+                    <HorizontalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Periods}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PeriodOption">
+                                <Button Text="{Binding Label}" Style="{StaticResource PeriodChip}" Clicked="OnPeriodClicked">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                            <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+                </ScrollView>
+
+                <!-- 自定义区间 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowCustomRange}" Padding="12">
+                    <Grid ColumnDefinitions="Auto,*,*,Auto" ColumnSpacing="8">
+                        <Label Text="区间" Style="{StaticResource MutedLabel}" VerticalTextAlignment="Center" />
+                        <DatePicker Grid.Column="1" Date="{Binding CustomStart}" Format="yyyy/M/d" FontSize="13"
+                                    HorizontalOptions="Fill" BackgroundColor="Transparent"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <DatePicker Grid.Column="2" Date="{Binding CustomEnd}" Format="yyyy/M/d" FontSize="13"
+                                    HorizontalOptions="Fill" BackgroundColor="Transparent"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Label Grid.Column="3" Text="{x:Static fonts:FluentUI.calendar_ltr_24_regular}" FontFamily="FluentUI" FontSize="16"
+                               VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </Grid>
+                </Border>
+
+                <!-- 汇总 -->
+                <Border Style="{StaticResource Card}">
+                    <Grid ColumnDefinitions="*,*,*">
+                        <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
+                            <Label Text="总支出" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                            <Label Text="{Binding ExpenseText}" FontSize="17" FontAttributes="Bold"
+                                   TextColor="{StaticResource ExpenseColor}" HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4" HorizontalOptions="Center">
+                            <Label Text="总收入" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                            <Label Text="{Binding IncomeText}" FontSize="17" FontAttributes="Bold"
+                                   TextColor="{StaticResource IncomeColor}" HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="4" HorizontalOptions="Center">
+                            <Label Text="总结余" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+                            <Label Text="{Binding BalanceText}" FontSize="17" FontAttributes="Bold" HorizontalTextAlignment="Center"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- 图表 -->
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                <Label Text="{Binding PeriodTitle}" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                                <Label Text="⇄" FontSize="13" VerticalTextAlignment="Center"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                       IsVisible="{Binding IsDailyTab}">
+                                    <Label.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ToggleWeekModeCommand}" />
+                                    </Label.GestureRecognizers>
+                                </Label>
+                            </HorizontalStackLayout>
+
+                            <Border Grid.Column="1" Style="{StaticResource CardSunken}" Padding="2">
+                                <Grid ColumnDefinitions="Auto,Auto">
+                                    <Button Text="支出" FontSize="12" HeightRequest="28" CornerRadius="8" Padding="12,0"
+                                            BackgroundColor="Transparent" BorderWidth="0"
+                                            Command="{Binding SelectMetricCommand}" CommandParameter="expense">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding SelectedMetric}" Value="0">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                    <Button Grid.Column="1" Text="收入" FontSize="12" HeightRequest="28" CornerRadius="8" Padding="12,0"
+                                            BackgroundColor="Transparent" BorderWidth="0"
+                                            Command="{Binding SelectMetricCommand}" CommandParameter="income">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding SelectedMetric}" Value="1">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <controls:BarChartView HeightRequest="150"
+                                               Values="{Binding BarValues}"
+                                               Labels="{Binding BarLabels}"
+                                               ShowValueLabels="{Binding ShowBarValueLabels}"
+                                               AccentColor="{Binding BarColor}"
+                                               IsVisible="{Binding IsCustomTab, Converter={StaticResource InverseBoolConverter}}" />
+                        <controls:LineChartView HeightRequest="120"
+                                                Values="{Binding BarValues}"
+                                                Labels="{Binding BarLabels}"
+                                                AccentColor="{Binding BarColor}"
+                                                IsVisible="{Binding IsCustomTab}" />
+
+                        <!-- 日常：总额与日均 -->
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8"
+                              Margin="0,6,0,0" IsVisible="{Binding IsDailyTab}">
+                            <Label FontSize="12" TextColor="{StaticResource TextSecondary}">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="总支出: " />
+                                        <Span Text="{Binding ExpenseText}" />
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                            <Label Grid.Column="1" FontSize="12" TextColor="{StaticResource TextSecondary}">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="日均支出: " />
+                                        <Span Text="{Binding AvgExpenseText}" />
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                            <Label Grid.Row="1" FontSize="12" TextColor="{StaticResource TextSecondary}">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="总收入: " />
+                                        <Span Text="{Binding IncomeText}" />
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                            <Label Grid.Row="1" Grid.Column="1" FontSize="12" TextColor="{StaticResource TextSecondary}">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="日均收入: " />
+                                        <Span Text="{Binding AvgIncomeText}" />
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 资产走势 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowAssetTrend}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="资产走势" Style="{StaticResource SectionTitle}" />
+                        <controls:LineChartView HeightRequest="80"
+                                                Values="{Binding TrendValues}"
+                                                Labels="{Binding TrendLabels}"
+                                                AccentColor="{StaticResource Primary}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 日常：资产汇总 / 预算占比 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding IsDailyTab}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Label Text="资产汇总" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                        <Label Grid.Column="1" Text="{Binding AssetTotalText}" FontSize="14" FontAttributes="Bold" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                               FontSize="13" VerticalTextAlignment="Center"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Button Grid.ColumnSpan="3" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                Command="{Binding OpenAssetsCommand}" />
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding IsDailyTab}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Label Text="{Binding BudgetTitle}" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                        <Label Grid.Column="1" Text="{Binding BudgetPercentText}" FontSize="14" FontAttributes="Bold" VerticalTextAlignment="Center"
+                               TextColor="{StaticResource IncomeColor}" />
+                        <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                               FontSize="13" VerticalTextAlignment="Center"
+                               TextColor="{StaticResource TextSecondary}" />
+                        <Button Grid.ColumnSpan="3" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                Command="{Binding OpenBudgetCommand}" />
+                    </Grid>
+                </Border>
+
+                <!-- 支出占比 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowCategoryRank}">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="支出占比" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource CardSunken}" Padding="2">
+                                <Grid ColumnDefinitions="Auto,Auto">
+                                    <Button Text="大类" FontSize="12" HeightRequest="28" CornerRadius="8" Padding="12,0"
+                                            BackgroundColor="Transparent" BorderWidth="0"
+                                            Command="{Binding SelectRollupCommand}" CommandParameter="rollup">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding Rollup}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                    <Button Grid.Column="1" Text="全部" FontSize="12" HeightRequest="28" CornerRadius="8" Padding="12,0"
+                                            BackgroundColor="Transparent" BorderWidth="0"
+                                            Command="{Binding SelectRollupCommand}" CommandParameter="all">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding Rollup}" Value="False">
+                                                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                                <Setter Property="TextColor" Value="White" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <Grid>
+                            <controls:DonutChartView HeightRequest="330"
+                                                     Segments="{Binding DonutSegments}"
+                                                     ShowLabels="True"
+                                                     AllowRotation="True"
+                                                     ShowAmounts="{Binding ShowCategoryAmounts}"
+                                                     FilterSmall="{Binding FilterSmallCategories}"
+                                                     IsVisible="{Binding HasCategoryDonut}" />
+                            <Label Text="暂无数据" FontSize="12" HeightRequest="330" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   IsVisible="{Binding HasCategoryDonut, Converter={StaticResource InverseBoolConverter}}" />
+                        </Grid>
+
+                        <VerticalStackLayout Spacing="0" HorizontalOptions="End">
+                            <HorizontalStackLayout Spacing="6">
+                                <CheckBox IsChecked="{Binding ShowCategoryAmounts}" Color="{StaticResource Primary}" VerticalOptions="Center" />
+                                <Label Text="显示收支金额" FontSize="12" VerticalTextAlignment="Center"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                            </HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="6">
+                                <CheckBox IsChecked="{Binding FilterSmallCategories}" Color="{StaticResource Primary}" VerticalOptions="Center" />
+                                <Label Text="过滤占比小于1%的分类" FontSize="12" VerticalTextAlignment="Center"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 支出数据 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowCategoryRank}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="支出数据" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                        </Grid>
+
+                        <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding CategoryList}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:CategoryAmount">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                                        <BoxView WidthRequest="8" HeightRequest="8" CornerRadius="4" Color="{Binding ColorValue}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Name}" FontSize="13" VerticalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                        <Label Grid.Column="2" Text="{Binding PercentText}" FontSize="11" VerticalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        <Label Grid.Column="3" Text="{Binding AmountText}" FontSize="13" FontAttributes="Bold"
+                                               WidthRequest="84" HorizontalTextAlignment="End"
+                                               TextColor="{StaticResource ExpenseColor}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 报表统计 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowReport}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="报表统计" Style="{StaticResource SectionTitle}" />
+
+                        <Grid ColumnDefinitions="1.2*,*,*,*" Padding="0,6">
+                            <Label Text="日期" FontSize="11" TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="1" Text="收入" FontSize="11" HorizontalTextAlignment="End" TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="2" Text="支出" FontSize="11" HorizontalTextAlignment="End" TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="3" Text="结余" FontSize="11" HorizontalTextAlignment="End" TextColor="{StaticResource TextSecondary}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" />
+
+                        <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding ReportRows}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ReportRow">
+                                    <Grid ColumnDefinitions="1.2*,*,*,*" Padding="0,7">
+                                        <Label Text="{Binding Label}" FontSize="12"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                        <Label Grid.Column="1" Text="{Binding Income}" FontSize="12" HorizontalTextAlignment="End"
+                                               TextColor="{StaticResource IncomeColor}" />
+                                        <Label Grid.Column="2" Text="{Binding Expense}" FontSize="12" HorizontalTextAlignment="End"
+                                               TextColor="{StaticResource ExpenseColor}" />
+                                        <Label Grid.Column="3" Text="{Binding Balance}" FontSize="12" HorizontalTextAlignment="End"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+
+                        <Label Text="这段时间还没有账单" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" Margin="0,8"
+                               IsVisible="{Binding IsReportEmpty}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 标签占比 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowTagDonut}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="标签占比" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                            <Label Grid.Column="1" Text="所有标签" FontSize="12" VerticalTextAlignment="Center"
+                                   TextColor="{StaticResource TextSecondary}" />
+                        </Grid>
+                        <Grid>
+                            <controls:DonutChartView HeightRequest="130" Segments="{Binding TagSegments}"
+                                                     IsVisible="{Binding HasTagDonut}" />
+                            <Label Text="暂无数据" FontSize="12" HeightRequest="130" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   IsVisible="{Binding HasTagDonut, Converter={StaticResource InverseBoolConverter}}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 标签数据 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding IsDailyTab}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="标签数据（近一月）" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                            <Label Grid.Column="1" Text="查看全部 >" FontSize="12" VerticalTextAlignment="Center"
+                                   TextColor="{StaticResource IncomeColor}">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ShowAllTagsCommand}" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto,Auto" Padding="0,2">
+                            <Label Text="标签" FontSize="11" TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="1" Text="收入" FontSize="11" HorizontalTextAlignment="End" WidthRequest="80" TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="2" Text="支出" FontSize="11" HorizontalTextAlignment="End" WidthRequest="80" TextColor="{StaticResource TextSecondary}" />
+                        </Grid>
+                        <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding TagList}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TagTotal">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" Padding="0,7">
+                                        <Label Text="{Binding Name}" FontSize="12"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                        <Label Grid.Column="1" Text="{Binding IncomeText}" FontSize="12" HorizontalTextAlignment="End" WidthRequest="80"
+                                               TextColor="{StaticResource IncomeColor}" />
+                                        <Label Grid.Column="2" Text="{Binding ExpenseText}" FontSize="12" HorizontalTextAlignment="End" WidthRequest="80"
+                                               TextColor="{StaticResource ExpenseColor}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowTagDonut}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="标签数据" Style="{StaticResource SectionTitle}" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" Padding="0,2">
+                            <Label Text="标签" FontSize="11" TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="1" Text="收入" FontSize="11" HorizontalTextAlignment="End" WidthRequest="80" TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="2" Text="支出" FontSize="11" HorizontalTextAlignment="End" WidthRequest="80" TextColor="{StaticResource TextSecondary}" />
+                        </Grid>
+                        <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding TagList}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TagTotal">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" Padding="0,7">
+                                        <Label Text="{Binding Name}" FontSize="12"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                        <Label Grid.Column="1" Text="{Binding IncomeText}" FontSize="12" HorizontalTextAlignment="End" WidthRequest="80"
+                                               TextColor="{StaticResource IncomeColor}" />
+                                        <Label Grid.Column="2" Text="{Binding ExpenseText}" FontSize="12" HorizontalTextAlignment="End" WidthRequest="80"
+                                               TextColor="{StaticResource ExpenseColor}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 本期总结 -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowReport}">
+                    <VerticalStackLayout Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,2">
+                            <Label Text="{Binding SummaryTitle}" Style="{StaticResource SectionTitle}" VerticalTextAlignment="Center" />
+                            <Label Grid.Column="1" Text="编辑" FontSize="12" VerticalTextAlignment="Center"
+                                   TextColor="{StaticResource IncomeColor}" />
+                            <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                    Command="{Binding EditSummaryCommand}" />
+                        </Grid>
+                        <Label Text="{Binding SummaryText}" FontSize="12"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

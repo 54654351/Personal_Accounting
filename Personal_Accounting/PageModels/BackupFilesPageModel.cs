@@ -1,0 +1,55 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Personal_Accounting.PageModels;
+
+public partial class BackupFilesPageModel : ObservableObject
+{
+    private readonly BackupService _backup;
+
+    public BackupFilesPageModel(BackupService backup) => _backup = backup;
+
+    public ObservableCollection<BackupFileInfo> Items { get; } = new();
+
+    public void Load()
+    {
+        Items.Clear();
+        foreach (var f in _backup.ListBackups()) Items.Add(f);
+    }
+
+    [RelayCommand]
+    public async Task RestoreAsync(BackupFileInfo? file)
+    {
+        if (file == null) return;
+        var ok = await Shell.Current.DisplayAlert("恢复备份", $"用「{file.Name}」覆盖当前数据？建议先备份。", "恢复", "取消");
+        if (!ok) return;
+        try
+        {
+            await _backup.RestoreAsync(file.Path);
+            await Shell.Current.DisplayAlert("已恢复", "数据已恢复完成，建议重启应用。", "好");
+        }
+        catch (Exception ex)
+        {
+            await Shell.Current.DisplayAlert("恢复失败", ex.Message, "好");
+        }
+    }
+
+    [RelayCommand]
+    public async Task ShareAsync(BackupFileInfo? file)
+    {
+        if (file == null) return;
+        try { await _backup.ShareAsync(file.Path); }
+        catch (Exception ex) { await Shell.Current.DisplayAlert("分享失败", ex.Message, "好"); }
+    }
+
+    [RelayCommand]
+    public async Task DeleteAsync(BackupFileInfo? file)
+    {
+        if (file == null) return;
+        var ok = await Shell.Current.DisplayAlert("删除备份", $"确定删除「{file.Name}」？", "删除", "取消");
+        if (!ok) return;
+        _backup.DeleteBackup(file.Path);
+        Load();
+    }
+}

@@ -1,0 +1,24 @@
+﻿<?xml version = "1.0" encoding = "UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:converters="clr-namespace:Personal_Accounting.Utilities"
+             x:Class="Personal_Accounting.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <converters:NotEmptyConverter x:Key="NotEmptyConverter" />
+            <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
+            <converters:AmountColorConverter x:Key="AmountColorConverter" />
+            <converters:ZeroToBoolConverter x:Key="ZeroToBoolConverter" />
+            <converters:IsParentToFontSize x:Key="IsParentToFontSize" />
+            <converters:IsParentToBold x:Key="IsParentToBold" />
+            <converters:BoolToChevronConverter x:Key="BoolToChevron" />
+            <converters:DarkIconOrDefaultConverter x:Key="DarkIconOrDefault" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

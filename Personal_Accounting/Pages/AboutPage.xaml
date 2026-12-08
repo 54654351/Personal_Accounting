@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.AboutPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*" Padding="16,10,16,14">
+        <Grid ColumnDefinitions="36,*,36">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="关于我们" FontSize="16" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12" Padding="0,20,0,0">
+                <Label Text="🌿" FontSize="52" HorizontalTextAlignment="Center" />
+                <Label Text="Personal_Accounting" FontSize="20" FontAttributes="Bold" HorizontalTextAlignment="Center"
+                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                <Label Text="版本 1.0.0" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="一款轻量、直观的本地记账应用。" Style="{StaticResource BodyLabel}" />
+                        <Label Text="数据仅保存在你的手机本地，不会上传到任何服务器。" Style="{StaticResource MutedLabel}" />
+                        <Label Text="坚持记账，看清每一笔钱的去向。" Style="{StaticResource MutedLabel}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="数据存储" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="仅本地 SQLite" Style="{StaticResource MutedLabel}" VerticalTextAlignment="Center" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="技术支持" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text=".NET MAUI" Style="{StaticResource MutedLabel}" VerticalTextAlignment="Center" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="ICP 备案号：粤ICP备00000000号" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" Margin="0,20,0,0" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

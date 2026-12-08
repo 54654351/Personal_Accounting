@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.QuickAddPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:QuickAddPageModel"
+    Shell.NavBarIsVisible="False"
+    Shell.PresentationMode="ModalAnimated"
+    BackgroundColor="#72000000">
+
+    <Grid RowDefinitions="*,Auto">
+        <!-- 点击空白处关闭 -->
+        <BoxView Grid.Row="0" Color="Transparent">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnBackdropTapped" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <!-- 输入面板 -->
+        <Border
+            x:Name="SheetBorder"
+            Grid.Row="1"
+            Margin="10,0,10,10"
+            Padding="16,14,14,12"
+            BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
+            StrokeThickness="0">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="18" />
+            </Border.StrokeShape>
+
+            <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Editor
+                        x:Name="InputEditor"
+                        Text="{Binding InputText}"
+                        Placeholder="试试“工资卡收入10元”、“昨天打车20元”、&#10;“支付宝转到微信15元”、“长按可再记”"
+                        PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                        FontSize="14"
+                        AutoSize="TextChanges"
+                        MinimumHeightRequest="66"
+                        MaximumHeightRequest="140"
+                        BackgroundColor="Transparent"
+                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+
+                    <Border
+                        Grid.Column="1"
+                        WidthRequest="44"
+                        HeightRequest="44"
+                        BackgroundColor="{StaticResource Primary}"
+                        StrokeThickness="0"
+                        VerticalOptions="Start">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="22" />
+                        </Border.StrokeShape>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ConfirmCommand}" />
+                        </Border.GestureRecognizers>
+                        <Label
+                            Style="{StaticResource GlyphLabel}"
+                            Text="{x:Static fonts:FluentUI.checkmark_24_regular}"
+                            FontSize="20"
+                            TextColor="White" />
+                    </Border>
+                </Grid>
+
+                <BoxView Style="{StaticResource DividerBox}" />
+
+                <!-- 日期 / 标签 / 账户 / 报销 -->
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="18" Padding="2,0">
+
+                    <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                        <Label
+                            Style="{StaticResource GlyphLabel}"
+                            Text="{x:Static fonts:FluentUI.calendar_ltr_24_regular}"
+                            FontSize="18"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <DatePicker
+                            Date="{Binding SelectedDate}"
+                            Format="M月d日"
+                            FontSize="13"
+                            BackgroundColor="Transparent"
+                            VerticalOptions="Center"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                    </HorizontalStackLayout>
+
+                    <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                        <HorizontalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnTagTapped" />
+                        </HorizontalStackLayout.GestureRecognizers>
+                        <Label
+                            Style="{StaticResource GlyphLabel}"
+                            Text="{x:Static fonts:FluentUI.tag_24_regular}"
+                            FontSize="18"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label
+                            Text="标签"
+                            FontSize="13"
+                            VerticalTextAlignment="Center"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                    </HorizontalStackLayout>
+
+                    <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                        <HorizontalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding PickAccountCommand}" />
+                        </HorizontalStackLayout.GestureRecognizers>
+                        <Label
+                            Style="{StaticResource GlyphLabel}"
+                            Text="{x:Static fonts:FluentUI.wallet_24_regular}"
+                            FontSize="18"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label
+                            Text="{Binding AccountText}"
+                            FontSize="13"
+                            VerticalTextAlignment="Center"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                    </HorizontalStackLayout>
+
+                    <HorizontalStackLayout Grid.Column="3" Spacing="4" VerticalOptions="Center">
+                        <HorizontalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnReimburseTapped" />
+                        </HorizontalStackLayout.GestureRecognizers>
+                        <Label
+                            Style="{StaticResource GlyphLabel}"
+                            Text="{x:Static fonts:FluentUI.receipt_24_regular}"
+                            FontSize="18"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label
+                            Text="不报销"
+                            FontSize="13"
+                            VerticalTextAlignment="Center"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                    </HorizontalStackLayout>
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

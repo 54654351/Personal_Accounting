@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?xaml-comp compile="true" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts">
+
+    <!-- 语义色 -->
+    <Color x:Key="AppBg">#F7F6F2</Color>
+    <Color x:Key="AppBgDark">#12211C</Color>
+    <Color x:Key="CardBg">#FFFFFF</Color>
+    <Color x:Key="CardBgDark">#1B2B25</Color>
+    <Color x:Key="CardSunkenBg">#F4F7F5</Color>
+    <Color x:Key="CardSunkenBgDark">#152420</Color>
+    <Color x:Key="TextPrimary">#2B2F2D</Color>
+    <Color x:Key="TextPrimaryDark">#EAF2EE</Color>
+    <Color x:Key="TextSecondary">#7C8A84</Color>
+    <Color x:Key="TextSecondaryDark">#9DB0A8</Color>
+    <Color x:Key="Divider">#ECEFED</Color>
+    <Color x:Key="DividerDark">#24382F</Color>
+    <Color x:Key="ExpenseColor">#E55C5C</Color>
+    <Color x:Key="IncomeColor">#4E9B87</Color>
+    <Color x:Key="IncomeColorDark">#8FD3BE</Color>
+    <Color x:Key="AccentSoft">#E9F6F1</Color>
+    <Color x:Key="AccentSoftDark">#1E3A31</Color>
+
+    <Color x:Key="MintGradientStart">#74BFA9</Color>
+    <Color x:Key="MintGradientEnd">#4E9B87</Color>
+
+    <!-- 首页浅薄荷汇总卡 -->
+    <Color x:Key="SummaryCardBg">#DEEDE7</Color>
+    <Color x:Key="SummaryCardBgDark">#1C352D</Color>
+    <Color x:Key="SummaryMuted">#5E8378</Color>
+    <Color x:Key="SummaryMutedDark">#9EBFB4</Color>
+    <Color x:Key="SummaryValue">#23493E</Color>
+    <Color x:Key="SummaryValueDark">#EAF2EE</Color>
+    <Color x:Key="SummaryAccent">#3E8E77</Color>
+    <Color x:Key="SummaryAccentDark">#8FD3BE</Color>
+    <Color x:Key="SummaryPlant">#8FC5B2</Color>
+    <Color x:Key="SummaryPlantDark">#2F5B4C</Color>
+
+    <!-- 卡片 -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}" />
+        <Setter Property="Stroke" Value="Transparent" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="StrokeShape">
+            <Setter.Value>
+                <RoundRectangle CornerRadius="20" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="CardSunken" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}" />
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="StrokeShape">
+            <Setter.Value>
+                <RoundRectangle CornerRadius="14" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ChipBorder" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}" />
+        <Setter Property="Stroke" Value="Transparent" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="Padding" Value="12,7" />
+        <Setter Property="StrokeShape">
+            <Setter.Value>
+                <RoundRectangle CornerRadius="16" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 文本 -->
+    <Style x:Key="PageTitle" TargetType="Label">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="Label">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+    </Style>
+
+    <Style x:Key="MutedLabel" TargetType="Label">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+    </Style>
+
+    <Style x:Key="BodyLabel" TargetType="Label">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+    </Style>
+
+    <Style x:Key="AmountLabel" TargetType="Label">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="HorizontalTextAlignment" Value="End" />
+    </Style>
+
+    <!-- 按钮 -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+        <Setter Property="TextColor" Value="White" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="HeightRequest" Value="48" />
+        <Setter Property="Padding" Value="16,0" />
+    </Style>
+
+    <Style x:Key="SoftButton" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="HeightRequest" Value="42" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
+
+    <Style x:Key="IconButton" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="WidthRequest" Value="36" />
+        <Setter Property="HeightRequest" Value="36" />
+        <Setter Property="StrokeShape">
+            <Setter.Value>
+                <RoundRectangle CornerRadius="18" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 输入框 -->
+    <Style x:Key="FormEntry" TargetType="Entry">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+        <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="HeightRequest" Value="44" />
+    </Style>
+
+    <!-- 列表行 -->
+    <Style x:Key="RowLabel" TargetType="Label">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="VerticalTextAlignment" Value="Center" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+    </Style>
+
+    <Style x:Key="DividerBox" TargetType="BoxView">
+        <Setter Property="HeightRequest" Value="1" />
+        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" />
+    </Style>
+
+    <!-- 字体图标 -->
+    <Style x:Key="GlyphLabel" TargetType="Label">
+        <Setter Property="FontFamily" Value="FluentUI" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="VerticalTextAlignment" Value="Center" />
+        <Setter Property="HorizontalTextAlignment" Value="Center" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+    </Style>
+
+    <!-- 底部导航图标 -->
+    <FontImageSource x:Key="IconHome" Glyph="{x:Static fonts:FluentUI.home_24_regular}" FontFamily="FluentUI" Size="22" Color="#7C8A84" />
+    <FontImageSource x:Key="IconCalendar" Glyph="{x:Static fonts:FluentUI.calendar_ltr_24_regular}" FontFamily="FluentUI" Size="22" Color="#7C8A84" />
+    <FontImageSource x:Key="IconAssets" Glyph="{x:Static fonts:FluentUI.wallet_24_regular}" FontFamily="FluentUI" Size="22" Color="#7C8A84" />
+    <FontImageSource x:Key="IconStats" Glyph="{x:Static fonts:FluentUI.data_pie_24_regular}" FontFamily="FluentUI" Size="22" Color="#7C8A84" />
+    <FontImageSource x:Key="IconProfile" Glyph="{x:Static fonts:FluentUI.person_24_regular}" FontFamily="FluentUI" Size="22" Color="#7C8A84" />
+
+    <!-- 通用工具图标 -->
+    <FontImageSource x:Key="IconMoreVert" Glyph="{x:Static fonts:FluentUI.more_vertical_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconMoreHoriz" Glyph="{x:Static fonts:FluentUI.more_horizontal_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconDelete" Glyph="{x:Static fonts:FluentUI.delete_24_regular}" FontFamily="FluentUI" Size="20" Color="#E55C5C" />
+    <FontImageSource x:Key="IconEdit" Glyph="{x:Static fonts:FluentUI.edit_24_regular}" FontFamily="FluentUI" Size="20" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconAdd" Glyph="{x:Static fonts:FluentUI.add_24_regular}" FontFamily="FluentUI" Size="20" Color="{StaticResource Primary}" />
+    <FontImageSource x:Key="IconChevronRight" Glyph="{x:Static fonts:FluentUI.chevron_right_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconChevronLeft" Glyph="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconChevronDown" Glyph="{x:Static fonts:FluentUI.chevron_down_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconChevronUp" Glyph="{x:Static fonts:FluentUI.chevron_up_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconDrag" Glyph="{x:Static fonts:FluentUI.drag_24_regular}" FontFamily="FluentUI" Size="20" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconCheck" Glyph="{x:Static fonts:FluentUI.checkmark_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource Primary}" />
+    <FontImageSource x:Key="IconDismiss" Glyph="{x:Static fonts:FluentUI.dismiss_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+    <FontImageSource x:Key="IconGrid" Glyph="{x:Static fonts:FluentUI.grid_24_regular}" FontFamily="FluentUI" Size="22" Color="{StaticResource TextSecondary}" />
+
+</ResourceDictionary>

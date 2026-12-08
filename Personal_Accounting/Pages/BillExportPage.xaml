@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.BillExportPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:BillExportPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- 顶部栏 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Padding="16,12" ColumnSpacing="8">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontSize="16" />
+            </Border>
+            <Label Grid.Column="1" Text="账单导出" FontSize="18" FontAttributes="Bold" VerticalTextAlignment="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,0,16,16" Spacing="12">
+
+                <Border Style="{StaticResource Card}" Padding="14,0">
+                    <VerticalStackLayout Spacing="0">
+
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="2,16">
+                            <Label Text="日期范围" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding DateRangeText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                                   FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                            <Button Grid.ColumnSpan="3" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                    Command="{Binding PickDateRangeCommand}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" />
+
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="2,16">
+                            <Label Text="账本" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding LedgerText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                                   FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                            <Button Grid.ColumnSpan="3" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                    Command="{Binding PickLedgerCommand}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" />
+
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="2,16">
+                            <Label Text="导出方式" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding MethodText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                                   FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                            <Button Grid.ColumnSpan="3" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                    Command="{Binding PickMethodCommand}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" />
+
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="2,16">
+                            <Label Text="文件格式" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding FormatText}" Style="{StaticResource RowLabel}"
+                                   TextColor="{StaticResource TextSecondary}" />
+                            <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
+                                   FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                            <Button Grid.ColumnSpan="3" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                    Command="{Binding PickFormatCommand}" />
+                        </Grid>
+
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Style="{StaticResource MutedLabel}" FontSize="12" LineHeight="1.5"
+                       Text="提示：如需备份或转移数据，请使用数据备份功能，请勿通过账单导出作为备份。选择「发送到邮箱」后可通过系统分享发送给邮件应用。" />
+
+                <Label Text="{Binding CountText}" Style="{StaticResource MutedLabel}" Margin="2,2,0,0" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Grid.Row="2" Text="开始导出" Style="{StaticResource PrimaryButton}" Margin="16,8,16,16"
+                Command="{Binding ExportCommand}" />
+    </Grid>
+</ContentPage>

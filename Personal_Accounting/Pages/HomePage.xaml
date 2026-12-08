@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.HomePage"
+    x:Name="HomeRoot"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Personal_Accounting.Controls"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:models="clr-namespace:Personal_Accounting.Models"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:HomePageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*" BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
+
+        <!-- 顶部账本栏 -->
+        <Grid Padding="16,12,10,2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4">
+            <Border
+                WidthRequest="26"
+                HeightRequest="26"
+                BackgroundColor="{StaticResource Primary}"
+                StrokeThickness="0"
+                VerticalOptions="Center">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="8" />
+                </Border.StrokeShape>
+                <Label
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.book_24_regular}"
+                    FontSize="15"
+                    TextColor="White" />
+            </Border>
+
+            <Grid
+                Grid.Column="1"
+                Margin="8,0,0,0"
+                ColumnDefinitions="Auto,Auto"
+                ColumnSpacing="2"
+                VerticalOptions="Center">
+                <Label
+                    Text="{Binding LedgerName}"
+                    FontSize="18"
+                    FontAttributes="Bold"
+                    VerticalTextAlignment="Center"
+                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                <Label
+                    Grid.Column="1"
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.chevron_down_24_regular}"
+                    FontSize="10"
+                    VerticalTextAlignment="Center"
+                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                <Button
+                    Grid.ColumnSpan="2"
+                    BackgroundColor="Transparent"
+                    BorderWidth="0"
+                    Padding="0"
+                    MinimumWidthRequest="0"
+                    Clicked="OnLedgerTitleClicked" />
+            </Grid>
+
+            <Border Grid.Column="2" Style="{StaticResource IconButton}" BackgroundColor="Transparent">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding SearchCommand}" />
+                </Border.GestureRecognizers>
+                <Label
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.search_24_regular}"
+                    FontSize="20"
+                    TextColor="{StaticResource Primary}" />
+            </Border>
+
+            <Border Grid.Column="3" Style="{StaticResource IconButton}" BackgroundColor="Transparent">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleMoreMenuCommand}" />
+                </Border.GestureRecognizers>
+                <Label
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.more_vertical_24_regular}"
+                    FontSize="20"
+                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+            </Border>
+        </Grid>
+
+        <CollectionView
+            x:Name="RecordsView"
+            Grid.Row="1"
+            ItemsSource="{Binding Groups}"
+            IsGrouped="True"
+            SelectionMode="Single"
+            SelectionChanged="OnTransactionSelected"
+            BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
+
+            <CollectionView.Header>
+                <VerticalStackLayout Padding="16,6,16,0" Spacing="12">
+
+                    <!-- 月度汇总卡 -->
+                    <Border
+                        Padding="16,14"
+                        StrokeThickness="0"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource SummaryCardBg}, Dark={StaticResource SummaryCardBgDark}}">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="14" />
+                        </Border.StrokeShape>
+                        <Grid>
+                            <controls:PlantDecorationView
+                                WidthRequest="126"
+                                HorizontalOptions="End"
+                                VerticalOptions="Fill"
+                                Tint="{AppThemeBinding Light={StaticResource SummaryPlant}, Dark={StaticResource SummaryPlantDark}}" />
+
+                            <VerticalStackLayout Spacing="0" Padding="0,0,72,0">
+                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="4">
+                                        <Label
+                                            Text="本月收入"
+                                            FontSize="11"
+                                            TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
+                                        <Label
+                                            Text="{Binding IncomeText}"
+                                            FontSize="15"
+                                            FontAttributes="Bold"
+                                            TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                        <Label
+                                            Text="本月结余"
+                                            FontSize="11"
+                                            TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
+                                        <Label
+                                            Text="{Binding BalanceText}"
+                                            FontSize="15"
+                                            FontAttributes="Bold"
+                                            TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="2" Spacing="4">
+                                        <Label
+                                            Text="剩余预算"
+                                            FontSize="11"
+                                            TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
+                                        <Label
+                                            Text="{Binding BudgetRemainText}"
+                                            FontSize="15"
+                                            FontAttributes="Bold"
+                                            TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <Label
+                                    Text="本月支出"
+                                    FontSize="11"
+                                    Margin="0,12,0,0"
+                                    TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
+                                <Label
+                                    Text="{Binding ExpenseText}"
+                                    FontSize="34"
+                                    FontAttributes="Bold"
+                                    TextColor="{AppThemeBinding Light={StaticResource SummaryAccent}, Dark={StaticResource SummaryAccentDark}}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+
+                    <!-- 通栏添加按钮 -->
+                    <Border
+                        HeightRequest="46"
+                        BackgroundColor="{StaticResource Primary}"
+                        StrokeThickness="0">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <Border.Behaviors>
+                            <toolkit:TouchBehavior
+                                BindingContext="{Binding BindingContext, Source={x:Reference HomeRoot}}"
+                                Command="{Binding QuickAddCommand}"
+                                LongPressCommand="{Binding VoiceQuickAddCommand}"
+                                LongPressDuration="600"
+                                PressedScale="0.98"
+                                PressedOpacity="0.9" />
+                        </Border.Behaviors>
+                        <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
+                            <Label
+                                Style="{StaticResource GlyphLabel}"
+                                Text="{x:Static fonts:FluentUI.add_24_regular}"
+                                FontSize="18"
+                                TextColor="White" />
+                            <Label
+                                Text="添加一条新记账"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                VerticalTextAlignment="Center"
+                                TextColor="White" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="models:DayGroup">
+                    <Grid Padding="20,14,20,6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                        <Label
+                            Text="{Binding HeaderText}"
+                            FontSize="13"
+                            FontAttributes="Bold"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Label
+                            Grid.Column="1"
+                            Text="{Binding IncomeText}"
+                            FontSize="12"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label
+                            Grid.Column="2"
+                            Text="{Binding ExpenseText}"
+                            FontSize="12"
+                            TextColor="{StaticResource ExpenseColor}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:TransactionItem">
+                    <Border Style="{StaticResource Card}" Padding="12,10" Margin="16,3">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border
+                                WidthRequest="38"
+                                HeightRequest="38"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                StrokeThickness="0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="19" />
+                                </Border.StrokeShape>
+                                <Label
+                                    Text="{Binding Icon}"
+                                    FontSize="18"
+                                    HorizontalTextAlignment="Center"
+                                    VerticalTextAlignment="Center" />
+                            </Border>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label
+                                    Text="{Binding Title}"
+                                    FontSize="14"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                <Label
+                                    Text="{Binding Note}"
+                                    FontSize="11"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                    IsVisible="{Binding ShowNote}" />
+                            </VerticalStackLayout>
+
+                            <Label
+                                Grid.Column="2"
+                                Text="{Binding AmountText}"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                VerticalTextAlignment="Center"
+                                TextColor="{Binding IsExpense, Converter={StaticResource AmountColorConverter}}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="24,40" Spacing="10" HorizontalOptions="Center">
+                    <Label Text="📝" FontSize="46" HorizontalTextAlignment="Center" />
+                    <Label
+                        Text="这个月还没有记账"
+                        FontSize="14"
+                        HorizontalTextAlignment="Center"
+                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+
+            <CollectionView.Footer>
+                <BoxView HeightRequest="96" Color="Transparent" />
+            </CollectionView.Footer>
+        </CollectionView>
+
+        <!-- 悬浮记账按钮：单击智能输入，长按语音记账 -->
+        <Border
+            Grid.RowSpan="2"
+            WidthRequest="58"
+            HeightRequest="58"
+            HorizontalOptions="End"
+            VerticalOptions="End"
+            Margin="0,0,16,20"
+            BackgroundColor="{StaticResource Primary}"
+            StrokeThickness="0">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="29" />
+            </Border.StrokeShape>
+            <Border.Behaviors>
+                <toolkit:TouchBehavior
+                    BindingContext="{Binding BindingContext, Source={x:Reference HomeRoot}}"
+                    Command="{Binding QuickAddCommand}"
+                    LongPressCommand="{Binding VoiceQuickAddCommand}"
+                    LongPressDuration="600"
+                    PressedScale="0.92"
+                    PressedOpacity="0.9" />
+            </Border.Behaviors>
+            <Grid>
+                <Label
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.mic_24_regular}"
+                    FontSize="24"
+                    TextColor="White" />
+                <Label
+                    Style="{StaticResource GlyphLabel}"
+                    Text="{x:Static fonts:FluentUI.add_24_regular}"
+                    FontSize="13"
+                    TextColor="White"
+                    HorizontalOptions="End"
+                    VerticalOptions="End"
+                    Margin="0,0,7,8" />
+            </Grid>
+        </Border>
+
+        <!-- ===== 账本切换菜单 ===== -->
+        <BoxView Grid.RowSpan="2" IsVisible="{Binding IsLedgerMenuOpen}" Color="#22000000">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Command="{Binding CloseMenusCommand}" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border
+            Grid.RowSpan="2"
+            IsVisible="{Binding IsLedgerMenuOpen}"
+            WidthRequest="252"
+            HorizontalOptions="Start"
+            VerticalOptions="Start"
+            Margin="14,54,0,0"
+            Padding="6,6,6,8"
+            BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
+            StrokeThickness="0">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="14" />
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow Brush="#000000" Opacity="0.18" Radius="18" Offset="0,6" />
+            </Border.Shadow>
+            <VerticalStackLayout Spacing="0">
+
+                <!-- 新增账本 + 账本管理 -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="10,11">
+                    <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.add_24_regular}"
+                           FontSize="15" TextColor="{StaticResource Primary}" VerticalTextAlignment="Center" />
+                    <Label Grid.Column="1" Text="新增账本" Style="{StaticResource RowLabel}" />
+                    <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.book_24_regular}"
+                           FontSize="15" TextColor="{StaticResource TextSecondary}" VerticalTextAlignment="Center" />
+                    <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                            Command="{Binding AddLedgerCommand}" />
+                    <Button Grid.Column="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                            Command="{Binding OpenLedgerManageCommand}" />
+                </Grid>
+
+                <BoxView Style="{StaticResource DividerBox}" Margin="10,2" />
+
+                <!-- 账本列表 -->
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding LedgerItems}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LedgerItem">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="10,12">
+                                <Border WidthRequest="18" HeightRequest="18" StrokeThickness="0" VerticalOptions="Center"
+                                        BackgroundColor="#D5DCD8">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="4" />
+                                    </Border.StrokeShape>
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                </Border>
+                                <Label Grid.Column="1" Text="{Binding Name}" Style="{StaticResource RowLabel}"
+                                       VerticalTextAlignment="Center" TextColor="{StaticResource TextSecondary}">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
+                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                            <Setter Property="FontAttributes" Value="Bold" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                        Clicked="OnLedgerClicked" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- ===== 更多菜单 ===== -->
+        <BoxView Grid.RowSpan="2" IsVisible="{Binding IsMoreMenuOpen}" Color="#22000000">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Command="{Binding CloseMenusCommand}" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border
+            Grid.RowSpan="2"
+            IsVisible="{Binding IsMoreMenuOpen}"
+            WidthRequest="292"
+            HorizontalOptions="End"
+            VerticalOptions="Start"
+            Margin="0,54,12,0"
+            Padding="6,6,6,10"
+            BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
+            StrokeThickness="0">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="14" />
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow Brush="#000000" Opacity="0.18" Radius="18" Offset="0,6" />
+            </Border.Shadow>
+            <VerticalStackLayout Spacing="0">
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="10,11">
+                    <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.document_24_regular}"
+                           FontSize="16" VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                    <Label Grid.Column="1" Text="模板记账" Style="{StaticResource RowLabel}" />
+                    <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                            Command="{Binding TemplateRecordCommand}" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="10,11">
+                    <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.wallet_24_regular}"
+                           FontSize="16" VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                    <Label Grid.Column="1" Text="预算管理" Style="{StaticResource RowLabel}" />
+                    <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                            Command="{Binding OpenBudgetCommand}" />
+                </Grid>
+
+                <BoxView Style="{StaticResource DividerBox}" Margin="10,4" />
+
+                <Label Text="视图" Style="{StaticResource MutedLabel}" FontSize="12" Margin="12,8,0,4" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Padding="8,2">
+                    <Button Text="简约" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
+                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            TextColor="{StaticResource TextSecondary}"
+                            Command="{Binding SetCompactViewCommand}">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding IsCompactView}" Value="True">
+                                <Setter Property="BackgroundColor" Value="#E8F3EF" />
+                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                <Setter Property="TextColor" Value="{StaticResource Primary}" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <Button Grid.Column="1" Text="详细" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
+                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            TextColor="{StaticResource TextSecondary}"
+                            Command="{Binding SetDetailViewCommand}">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding IsCompactView}" Value="False">
+                                <Setter Property="BackgroundColor" Value="#E8F3EF" />
+                                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                                <Setter Property="TextColor" Value="{StaticResource Primary}" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </Grid>
+
+                <Label Text="截图导入" Style="{StaticResource MutedLabel}" FontSize="12" Margin="12,12,0,4" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Padding="8,2">
+                    <Button Text="微信" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
+                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                            Command="{Binding ScreenshotImportCommand}" CommandParameter="微信" />
+                    <Button Grid.Column="1" Text="支付宝" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
+                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                            Command="{Binding ScreenshotImportCommand}" CommandParameter="支付宝" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- ===== 语音录音中提示 ===== -->
+        <BoxView Grid.RowSpan="2" IsVisible="{Binding IsVoiceListening}" Color="#55000000" />
+        <Border
+            Grid.RowSpan="2"
+            IsVisible="{Binding IsVoiceListening}"
+            WidthRequest="280"
+            HorizontalOptions="Center"
+            VerticalOptions="Center"
+            Padding="24,26"
+            BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}"
+            StrokeThickness="0">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="20" />
+            </Border.StrokeShape>
+            <VerticalStackLayout Spacing="12">
+                <Border WidthRequest="64" HeightRequest="64" HorizontalOptions="Center"
+                        BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="32" />
+                    </Border.StrokeShape>
+                    <Label Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.mic_24_regular}"
+                           FontSize="28" TextColor="White"
+                           HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                </Border>
+                <Label Text="正在聆听，请说话…" FontSize="16" FontAttributes="Bold" HorizontalTextAlignment="Center"
+                       TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                <Label Text="例如：午餐二十五元、打车十五元" FontSize="12" HorizontalTextAlignment="Center"
+                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

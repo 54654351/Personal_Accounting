@@ -1,0 +1,108 @@
+using CommunityToolkit.Maui;
+using Microsoft.Extensions.Logging;
+using Personal_Accounting.Data;
+using Personal_Accounting.PageModels;
+using Personal_Accounting.Pages;
+using Personal_Accounting.Services;
+
+namespace Personal_Accounting
+{
+    public static class MauiProgram
+    {
+        public static MauiApp CreateMauiApp()
+        {
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashLog(e.ExceptionObject as Exception);
+            TaskScheduler.UnobservedTaskException += (_, e) => WriteCrashLog(e.Exception);
+
+            var builder = MauiApp.CreateBuilder();
+            builder
+                .UseMauiApp<App>()
+                .UseMauiCommunityToolkit()
+                .ConfigureMauiHandlers(handlers =>
+                {
+#if IOS || MACCATALYST
+                    handlers.AddHandler<Microsoft.Maui.Controls.CollectionView, Microsoft.Maui.Controls.Handlers.Items2.CollectionViewHandler2>();
+#endif
+                })
+                .ConfigureFonts(fonts =>
+                {
+                    fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                    fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+                    fonts.AddFont("SegoeUI-Semibold.ttf", "SegoeSemibold");
+                    fonts.AddFont("FluentSystemIcons-Regular.ttf", FluentUI.FontFamily);
+                });
+
+#if DEBUG
+            builder.Logging.AddDebug();
+#endif
+
+            // 数据库
+            builder.Services.AddSingleton<AppDatabase>();
+            builder.Services.AddSingleton<TransactionRepository>();
+            builder.Services.AddSingleton<AccountRepository>();
+            builder.Services.AddSingleton<CategoryRepository>();
+            builder.Services.AddSingleton<TagRepository>();
+            builder.Services.AddSingleton<LedgerRepository>();
+            builder.Services.AddSingleton<BudgetRepository>();
+            builder.Services.AddSingleton<RecurringBillRepository>();
+
+            // 服务
+            builder.Services.AddSingleton<AppSettings>();
+            builder.Services.AddSingleton<VoiceInput>();
+            builder.Services.AddSingleton<LedgerContext>();
+            builder.Services.AddSingleton<QuickRecordParser>();
+            builder.Services.AddSingleton<RecurringBillService>();
+            builder.Services.AddSingleton<BackupService>();
+
+            // 页面模型
+            builder.Services.AddSingleton<HomePageModel>();
+            builder.Services.AddSingleton<CalendarPageModel>();
+            builder.Services.AddSingleton<AssetsPageModel>();
+            builder.Services.AddSingleton<StatsPageModel>();
+            builder.Services.AddSingleton<ProfilePageModel>();
+
+            // 页面
+            builder.Services.AddSingleton<HomePage>();
+            builder.Services.AddSingleton<CalendarPage>();
+            builder.Services.AddSingleton<AssetsPage>();
+            builder.Services.AddSingleton<StatsPage>();
+            builder.Services.AddSingleton<ProfilePage>();
+
+            builder.Services.AddTransientWithShellRoute<RecordPage, RecordPageModel>("record");
+            builder.Services.AddTransientWithShellRoute<BillDetailPage, BillDetailPageModel>("detail");
+            builder.Services.AddTransientWithShellRoute<QuickAddPage, QuickAddPageModel>("quickadd");
+            builder.Services.AddTransientWithShellRoute<AccountEditPage, AccountEditPageModel>("account");
+            builder.Services.AddTransientWithShellRoute<ManageListPage, ManageListPageModel>("manage");
+            builder.Services.AddTransientWithShellRoute<CategoryEditPage, CategoryEditPageModel>("categoryedit");
+            builder.Services.AddTransientWithShellRoute<BudgetPage, BudgetPageModel>("budget");
+            builder.Services.AddTransientWithShellRoute<PlaceholderPage, PlaceholderPageModel>("placeholder");
+            builder.Services.AddTransientWithShellRoute<AboutPage, AboutPageModel>("about");
+            builder.Services.AddTransientWithShellRoute<ImportExportPage, ImportExportPageModel>("importexport");
+            builder.Services.AddTransientWithShellRoute<BillImportPage, BillImportPageModel>("billimport");
+            builder.Services.AddTransientWithShellRoute<BillExportPage, BillExportPageModel>("billexport");
+            builder.Services.AddTransientWithShellRoute<SearchPage, SearchPageModel>("search");
+            builder.Services.AddTransientWithShellRoute<RecurringListPage, RecurringListPageModel>("recurring");
+            builder.Services.AddTransientWithShellRoute<RecurringEditPage, RecurringEditPageModel>("recurringedit");
+            builder.Services.AddTransientWithShellRoute<SettingsPage, SettingsPageModel>("settings");
+            builder.Services.AddTransientWithShellRoute<BackupPage, BackupPageModel>("backup");
+            builder.Services.AddTransientWithShellRoute<BackupFilesPage, BackupFilesPageModel>("backupfiles");
+
+            builder.Services.AddSingleton<AppShell>();
+
+            return builder.Build();
+        }
+
+        private static void WriteCrashLog(Exception? ex)
+        {
+            try
+            {
+                var path = Path.Combine(FileSystem.Current.AppDataDirectory, "crash.log");
+                File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            }
+            catch
+            {
+                // 忽略日志写入失败
+            }
+        }
+    }
+}
