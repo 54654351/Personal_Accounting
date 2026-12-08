@@ -15,7 +15,12 @@ public partial class BackupFilesPageModel : ObservableObject
     public void Load()
     {
         Items.Clear();
-        foreach (var f in _backup.ListBackups()) Items.Add(f);
+        foreach (var f in _backup.ListBackups())
+        {
+            f.ShareCommand = ShareCommand;
+            f.DeleteCommand = DeleteCommand;
+            Items.Add(f);
+        }
     }
 
     [RelayCommand]

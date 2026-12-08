@@ -53,6 +53,7 @@ namespace Personal_Accounting
             builder.Services.AddSingleton<QuickRecordParser>();
             builder.Services.AddSingleton<RecurringBillService>();
             builder.Services.AddSingleton<BackupService>();
+            builder.Services.AddSingleton<StartupWorkService>();
 
             // 页面模型
             builder.Services.AddSingleton<HomePageModel>();
@@ -92,17 +93,7 @@ namespace Personal_Accounting
             return builder.Build();
         }
 
-        private static void WriteCrashLog(Exception? ex)
-        {
-            try
-            {
-                var path = Path.Combine(FileSystem.Current.AppDataDirectory, "crash.log");
-                File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
-            }
-            catch
-            {
-                // 忽略日志写入失败
-            }
-        }
+        private static void WriteCrashLog(Exception? ex) =>
+            AppDiagnostics.Log("未捕获异常。", ex);
     }
 }

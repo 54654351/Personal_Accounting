@@ -79,6 +79,17 @@
                     </Grid>
                 </Border>
 
+                <!-- 加载失败提示与重试 -->
+                <Border IsVisible="{Binding HasLoadError}" Padding="12"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource AccentSoftDark}}"
+                        StrokeShape="{RoundRectangle CornerRadius=12}">
+                    <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                        <Label Text="{Binding LoadErrorText}" TextColor="{StaticResource ExpenseColor}"
+                               FontSize="13" VerticalTextAlignment="Center" HorizontalOptions="FillAndExpand" />
+                        <Button Text="重试" Command="{Binding RetryCommand}" FontSize="13" Padding="14,4" />
+                    </HorizontalStackLayout>
+                </Border>
+
                 <!-- 月份/年份选择 -->
                 <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
                             IsVisible="{Binding ShowPeriodChips}">

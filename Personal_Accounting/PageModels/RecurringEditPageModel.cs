@@ -191,7 +191,7 @@ public partial class RecurringEditPageModel : ObservableObject, IQueryAttributab
             $"每周（{RecurringBillService.WeekdayText(StartDate.DayOfWeek)}）",
             $"每月（{StartDate.Day}日）",
             $"每年（{StartDate.Month}月{StartDate.Day:D2}日）",
-            "工作日（周一至周五）", "法定工作日", "法定节假日",
+            "工作日（周一至周五）", "法定工作日（按周一至周五）", "法定节假日（按周六周日）",
         };
         var current = RepeatModeText;
         var display = options.Select(o => o == current ? o + "  ✓" : o).ToArray();
@@ -205,8 +205,9 @@ public partial class RecurringEditPageModel : ObservableObject, IQueryAttributab
         else if (choice.StartsWith("每周")) picked = RepeatMode.Weekly;
         else if (choice.StartsWith("每月")) picked = RepeatMode.Monthly;
         else if (choice.StartsWith("每年")) picked = RepeatMode.Yearly;
-        else if (choice.StartsWith("工作日")) picked = RepeatMode.Weekdays;
+        else if (choice.StartsWith("法定节假日")) picked = RepeatMode.LegalHoliday;
         else if (choice.StartsWith("法定工作日")) picked = RepeatMode.LegalWorkday;
+        else if (choice.StartsWith("工作日")) picked = RepeatMode.Weekdays;
         else picked = RepeatMode.LegalHoliday;
 
         if (picked == RepeatMode.Custom)
@@ -362,7 +363,7 @@ public partial class RecurringEditPageModel : ObservableObject, IQueryAttributab
     [RelayCommand]
     private async Task AttachmentAsync()
     {
-        await CommunityToolkit.Maui.Alerts.Toast.Make("附件功能开发中").Show();
+        await CommunityToolkit.Maui.Alerts.Toast.Make("附件功能尚未开放").Show();
     }
 
     [RelayCommand]

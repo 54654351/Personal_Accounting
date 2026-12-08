@@ -10,6 +10,7 @@
 		<SingleProject>true</SingleProject>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
+		<MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 
 		<!-- Display name（Android 端按系统语言读取 strings.xml，此处作为其它平台的默认名称） -->
 		<ApplicationTitle>Family Ledger</ApplicationTitle>

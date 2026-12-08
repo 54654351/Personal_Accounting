@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -14,6 +15,9 @@ public partial class SettingsItem : ObservableObject
 
     [ObservableProperty] private bool boolValue;
     [ObservableProperty] private string valueText = "";
+
+    /// <summary>由页面模型注入，供列表项直接绑定点击事件。</summary>
+    public ICommand? ItemTappedCommand { get; set; }
 }
 
 public class SettingsGroup
@@ -91,12 +95,26 @@ public partial class SettingsPageModel : ObservableObject
     private SettingsGroup Make(string title, params SettingsItem[] items)
     {
         var g = new SettingsGroup { Title = title };
-        foreach (var i in items) g.Items.Add(i);
+        foreach (var i in items)
+        {
+            i.ItemTappedCommand = ItemTappedCommand;
+            g.Items.Add(i);
+        }
         return g;
     }
 
-    private SettingsItem Toggle(string title, string? sub, bool val) =>
-        new() { Title = title, Subtitle = sub, IsToggle = true, BoolValue = val, Key = title };
+    private SettingsItem Toggle(string title, string? sub, bool val)
+    {
+        var implemented = ImplementedToggleKeys.Contains(title);
+        return new SettingsItem
+        {
+            Title = title,
+            Subtitle = implemented ? sub : "尚未开放，敬请期待" + (string.IsNullOrWhiteSpace(sub) ? "" : $" · {sub}"),
+            IsToggle = true,
+            BoolValue = val,
+            Key = title,
+        };
+    }
 
     private SettingsItem Value(string title, string key) =>
         new() { Title = title, IsToggle = false, ShowChevron = true, Key = key, ValueText = ValueTextForKey(key) };
@@ -112,11 +130,29 @@ public partial class SettingsPageModel : ObservableObject
         _ => "",
     };
 
-    private SettingsItem Tap(string title, string? sub, string key) =>
-        new() { Title = title, Subtitle = sub, IsToggle = false, ShowChevron = true, Key = key };
+    private static readonly string[] ImplementedTapKeys =
+        { "cat_sort", "amount_color", "month_start", "week_start", "wallet_show" };
+
+    private static readonly string[] ImplementedToggleKeys =
+        { "导航栏文字", "首页预算显示", "自动手动记账按钮", "历史记录显示" };
+
+    private SettingsItem Tap(string title, string? sub, string key)
+    {
+        var implemented = ImplementedTapKeys.Contains(key);
+        var subtitle = implemented ? sub : "尚未开放，敬请期待" + (string.IsNullOrWhiteSpace(sub) ? "" : $" · {sub}");
+        return new SettingsItem
+        {
+            Title = title,
+            Subtitle = subtitle,
+            IsToggle = false,
+            ShowChevron = implemented,
+            Key = key,
+        };
+    }
 
     public void SetToggle(SettingsItem item)
     {
+        if (!ImplementedToggleKeys.Contains(item.Key)) return;
         switch (item.Key)
         {
             case "生物解锁": _s.BiometricUnlock = item.BoolValue; break;
@@ -185,7 +221,7 @@ public partial class SettingsPageModel : ObservableObject
                     break;
                 }
             default:
-                await CommunityToolkit.Maui.Alerts.Toast.Make($"{item.Title}：功能开发中").Show();
+                await CommunityToolkit.Maui.Alerts.Toast.Make($"{item.Title}：尚未开放，敬请期待").Show();
                 break;
         }
     }

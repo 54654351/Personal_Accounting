@@ -89,6 +89,6 @@ public partial class ImportExportPageModel : ObservableObject
             return;
         }
 
-        await CommunityToolkit.Maui.Alerts.Toast.Make($"{entry.Title}功能正在开发中").Show();
+        await CommunityToolkit.Maui.Alerts.Toast.Make($"{entry.Title}功能尚未开放，敬请期待").Show();
     }
 }

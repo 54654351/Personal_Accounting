@@ -15,14 +15,16 @@ public partial class BillDetailPageModel : ObservableObject
     private readonly CategoryRepository _categories;
     private readonly AccountRepository _accounts;
     private readonly LedgerContext _ledger;
+    private readonly AppSettings _settings;
 
     public BillDetailPageModel(TransactionRepository transactions, CategoryRepository categories,
-        AccountRepository accounts, LedgerContext ledger)
+        AccountRepository accounts, LedgerContext ledger, AppSettings settings)
     {
         _transactions = transactions;
         _categories = categories;
         _accounts = accounts;
         _ledger = ledger;
+        _settings = settings;
     }
 
     public long Id { get; set; }
@@ -65,8 +67,10 @@ public partial class BillDetailPageModel : ObservableObject
         var isExpense = tx.Type == TxType.Expense;
         AmountText = Money.FormatSigned(tx.Amount, isExpense);
         AmountColor = isExpense
-            ? Color.FromArgb("#E55C5C")
-            : (tx.Type == TxType.Income ? Color.FromArgb("#4E9B87") : Color.FromArgb("#2B2F2D"));
+            ? Color.FromArgb(AmountColors.Expense(_settings.AmountColorMode))
+            : (tx.Type == TxType.Income
+                ? Color.FromArgb(AmountColors.Income(_settings.AmountColorMode))
+                : Color.FromArgb("#2B2F2D"));
 
         if (tx.Type == TxType.Transfer)
         {
@@ -100,7 +104,7 @@ public partial class BillDetailPageModel : ObservableObject
     [RelayCommand]
     private async Task Refund()
     {
-        await Shell.Current.DisplayAlert("退款", "退款功能开发中，敬请期待", "好");
+        await Shell.Current.DisplayAlert("退款", "退款功能尚未开放，敬请期待", "好");
     }
 
     [RelayCommand]
@@ -119,6 +123,6 @@ public partial class BillDetailPageModel : ObservableObject
     [RelayCommand]
     private async Task ComingSoon(string name)
     {
-        await Shell.Current.DisplayAlert(name, "该功能开发中，敬请期待", "好");
+        await Shell.Current.DisplayAlert(name, "该功能尚未开放，敬请期待", "好");
     }
 }

@@ -57,6 +57,8 @@ public class AccountRepository
         using var trans = conn.BeginTransaction();
         await conn.ExecuteAsync(trans, "DELETE FROM TxTag WHERE TxId IN (SELECT Id FROM TxRecord WHERE AccountId=@id OR ToAccountId=@id)", ("@id", id));
         await conn.ExecuteAsync(trans, "DELETE FROM TxRecord WHERE AccountId=@id OR ToAccountId=@id", ("@id", id));
+        // 周期规则引用了账户时必须一起清理，否则会生成到不存在的账户上。
+        await conn.ExecuteAsync(trans, "DELETE FROM RecurringBill WHERE AccountId=@id OR ToAccountId=@id", ("@id", id));
         await conn.ExecuteAsync(trans, "DELETE FROM Account WHERE Id=@id", ("@id", id));
         trans.Commit();
     }

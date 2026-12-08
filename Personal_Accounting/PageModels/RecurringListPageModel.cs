@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Personal_Accounting.Models;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting.PageModels;
 
@@ -18,6 +20,10 @@ public partial class RecurringBillItem : ObservableObject
     public string AmountText { get; set; } = "";
     public Color AmountColor { get; set; } = Color.FromArgb("#2B2F2D");
     [ObservableProperty] private bool enabled = true;
+
+    /// <summary>由页面模型注入，供列表项直接绑定操作命令。</summary>
+    public ICommand? DeleteCommand { get; set; }
+    public ICommand? EditCommand { get; set; }
 }
 
 public partial class RecurringListPageModel : ObservableObject
@@ -46,7 +52,8 @@ public partial class RecurringListPageModel : ObservableObject
     public async Task LoadAsync()
     {
         // 先补生成已到期的周期账单
-        try { await _service.GenerateDueAsync(); } catch { }
+        try { await _service.GenerateDueAsync(); }
+        catch (Exception ex) { AppDiagnostics.Log("周期账单列表刷新时补生成失败。", ex); }
 
         var ledgerId = await _ledger.EnsureValidAsync();
         var ledger = await _ledger.GetCurrentAsync();
@@ -82,6 +89,8 @@ public partial class RecurringListPageModel : ObservableObject
                     ? Color.FromArgb("#E55C5C")
                     : Color.FromArgb("#4E9B87"),
                 Enabled = b.Enabled,
+                DeleteCommand = DeleteCommand,
+                EditCommand = EditCommand,
             };
             item.PropertyChanged += OnItemPropertyChanged;
             Items.Add(item);

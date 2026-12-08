@@ -6,7 +6,8 @@
     将中间输出目录重定向到纯英文路径，避免该问题。
   -->
   <PropertyGroup>
-    <BaseIntermediateOutputPath>$(LOCALAPPDATA)\Temp\PersonalAccountingBuild\obj\</BaseIntermediateOutputPath>
+    <!-- 按项目名隔离；MSBuild 会自动再按 Configuration/TargetFramework 分子目录。 -->
+    <BaseIntermediateOutputPath>$(LOCALAPPDATA)\Temp\PersonalAccountingBuild\$(MSBuildProjectName)\obj\</BaseIntermediateOutputPath>
     <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**;obj_pub\**;bin_pub\**</DefaultItemExcludes>
   </PropertyGroup>
 

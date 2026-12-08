@@ -1,10 +1,39 @@
-using System.Collections.Specialized;
+﻿using System.Collections.Specialized;
 using System.Globalization;
 using System.Text;
 using Microsoft.Maui.Graphics;
 using Personal_Accounting.Models;
 
 namespace Personal_Accounting.Controls;
+
+/// <summary>图表配色统一从主题资源读取，跟随浅色/深色模式变化。</summary>
+internal static class ChartTheme
+{
+    private static bool IsDark
+    {
+        get
+        {
+            var app = Application.Current;
+            if (app == null) return false;
+            return app.RequestedTheme == AppTheme.Dark
+                   || (app.RequestedTheme == AppTheme.Unspecified && app.PlatformAppTheme == AppTheme.Dark);
+        }
+    }
+
+    private static Color Resource(string key, string fallback)
+    {
+        if (Application.Current != null
+            && Application.Current.Resources.TryGetValue(key, out var value)
+            && value is Color color)
+            return color;
+        return Color.FromArgb(fallback);
+    }
+
+    public static Color Grid => IsDark ? Resource("DividerDark", "#24382F") : Resource("Divider", "#E6EBE8");
+    public static Color Muted => IsDark ? Resource("TextSecondaryDark", "#9DB0A8") : Resource("TextSecondary", "#7C8A84");
+    public static Color Label => IsDark ? Resource("TextPrimaryDark", "#EAF2EE") : Resource("TextPrimary", "#2B2F2D");
+    public static Color EmptyRing => IsDark ? Color.FromArgb("#2A3B34") : Color.FromArgb("#3A4A44");
+}
 
 /// <summary>手绘柱状图（月/年统计）</summary>
 public class BarChartView : GraphicsView, IDrawable
@@ -15,6 +44,8 @@ public class BarChartView : GraphicsView, IDrawable
     public BarChartView()
     {
         Drawable = this;
+        if (Application.Current != null)
+            Application.Current.RequestedThemeChanged += (_, _) => Invalidate();
         HeightRequest = 210;
         EndInteraction += OnEndInteraction;
     }
@@ -79,7 +110,7 @@ public class BarChartView : GraphicsView, IDrawable
 
         // 网格
         canvas.StrokeSize = 1;
-        canvas.StrokeColor = Color.FromArgb("#E6EBE8");
+        canvas.StrokeColor = ChartTheme.Grid;
         for (var i = 0; i <= 2; i++)
         {
             var y = _plot.Y + _plot.Height * i / 2f;
@@ -88,7 +119,7 @@ public class BarChartView : GraphicsView, IDrawable
 
         if (values == null || values.Count == 0 || values.All(v => v <= 0))
         {
-            canvas.FontColor = Color.FromArgb("#9AA5A1");
+            canvas.FontColor = ChartTheme.Muted;
             canvas.FontSize = 12;
             canvas.DrawString("暂无数据", rect.X, rect.Y + rect.Height / 2 - 10, rect.Width, 20,
                 Microsoft.Maui.Graphics.HorizontalAlignment.Center, VerticalAlignment.Center);
@@ -119,7 +150,7 @@ public class BarChartView : GraphicsView, IDrawable
 
             if (ShowValueLabels && count <= 14)
             {
-                canvas.FontColor = Color.FromArgb("#7C8A84");
+                canvas.FontColor = ChartTheme.Muted;
                 canvas.FontSize = 9;
                 canvas.DrawString(FormatShort(value), x - _slotWidth * 0.6f, y - 16, barWidth + _slotWidth * 1.2f, 14,
                     Microsoft.Maui.Graphics.HorizontalAlignment.Center, VerticalAlignment.Center);
@@ -130,7 +161,7 @@ public class BarChartView : GraphicsView, IDrawable
         {
             var step = count <= 12 ? 1 : count <= 31 ? 5 : Math.Max(1, count / 6);
             canvas.FontSize = 9;
-            canvas.FontColor = Color.FromArgb("#9AA5A1");
+            canvas.FontColor = ChartTheme.Muted;
             for (var i = 0; i < count; i++)
             {
                 var isLast = i == count - 1;
@@ -164,6 +195,8 @@ public class LineChartView : GraphicsView, IDrawable
     public LineChartView()
     {
         Drawable = this;
+        if (Application.Current != null)
+            Application.Current.RequestedThemeChanged += (_, _) => Invalidate();
         HeightRequest = 200;
     }
 
@@ -213,7 +246,7 @@ public class LineChartView : GraphicsView, IDrawable
         var plot = new RectF(rect.X + 6, rect.Y + 10, rect.Width - 12, rect.Height - 32);
 
         canvas.StrokeSize = 1;
-        canvas.StrokeColor = Color.FromArgb("#E6EBE8");
+        canvas.StrokeColor = ChartTheme.Grid;
         for (var i = 0; i <= 3; i++)
         {
             var y = plot.Y + plot.Height * i / 3f;
@@ -222,7 +255,7 @@ public class LineChartView : GraphicsView, IDrawable
 
         if (values == null || values.Count == 0)
         {
-            canvas.FontColor = Color.FromArgb("#9AA5A1");
+            canvas.FontColor = ChartTheme.Muted;
             canvas.FontSize = 12;
             canvas.DrawString("暂无数据", rect.X, rect.Y + rect.Height / 2 - 10, rect.Width, 20,
                 Microsoft.Maui.Graphics.HorizontalAlignment.Center, VerticalAlignment.Center);
@@ -276,7 +309,7 @@ public class LineChartView : GraphicsView, IDrawable
         {
             var labelStep = count <= 7 ? 1 : Math.Max(1, count / 5);
             canvas.FontSize = 9;
-            canvas.FontColor = Color.FromArgb("#9AA5A1");
+            canvas.FontColor = ChartTheme.Muted;
             for (var i = 0; i < count; i++)
             {
                 if (i % labelStep != 0 && i != count - 1) continue;
@@ -309,6 +342,8 @@ public class DonutChartView : GraphicsView, IDrawable
     public DonutChartView()
     {
         Drawable = this;
+        if (Application.Current != null)
+            Application.Current.RequestedThemeChanged += (_, _) => Invalidate();
         HeightRequest = 180;
         StartInteraction += OnStartInteraction;
         DragInteraction += OnDragInteraction;
@@ -451,9 +486,8 @@ public class DonutChartView : GraphicsView, IDrawable
         var thickness = radius * 0.52f;
         var outerEdge = radius + thickness * 0.28f;
 
-        var dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var labelColor = dark ? Color.FromArgb("#D5DDD9") : Color.FromArgb("#4F5B56");
-        var lineColor = dark ? Color.FromArgb("#8A9791") : Color.FromArgb("#AAB5B0");
+        var labelColor = ChartTheme.Label;
+        var lineColor = ChartTheme.Muted;
 
         canvas.StrokeLineCap = LineCap.Butt;
 
@@ -552,9 +586,9 @@ public class DonutChartView : GraphicsView, IDrawable
         var size = Math.Min(rect.Width, rect.Height) * 0.55f;
         var radius = size / 2;
         FillRingSegment(canvas, rect.Center.X, rect.Center.Y, radius, radius * 0.55f, -90, 270,
-            Color.FromArgb("#3A4A44"));
+            ChartTheme.EmptyRing);
 
-        canvas.FontColor = Color.FromArgb("#9AA5A1");
+        canvas.FontColor = ChartTheme.Muted;
         canvas.FontSize = 12;
         canvas.DrawString("暂无数据", rect.X, rect.Center.Y - 10, rect.Width, 20,
             Microsoft.Maui.Graphics.HorizontalAlignment.Center, VerticalAlignment.Center);
@@ -690,6 +724,8 @@ public class PlantDecorationView : GraphicsView, IDrawable
     public PlantDecorationView()
     {
         Drawable = this;
+        if (Application.Current != null)
+            Application.Current.RequestedThemeChanged += (_, _) => Invalidate();
         InputTransparent = true;
     }
 

@@ -18,6 +18,7 @@ public partial class SearchPageModel : ObservableObject
     private readonly CategoryRepository _categories;
     private readonly AccountRepository _accounts;
     private readonly TagRepository _tags;
+    private readonly AppSettings _settings;
 
     private CancellationTokenSource? _debounce;
 
@@ -35,7 +36,7 @@ public partial class SearchPageModel : ObservableObject
     private bool _dateInitialized;
 
     public SearchPageModel(LedgerContext ledger, LedgerRepository ledgers, TransactionRepository transactions,
-        CategoryRepository categories, AccountRepository accounts, TagRepository tags)
+        CategoryRepository categories, AccountRepository accounts, TagRepository tags, AppSettings settings)
     {
         _ledger = ledger;
         _ledgers = ledgers;
@@ -43,6 +44,7 @@ public partial class SearchPageModel : ObservableObject
         _categories = categories;
         _accounts = accounts;
         _tags = tags;
+        _settings = settings;
 
         foreach (var word in Preferences.Get(HistoryKey, "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
             History.Add(word);
@@ -76,7 +78,7 @@ public partial class SearchPageModel : ObservableObject
     public ObservableCollection<FilterOption> CategoryOptions { get; } = new();
     public ObservableCollection<FilterOption> TagOptions { get; } = new();
 
-    public bool ShowHistory => HasHistory && !HasSearched;
+    public bool ShowHistory => _settings.ShowHistory && HasHistory && !HasSearched;
 
     public async Task OnKeywordChangedAsync()
     {
@@ -130,11 +132,9 @@ public partial class SearchPageModel : ObservableObject
         var currentLedger = await _ledger.EnsureValidAsync();
         var queryLedger = _filterLedgerId ?? currentLedger;
 
-        List<Transaction> list = word.Length > 0
-            ? await _transactions.SearchByNoteAsync(queryLedger, word)
-            : await _transactions.GetAllAsync(queryLedger);
-
-        list = ApplyFilters(list);
+        var list = await _transactions.SearchAsync(
+            queryLedger, word, _dateFrom, _dateTo, _minCents, _maxCents, _noteFilter,
+            _filterAccountIds, _filterCategoryIds, _filterTagIds, limit: 3000);
 
         var categories = await _categories.GetAllAsync();
         var accounts = await _accounts.GetAllAsync(queryLedger);
@@ -168,29 +168,6 @@ public partial class SearchPageModel : ObservableObject
             : "当前筛选条件下没有账单";
 
         if (addToHistory && word.Length > 0) AddHistory(word);
-    }
-
-    private List<Transaction> ApplyFilters(List<Transaction> source)
-    {
-        var list = source;
-
-        if (_dateFrom.HasValue) list = list.Where(t => t.OccurredAt.Date >= _dateFrom.Value.Date).ToList();
-        if (_dateTo.HasValue) list = list.Where(t => t.OccurredAt.Date <= _dateTo.Value.Date).ToList();
-        if (_minCents.HasValue) list = list.Where(t => t.Amount >= _minCents.Value).ToList();
-        if (_maxCents.HasValue) list = list.Where(t => t.Amount <= _maxCents.Value).ToList();
-
-        if (!string.IsNullOrWhiteSpace(_noteFilter))
-            foreach (var kw in _noteFilter.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                list = list.Where(t => t.Note.Contains(kw, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        if (_filterAccountIds.Count > 0)
-            list = list.Where(t => _filterAccountIds.Contains(t.AccountId)).ToList();
-        if (_filterCategoryIds.Count > 0)
-            list = list.Where(t => _filterCategoryIds.Contains(t.CategoryId)).ToList();
-        if (_filterTagIds.Count > 0)
-            list = list.Where(t => t.TagIds.Any(_filterTagIds.Contains)).ToList();
-
-        return list;
     }
 
     // ===== 筛选面板 =====

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="Personal_Accounting.Pages.SearchPage"
     x:Name="SearchRoot"
@@ -240,7 +240,7 @@
                                 <DataTemplate x:DataType="vm:FilterOption">
                                     <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
                                             Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
-                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                                             TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
                                             Clicked="OnFilterChipClicked">
                                         <Button.Triggers>
@@ -262,7 +262,7 @@
                                 <DataTemplate x:DataType="vm:FilterOption">
                                     <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
                                             Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
-                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                                             TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
                                             Clicked="OnFilterChipClicked">
                                         <Button.Triggers>
@@ -284,7 +284,7 @@
                                 <DataTemplate x:DataType="vm:FilterOption">
                                     <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
                                             Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
-                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                                             TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
                                             Clicked="OnFilterChipClicked">
                                         <Button.Triggers>
@@ -306,7 +306,7 @@
                                 <DataTemplate x:DataType="vm:FilterOption">
                                     <Button Text="{Binding Name}" FontSize="12" HeightRequest="32" CornerRadius="8"
                                             Padding="12,0" Margin="0,0,8,8" BackgroundColor="Transparent"
-                                            BorderColor="#DFE5E2" BorderWidth="1"
+                                            BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                                             TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
                                             Clicked="OnFilterChipClicked">
                                         <Button.Triggers>

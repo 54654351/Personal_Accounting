@@ -77,7 +77,7 @@ public partial class ProfilePageModel : ObservableObject
         DataRows.Clear();
         DataRows.Add(new ProfileRow
         {
-            Icon = "☁️", Title = "云同步", Subtitle = "未开启，数据仅存本地",
+            Icon = "☁️", Title = "云同步", Subtitle = "尚未开放，数据仅存本地",
             Route = "placeholder", Param = "云同步",
         });
         DataRows.Add(new ProfileRow { Icon = "💾", Title = "数据备份", Route = "backup" });
@@ -92,6 +92,25 @@ public partial class ProfilePageModel : ObservableObject
         OtherRows.Add(new ProfileRow { Icon = "💬", Title = "建议与反馈", Route = "placeholder", Param = "建议与反馈" });
         OtherRows.Add(new ProfileRow { Icon = "⭐", Title = "给应用评分", Route = "placeholder", Param = "给应用评分" });
         OtherRows.Add(new ProfileRow { Icon = "ℹ️", Title = "关于我们", Route = "about", Param = "" });
+        OtherRows.Add(new ProfileRow { Icon = "📄", Title = "导出诊断日志", Subtitle = "用于反馈崩溃问题", Route = "diagnostics", Param = "" });
+    }
+
+    private static async Task ExportDiagnosticsAsync()
+    {
+        var log = AppDiagnostics.ReadLog();
+        if (string.IsNullOrWhiteSpace(log))
+        {
+            await Shell.Current.DisplayAlert("诊断日志", "暂无日志内容。", "好");
+            return;
+        }
+
+        var path = Path.Combine(FileSystem.CacheDirectory, $"diagnostics_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+        File.WriteAllText(path, log);
+        await Share.Default.RequestAsync(new ShareFileRequest
+        {
+            Title = "诊断日志",
+            File = new ShareFile(path),
+        });
     }
 
     public async Task ChangeNicknameAsync()
@@ -150,6 +169,9 @@ public partial class ProfilePageModel : ObservableObject
                 break;
             case "backup":
                 await Shell.Current.GoToAsync("backup");
+                break;
+            case "diagnostics":
+                await ExportDiagnosticsAsync();
                 break;
             case "placeholder" when !string.IsNullOrEmpty(param):
                 await Shell.Current.GoToAsync($"placeholder?title={Uri.EscapeDataString(param)}&desc={Uri.EscapeDataString("这个功能会在后续版本上线，敬请期待。")}");

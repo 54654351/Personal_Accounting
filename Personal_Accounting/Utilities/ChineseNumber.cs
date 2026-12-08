@@ -11,7 +11,7 @@ public static class ChineseNumber
         ['五'] = 5, ['六'] = 6, ['七'] = 7, ['八'] = 8, ['九'] = 9,
     };
 
-    private const string Allowed = "零〇一二两三四五六七八九十百千万点块元毛";
+    private const string Allowed = "零〇一二两三四五六七八九十百千万点块元毛角";
 
     /// <summary>从一段文本中找出第一个中文金额，返回分</summary>
     public static bool TryFind(string? text, out long cents)
@@ -41,12 +41,33 @@ public static class ChineseNumber
     private static bool TryParseRun(string run, out long cents)
     {
         cents = 0;
-        run = run.Replace("块", "").Replace("元", "").Replace("毛", "");
         if (run.Length == 0) return false;
 
-        var pointIndex = run.IndexOf('点');
-        var integerPart = pointIndex >= 0 ? run[..pointIndex] : run;
-        var decimalPart = pointIndex >= 0 ? run[(pointIndex + 1)..] : "";
+        string integerPart;
+        string decimalPart;
+
+        if (run.IndexOfAny(new[] { '块', '元' }) is var unitIndex and >= 0)
+        {
+            // 「十块五」「一块五毛」这类口语：元单位前是整数，后面是角/分。
+            integerPart = run[..unitIndex];
+            decimalPart = run[(unitIndex + 1)..];
+        }
+        else if (run.IndexOf('点') is var pointIndex and >= 0)
+        {
+            integerPart = run[..pointIndex];
+            decimalPart = run[(pointIndex + 1)..];
+        }
+        else if (run.IndexOfAny(new[] { '毛', '角' }) >= 0)
+        {
+            // 「五毛」只有小数部分。
+            integerPart = "";
+            decimalPart = run;
+        }
+        else
+        {
+            integerPart = run;
+            decimalPart = "";
+        }
 
         decimal value = 0;
         long section = 0;
@@ -88,10 +109,19 @@ public static class ChineseNumber
         }
 
         value += section + number;
-        if (!hasAny) return false;
 
-        if (decimalPart.Length > 0 && Digital(decimalPart[0], out var dec))
-            value += dec / 10m;
+        var fractionDigits = new StringBuilder();
+        foreach (var ch in decimalPart)
+        {
+            if (Digital(ch, out var digit)) fractionDigits.Append(digit);
+            if (fractionDigits.Length == 2) break;
+        }
+        if (fractionDigits.Length == 1)
+            value += (fractionDigits[0] - '0') / 10m;
+        else if (fractionDigits.Length == 2)
+            value += (fractionDigits[0] - '0') / 10m + (fractionDigits[1] - '0') / 100m;
+
+        if (!hasAny && fractionDigits.Length == 0) return false;
 
         cents = (long)Math.Round(value * 100m, MidpointRounding.AwayFromZero);
         return cents > 0;

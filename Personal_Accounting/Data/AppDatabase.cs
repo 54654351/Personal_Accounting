@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Personal_Accounting.Models;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting.Data;
 
@@ -23,8 +24,8 @@ public sealed class AppDatabase
     {
         var conn = new SqliteConnection($"Data Source={_dbPath}");
         await conn.OpenAsync();
+        // busy_timeout 是连接级设置，必须每次设置；journal_mode 是库级持久化设置，只在初始化时设一次。
         await conn.ExecuteAsync("PRAGMA busy_timeout=3000;");
-        await conn.ExecuteAsync("PRAGMA journal_mode=WAL;");
         return conn;
     }
 
@@ -36,6 +37,7 @@ public sealed class AppDatabase
         {
             if (_ready) return;
             await using var conn = await OpenAsync();
+            await conn.ExecuteAsync("PRAGMA journal_mode=WAL;");
             await CreateSchemaAsync(conn);
             await SeedAsync(conn);
             _ready = true;
@@ -46,15 +48,36 @@ public sealed class AppDatabase
         }
     }
 
-    /// <summary>用备份文件覆盖当前数据库（先 checkpoint WAL，再替换文件，最后重置初始化标记）</summary>
+    private static readonly string[] RequiredTables =
+    {
+        "Ledger", "Account", "Category", "Tag", "TxRecord", "TxTag", "Budget", "RecurringBill"
+    };
+
+    /// <summary>
+    /// 用备份文件覆盖当前数据库：先校验备份完整性和表结构，自动留一份恢复前备份，
+    /// 再清理连接池并替换文件。任何校验失败都不会改动现有数据。
+    /// </summary>
     public async Task RestoreFromFileAsync(string backupPath)
     {
+        if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
+            throw new FileNotFoundException("备份文件不存在，无法恢复。", backupPath);
+
+        await ValidateBackupAsync(backupPath);
+
         await _gate.WaitAsync();
         try
         {
+            // 恢复前自动留底，文件名使用统一前缀，便于在「备份文件管理」中找到。
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "backups");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            var safetyPath = Path.Combine(dir, $"sherry_backup_before_restore_{DateTime.Now:yyyyMMdd_HHmmss}.db");
             await using (var conn = await OpenAsync())
                 await conn.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);");
+            if (File.Exists(_dbPath)) File.Copy(_dbPath, safetyPath, overwrite: true);
+            AppDiagnostics.Log($"恢复前已自动备份：{safetyPath}");
 
+            // 必须清空连接池，否则旧连接仍指向被删除的文件。
+            SqliteConnection.ClearAllPools();
             foreach (var suffix in new[] { "", "-wal", "-shm" })
             {
                 var p = _dbPath + suffix;
@@ -66,6 +89,28 @@ public sealed class AppDatabase
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private static async Task ValidateBackupAsync(string path)
+    {
+        await using var conn = new SqliteConnection($"Data Source={path};Mode=ReadOnly");
+        await conn.OpenAsync();
+
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "PRAGMA integrity_check";
+            var result = await cmd.ExecuteScalarAsync() as string;
+            if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"备份文件完整性校验未通过：{result ?? "无返回"}");
+        }
+
+        foreach (var table in RequiredTables)
+        {
+            var count = await conn.ScalarLongAsync(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@n", ("@n", table));
+            if (count == 0)
+                throw new InvalidDataException($"备份文件缺少必要数据表「{table}」，已拒绝恢复。");
         }
     }
 

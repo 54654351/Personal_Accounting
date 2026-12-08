@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Personal_Accounting.Data;
 using Personal_Accounting.Models;
 using Personal_Accounting.Services;
+using Personal_Accounting.Utilities;
 
 namespace Personal_Accounting.PageModels;
 
@@ -16,13 +17,15 @@ public partial class StatsPageModel : ObservableObject
     private readonly BudgetRepository _budgets;
     private readonly CategoryRepository _categories;
     private readonly TagRepository _tags;
+    private readonly AppSettings _settings;
 
     private DateTime _monthAnchor;
     private int _year;
     private bool _initializing = true;
+    private CancellationTokenSource? _reloadCts;
 
     public StatsPageModel(LedgerContext ledger, TransactionRepository transactions, AccountRepository accounts,
-        BudgetRepository budgets, CategoryRepository categories, TagRepository tags)
+        BudgetRepository budgets, CategoryRepository categories, TagRepository tags, AppSettings settings)
     {
         _ledger = ledger;
         _transactions = transactions;
@@ -30,9 +33,10 @@ public partial class StatsPageModel : ObservableObject
         _budgets = budgets;
         _categories = categories;
         _tags = tags;
+        _settings = settings;
 
         var today = DateTime.Today;
-        _monthAnchor = new DateTime(today.Year, today.Month, 1);
+        _monthAnchor = PeriodRules.MonthStart(today, _settings.BillMonthStart);
         _year = today.Year;
         CustomStart = today.AddDays(-29);
         CustomEnd = today;
@@ -48,6 +52,9 @@ public partial class StatsPageModel : ObservableObject
     [ObservableProperty] private bool weekMode;
     [ObservableProperty] private bool showCategoryAmounts;
     [ObservableProperty] private bool filterSmallCategories;
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(HasLoadError))] private string loadErrorText = "";
+
+    public bool HasLoadError => !string.IsNullOrEmpty(LoadErrorText);
 
     [ObservableProperty] private string periodTitle = "";
     [ObservableProperty] private string expenseText = "0.00";
@@ -99,27 +106,27 @@ public partial class StatsPageModel : ObservableObject
     partial void OnSelectedTabChanged(int value)
     {
         RaiseLayoutFlags();
-        _ = ReloadAsync();
+        _ = RequestReloadAsync();
     }
 
     partial void OnSelectedMetricChanged(int value)
     {
         OnPropertyChanged(nameof(BarColor));
-        _ = ReloadAsync();
+        _ = RequestReloadAsync();
     }
 
-    partial void OnRollupChanged(bool value) => _ = ReloadAsync();
+    partial void OnRollupChanged(bool value) => _ = RequestReloadAsync();
 
-    partial void OnWeekModeChanged(bool value) => _ = ReloadAsync();
+    partial void OnWeekModeChanged(bool value) => _ = RequestReloadAsync();
 
     partial void OnCustomStartChanged(DateTime value)
     {
-        if (!_initializing) _ = ReloadAsync();
+        if (!_initializing) _ = RequestReloadAsync();
     }
 
     partial void OnCustomEndChanged(DateTime value)
     {
-        if (!_initializing) _ = ReloadAsync();
+        if (!_initializing) _ = RequestReloadAsync();
     }
 
     partial void OnHasTrendChanged(bool value) => OnPropertyChanged(nameof(ShowAssetTrend));
@@ -163,11 +170,36 @@ public partial class StatsPageModel : ObservableObject
         if (IsYearlyTab) _year = option.Anchor.Year;
         else _monthAnchor = new DateTime(option.Anchor.Year, option.Anchor.Month, 1);
 
-        await ReloadAsync();
+        await RequestReloadAsync();
     }
 
     [RelayCommand]
-    private async Task LoadAsync() => await ReloadAsync();
+    private Task LoadAsync() => RequestReloadAsync();
+
+    [RelayCommand]
+    private Task RetryAsync() => RequestReloadAsync();
+
+    /// <summary>取消上一次刷新并做 200ms 防抖，避免快速切换时旧数据覆盖新数据。</summary>
+    private async Task RequestReloadAsync()
+    {
+        _reloadCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _reloadCts = cts;
+        try
+        {
+            await Task.Delay(200, cts.Token);
+            await ReloadAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // 被新的刷新取代，属正常情况。
+        }
+        finally
+        {
+            if (ReferenceEquals(_reloadCts, cts)) _reloadCts = null;
+            cts.Dispose();
+        }
+    }
 
     [RelayCommand]
     private async Task OpenAssetsAsync() => await Shell.Current.GoToAsync("//assets");
@@ -189,10 +221,12 @@ public partial class StatsPageModel : ObservableObject
         Preferences.Set(SummaryKey, SummaryText);
     }
 
-    private async Task ReloadAsync()
+    private async Task ReloadAsync(CancellationToken token)
     {
         try
         {
+            token.ThrowIfCancellationRequested();
+            if (!string.IsNullOrEmpty(LoadErrorText)) LoadErrorText = "";
             var ledgerId = await _ledger.EnsureValidAsync();
             var (start, end) = GetRange();
 
@@ -200,15 +234,19 @@ public partial class StatsPageModel : ObservableObject
             PeriodTitle = BuildPeriodTitle(start, end);
 
             var (income, expense) = await _transactions.GetTotalsAsync(ledgerId, start, end);
+            token.ThrowIfCancellationRequested();
             SetSummary(income, expense, start, end);
 
             var daily = await _transactions.GetDailyTotalsAsync(ledgerId, start, end);
+            token.ThrowIfCancellationRequested();
             BuildChart(start, end, daily);
 
             await BuildCategoryAsync(ledgerId, start, end);
+            token.ThrowIfCancellationRequested();
             BuildReport(start, end, daily);
             await BuildTagsAsync(ledgerId, start, end);
             await LoadAssetsAsync(ledgerId);
+            token.ThrowIfCancellationRequested();
 
             if (!IsDailyTab)
             {
@@ -223,9 +261,14 @@ public partial class StatsPageModel : ObservableObject
                 await LoadBudgetAsync(ledgerId, expense);
             }
         }
-        catch
+        catch (OperationCanceledException)
         {
-            // 刷新失败不打断交互
+            LoadErrorText = "";
+        }
+        catch (Exception ex)
+        {
+            LoadErrorText = "统计加载失败，点击重试";
+            AppDiagnostics.Log("统计页刷新失败。", ex);
         }
     }
 
@@ -244,9 +287,8 @@ public partial class StatsPageModel : ObservableObject
                 return e <= s ? (s, s.AddDays(1)) : (s, e);
             default:
                 if (!WeekMode) return (today.AddDays(-6), today.AddDays(1));
-                var offset = today.DayOfWeek == DayOfWeek.Sunday ? 6 : (int)today.DayOfWeek - 1;
-                var monday = today.AddDays(-offset);
-                return (monday, monday.AddDays(7));
+                var weekStart = PeriodRules.WeekStart(today, _settings.WeekStart);
+                return (weekStart, weekStart.AddDays(7));
         }
     }
 
@@ -269,13 +311,13 @@ public partial class StatsPageModel : ObservableObject
         var today = DateTime.Today;
         if (IsMonthlyTab)
         {
-            var current = new DateTime(today.Year, today.Month, 1);
+            var current = PeriodRules.MonthStart(today, _settings.BillMonthStart);
             if (Periods.Count == 6 && Periods[0].Anchor == current) return;
 
             Periods.Clear();
             for (var i = 0; i < 6; i++)
             {
-                var anchor = current.AddMonths(-i);
+                var anchor = PeriodRules.MonthStart(current.AddMonths(-i), _settings.BillMonthStart);
                 Periods.Add(new PeriodOption
                 {
                     Anchor = anchor,

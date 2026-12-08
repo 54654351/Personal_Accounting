@@ -40,10 +40,10 @@
                                 <SwipeView.RightItems>
                                     <SwipeItems Mode="Reveal">
                                         <SwipeItem Text="分享" BackgroundColor="#4E9B87"
-                                                   Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.ShareCommand}"
+                                                   Command="{Binding ShareCommand}"
                                                    CommandParameter="{Binding .}" />
                                         <SwipeItem Text="删除" BackgroundColor="#E55C5C"
-                                                   Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.DeleteCommand}"
+                                                   Command="{Binding DeleteCommand}"
                                                    CommandParameter="{Binding .}" />
                                     </SwipeItems>
                                 </SwipeView.RightItems>

@@ -102,14 +102,20 @@ public partial class BillImportPageModel : ObservableObject
             return;
         }
 
+        var minDate = bills.Min(b => b.OccurredAt).Date;
+        var maxDate = bills.Max(b => b.OccurredAt).Date.AddDays(1);
+        var existing = await _transactions.GetRangeAsync(ledgerId, minDate, maxDate);
+        var keys = existing.Select(t => BuildKey(t.OccurredAt, t.Amount, t.AccountId, t.Note)).ToHashSet();
+
         var defaultAccount = accounts[0];
-        var imported = 0;
+        var pending = new List<Transaction>();
         var skipped = 0;
+        var duplicates = 0;
         var unmatchedCategory = 0;
 
         foreach (var bill in bills)
         {
-            // 转账需要目标账户，文件中没有该信息，跳过
+            // 转账需要目标账户，文件中通常没有该信息，跳过。
             if (bill.Type == TxType.Transfer) { skipped++; continue; }
 
             var categoryId = MatchCategory(categories, bill);
@@ -117,6 +123,8 @@ public partial class BillImportPageModel : ObservableObject
             if (!IsCategoryExactMatch(categories, bill)) unmatchedCategory++;
 
             var account = accounts.FirstOrDefault(a => a.Name == bill.AccountName) ?? defaultAccount;
+            var key = BuildKey(bill.OccurredAt, bill.AmountCents, account.Id, bill.Note);
+            if (!keys.Add(key)) { duplicates++; continue; }
 
             var tx = new Transaction
             {
@@ -127,18 +135,39 @@ public partial class BillImportPageModel : ObservableObject
                 AccountId = account.Id,
                 OccurredAt = bill.OccurredAt,
                 Note = bill.Note,
+                TagIds = await ResolveTagsAsync(bill.TagText, tags),
             };
-
-            tx.TagIds = await ResolveTagsAsync(bill.TagText, tags);
-            await _transactions.AddAsync(tx);
-            imported++;
+            pending.Add(tx);
         }
 
-        StatusText = $"导入完成：成功 {imported} 条" +
+        if (pending.Count == 0)
+        {
+            StatusText = $"没有可导入的账单（重复 {duplicates} 条，跳过 {skipped} 条）。";
+            return;
+        }
+
+        var preview = string.Join("\n", pending.Take(5).Select(t =>
+            $"{t.OccurredAt:yyyy-MM-dd}  {Money.FormatSigned(t.Amount, t.Type == TxType.Expense)}  {t.Note}"));
+        var confirm = await Shell.Current.DisplayAlert("确认导入",
+            $"共解析 {bills.Count} 条，可导入 {pending.Count} 条（重复 {duplicates} 条，跳过 {skipped} 条）。\n\n" +
+            $"预览（前 5 条）：\n{preview}\n\n确认写入？", "确认导入", "取消");
+        if (!confirm)
+        {
+            StatusText = "已取消导入，未写入任何数据。";
+            return;
+        }
+
+        // 整批同一事务；写入失败时不会留下半份导入结果。
+        await _transactions.AddRangeAsync(pending);
+        StatusText = $"导入完成：成功 {pending.Count} 条" +
+                     (duplicates > 0 ? $"，跳过重复 {duplicates} 条" : "") +
                      (skipped > 0 ? $"，跳过 {skipped} 条" : "") +
                      (unmatchedCategory > 0 ? $"\n其中 {unmatchedCategory} 条分类未匹配，已归入相近分类。" : "") +
                      $"\n来源文件：{fileName}";
     }
+
+    private static string BuildKey(DateTime date, long amount, long accountId, string note) =>
+        $"{date:yyyy-MM-dd}|{amount}|{accountId}|{note ?? ""}";
 
     /// <summary>按「父分类 + 子分类」匹配分类，返回 0 表示无可用分类</summary>
     private static long MatchCategory(List<Category> all, ImportedBill bill)

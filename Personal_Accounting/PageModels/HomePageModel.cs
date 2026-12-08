@@ -18,6 +18,8 @@ public partial class HomePageModel : ObservableObject
     private readonly AccountRepository _accounts;
     private readonly QuickRecordParser _parser;
     private readonly VoiceInput _voice;
+    private readonly StartupWorkService _startup;
+    private readonly AppSettings _settings;
 
     private DateTime _suppressTapUntil = DateTime.MinValue;
 
@@ -25,7 +27,8 @@ public partial class HomePageModel : ObservableObject
     private string _lastSignature = "";
 
     public HomePageModel(LedgerContext ledger, LedgerRepository ledgers, TransactionRepository transactions, BudgetRepository budgets,
-        CategoryRepository categories, AccountRepository accounts, QuickRecordParser parser, VoiceInput voice)
+        CategoryRepository categories, AccountRepository accounts, QuickRecordParser parser, VoiceInput voice,
+        StartupWorkService startup, AppSettings settings)
     {
         _ledger = ledger;
         _ledgers = ledgers;
@@ -35,6 +38,8 @@ public partial class HomePageModel : ObservableObject
         _accounts = accounts;
         _parser = parser;
         _voice = voice;
+        _startup = startup;
+        _settings = settings;
     }
 
     [ObservableProperty] private string ledgerName = "日常账本";
@@ -44,13 +49,16 @@ public partial class HomePageModel : ObservableObject
     [ObservableProperty] private string balanceText = "0.00";
     [ObservableProperty] private string budgetRemainText = "未设置";
     [ObservableProperty] private double budgetProgress;
-    [ObservableProperty] private bool hasBudget;
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(ShowBudgetCard))] private bool hasBudget;
     [ObservableProperty] private bool hasRecords;
     [ObservableProperty] private bool isRefreshing;
     [ObservableProperty] private bool isLedgerMenuOpen;
     [ObservableProperty] private bool isMoreMenuOpen;
     [ObservableProperty] private bool isCompactView;
     [ObservableProperty] private bool isVoiceListening;
+
+    public bool ShowBudgetCard => HasBudget && _settings.HomeBudgetShow;
+    public bool ShowQuickAddButton => _settings.QuickRecordButton;
 
     public ObservableCollection<DayGroup> Groups { get; } = new();
     public ObservableCollection<LedgerItem> LedgerItems { get; } = new();
@@ -64,7 +72,7 @@ public partial class HomePageModel : ObservableObject
             var ledger = await _ledger.GetCurrentAsync();
             LedgerName = string.IsNullOrWhiteSpace(ledger?.Name) ? "日常账本" : ledger!.Name;
             var today = DateTime.Today;
-            var start = new DateTime(today.Year, today.Month, 1);
+            var start = PeriodRules.MonthStart(today, _settings.BillMonthStart);
             var end = start.AddMonths(1);
 
             var (income, expense) = await _transactions.GetTotalsAsync(ledgerId, start, end);
@@ -73,7 +81,7 @@ public partial class HomePageModel : ObservableObject
             var categories = await _categories.GetAllAsync();
             var accounts = await _accounts.GetAllAsync(ledgerId);
 
-            MonthTitle = $"{today.Year}年{today.Month}月";
+            MonthTitle = $"{start.Year}年{start.Month}月";
             ExpenseText = Money.Format(expense);
             IncomeText = Money.Format(income);
             BalanceText = Money.Format(income - expense);
@@ -117,6 +125,9 @@ public partial class HomePageModel : ObservableObject
             LedgerItems.Clear();
             foreach (var item in await _ledgers.GetAllAsync())
                 LedgerItems.Add(new LedgerItem { Id = item.Id, Name = item.Name, IsCurrent = item.Id == ledgerId });
+
+            // 首屏数据已呈现，再在后台补生成到期周期账单，避免拖慢启动。
+            _ = _startup.RunOnceAsync();
         }
         finally
         {
@@ -156,6 +167,13 @@ public partial class HomePageModel : ObservableObject
     private async Task VoiceQuickAddAsync()
     {
         _suppressTapUntil = DateTime.UtcNow.AddSeconds(1.5);
+
+        if (!_voice.IsSupported)
+        {
+            await Shell.Current.DisplayAlert("语音记账",
+                "当前平台暂不支持语音输入，请使用键盘快捷记账。", "好");
+            return;
+        }
 
         IsVoiceListening = true;
         string? text;
@@ -310,14 +328,14 @@ public partial class HomePageModel : ObservableObject
     private async Task TemplateRecordAsync()
     {
         await CloseMenus();
-        await Shell.Current.DisplayAlert("模板记账", "该功能正在开发中。", "好");
+        await Shell.Current.DisplayAlert("模板记账", "该功能尚未开放，敬请期待。", "好");
     }
 
     [RelayCommand]
     private async Task ScreenshotImportAsync(string? source)
     {
         await CloseMenus();
-        await Shell.Current.DisplayAlert("截图导入", $"{source}账单截图导入功能正在开发中。", "好");
+        await Shell.Current.DisplayAlert("截图导入", $"{source}账单截图导入功能尚未开放，敬请期待。", "好");
     }
 
     [RelayCommand]

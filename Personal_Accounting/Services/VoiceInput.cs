@@ -9,6 +9,14 @@ public class VoiceInput
 {
     private static readonly Regex NumberPattern = new(@"\d+(\.\d{1,2})?", RegexOptions.Compiled);
 
+    /// <summary>当前平台是否支持系统语音识别。</summary>
+    public bool IsSupported =>
+#if ANDROID
+        true;
+#else
+        false;
+#endif
+
     public async Task<string?> ListenAsync()
     {
 #if ANDROID

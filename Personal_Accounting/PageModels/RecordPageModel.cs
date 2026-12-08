@@ -15,6 +15,7 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     private readonly CategoryRepository _categories;
     private readonly AccountRepository _accounts;
     private readonly VoiceInput _voice;
+    private readonly AppSettings _settings;
 
     private List<Category> _allCategories = new();
     private long _editingId;
@@ -25,13 +26,14 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     private bool _initialized;
 
     public RecordPageModel(LedgerContext ledger, TransactionRepository transactions, CategoryRepository categories,
-        AccountRepository accounts, VoiceInput voice)
+        AccountRepository accounts, VoiceInput voice, AppSettings settings)
     {
         _ledger = ledger;
         _transactions = transactions;
         _categories = categories;
         _accounts = accounts;
         _voice = voice;
+        _settings = settings;
     }
 
     [ObservableProperty] private string amountText = "0";
@@ -53,8 +55,11 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     public bool IsTransferSelected => SelectedType == TxType.Transfer;
     public bool IsTransfer => SelectedType == TxType.Transfer;
     public bool ShowCategories => SelectedType != TxType.Transfer;
-    public Color AmountColor => SelectedType == TxType.Expense ? Color.FromArgb("#E55C5C")
-        : SelectedType == TxType.Income ? Color.FromArgb("#4E9B87") : Color.FromArgb("#5C6763");
+    public Color AmountColor => SelectedType == TxType.Expense
+        ? Color.FromArgb(AmountColors.Expense(_settings.AmountColorMode))
+        : SelectedType == TxType.Income
+            ? Color.FromArgb(AmountColors.Income(_settings.AmountColorMode))
+            : Color.FromArgb("#5C6763");
 
     public ObservableCollection<CategoryOption> Parents { get; } = new();
     public ObservableCollection<CategoryOption> Children { get; } = new();
@@ -304,6 +309,13 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     [RelayCommand]
     private async Task ListenAsync()
     {
+        if (!_voice.IsSupported)
+        {
+            await Shell.Current.DisplayAlert("语音记账",
+                "当前平台暂不支持语音输入，请使用键盘输入金额。", "好");
+            return;
+        }
+
         var text = await _voice.ListenAsync();
         if (string.IsNullOrWhiteSpace(text))
         {

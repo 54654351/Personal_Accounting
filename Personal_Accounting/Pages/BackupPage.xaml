@@ -54,7 +54,7 @@
                                                 <BoxView HeightRequest="0.5" Color="{StaticResource Divider}" Grid.ColumnSpan="2"
                                                          VerticalOptions="End" Margin="12,0,0,0" />
                                                 <Grid.GestureRecognizers>
-                                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.ItemTappedCommand}"
+                                                    <TapGestureRecognizer Command="{Binding ItemTappedCommand}"
                                                                           CommandParameter="{Binding .}" />
                                                 </Grid.GestureRecognizers>
                                             </Grid>

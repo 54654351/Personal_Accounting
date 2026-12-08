@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -13,6 +14,9 @@ public partial class BackupRow : ObservableObject
     public string Key { get; set; } = "";
     [ObservableProperty] private bool boolValue;
     [ObservableProperty] private string valueText = "";
+
+    /// <summary>由页面模型注入，供列表项直接绑定点击事件。</summary>
+    public ICommand? ItemTappedCommand { get; set; }
 }
 
 public class BackupGroup
@@ -39,8 +43,7 @@ public partial class BackupPageModel : ObservableObject
         Groups.Clear();
 
         Groups.Add(Make("云备份",
-            Tap("打开云备份", "将数据保存在云端，多设备首次同步时，请确保有数据的设备同步完成后，其他设备再打开云备份", "cloud_open",
-                _s.CloudBackupEnabled ? "已开启" : "未开启"),
+            Tap("打开云备份", "尚未开放：当前仅支持本地备份与恢复", "cloud_open", "尚未开放"),
             Tap("重新上传备份", "当云备份数据一直缺失或错误时，此操作可将本地数据重新同步至云端服务器", "cloud_upload", "执行"),
             Tap("重下载备份", "当本地数据一直缺失或错误时，此操作可将云备份数据重新同步至本地", "cloud_download", "执行"),
             Toggle("多设备使用", "使用多台设备同时记账，建议开启此选项", _s.MultiDevice),
@@ -75,13 +78,17 @@ public partial class BackupPageModel : ObservableObject
     private BackupGroup Make(string title, params BackupRow[] rows)
     {
         var g = new BackupGroup { Title = title };
-        foreach (var r in rows) g.Rows.Add(r);
+        foreach (var r in rows)
+        {
+            r.ItemTappedCommand = ItemTappedCommand;
+            g.Rows.Add(r);
+        }
         return g;
     }
     private BackupRow Toggle(string title, string? sub, bool val) =>
         new() { Title = title, Subtitle = sub, IsToggle = true, BoolValue = val, Key = title };
     private BackupRow Tap(string title, string? sub, string key, string value = "") =>
-        new() { Title = title, Subtitle = sub, IsToggle = false, ShowChevron = true, Key = key, ValueText = value };
+        new() { Title = title, Subtitle = sub, IsToggle = false, ShowChevron = true, Key = key, ValueText = value, ItemTappedCommand = ItemTappedCommand };
     private BackupRow Value(string title, string? sub, string key) =>
         new() { Title = title, Subtitle = sub, IsToggle = false, ShowChevron = true, Key = key, ValueText = ValueForKey(key) };
 
@@ -111,9 +118,8 @@ public partial class BackupPageModel : ObservableObject
             switch (row.Key)
             {
                 case "cloud_open":
-                    _s.CloudBackupEnabled = !_s.CloudBackupEnabled;
-                    row.ValueText = _s.CloudBackupEnabled ? "已开启" : "未开启";
-                    await Toast($"云备份{(_s.CloudBackupEnabled ? "已开启" : "已关闭")}");
+                    row.ValueText = "尚未开放";
+                    await Toast("云端备份尚未开放，当前仅支持本地备份与恢复");
                     break;
                 case "local_backup":
                     var name = await _backup.BackupAsync();
@@ -145,7 +151,7 @@ public partial class BackupPageModel : ObservableObject
                     else if (c != null && c.EndsWith("次") && int.TryParse(c.TrimEnd('次'), out var n)) { _s.DailyBackupLimit = n; row.ValueText = c; }
                     break;
                 default:
-                    await Toast($"{row.Title}：功能开发中");
+                    await Toast($"{row.Title}：尚未开放，敬请期待");
                     break;
             }
         }
@@ -162,7 +168,8 @@ public partial class BackupPageModel : ObservableObject
         var ok = await Shell.Current.DisplayAlert("恢复备份", $"将用「{result.FileName}」覆盖当前数据，确定？建议先执行一次本地备份。", "恢复", "取消");
         if (!ok) return;
         await _backup.RestoreAsync(result.FullPath);
-        await Shell.Current.DisplayAlert("已恢复", "数据已恢复完成。为避免异常，建议关闭并重新打开应用。", "好");
+        await Shell.Current.DisplayAlert("已恢复",
+            "数据已恢复完成。恢复前已自动生成一份安全备份，可在「备份文件管理」中查看；建议关闭并重新打开应用。", "好");
     }
 
     private async Task PickBackupFolderAsync(BackupRow row)

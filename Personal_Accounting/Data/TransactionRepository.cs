@@ -51,6 +51,92 @@ public class TransactionRepository
         return list;
     }
 
+    /// <summary>
+    /// 组合搜索：关键字、日期、金额、备注词、账户、分类、标签全部在 SQL 层过滤，
+    /// 避免把整账本记录加载到内存后再筛选。
+    /// </summary>
+    public async Task<List<Transaction>> SearchAsync(
+        long ledgerId,
+        string keyword,
+        DateTime? from,
+        DateTime? to,
+        long? minCents,
+        long? maxCents,
+        string noteFilter,
+        IReadOnlyCollection<long> accountIds,
+        IReadOnlyCollection<long> categoryIds,
+        IReadOnlyCollection<long> tagIds,
+        int limit = 1000)
+    {
+        var where = new List<string> { "t.LedgerId=@l" };
+        var args = new List<(string Name, object? Value)> { ("@l", ledgerId) };
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            where.Add("t.Note LIKE @kw");
+            args.Add(("@kw", $"%{keyword.Trim()}%"));
+        }
+        if (from.HasValue)
+        {
+            where.Add("t.OccurredAt>=@from");
+            args.Add(("@from", from.Value.Date.ToDbDate()));
+        }
+        if (to.HasValue)
+        {
+            where.Add("t.OccurredAt<=@to");
+            args.Add(("@to", to.Value.Date.ToDbDate()));
+        }
+        if (minCents.HasValue)
+        {
+            where.Add("t.Amount>=@min");
+            args.Add(("@min", minCents.Value));
+        }
+        if (maxCents.HasValue)
+        {
+            where.Add("t.Amount<=@max");
+            args.Add(("@max", maxCents.Value));
+        }
+
+        var noteWords = (noteFilter ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (var i = 0; i < noteWords.Length; i++)
+        {
+            where.Add($"t.Note LIKE @nk{i}");
+            args.Add(($"@nk{i}", $"%{noteWords[i]}%"));
+        }
+
+        if (accountIds.Count > 0)
+        {
+            var p = accountIds.Select((_, i) => $"@a{i}");
+            where.Add($"t.AccountId IN ({string.Join(",", p)})");
+            args.AddRange(accountIds.Select((id, i) => ($"@a{i}", (object?)id)));
+        }
+        if (categoryIds.Count > 0)
+        {
+            var p = categoryIds.Select((_, i) => $"@c{i}");
+            where.Add($"t.CategoryId IN ({string.Join(",", p)})");
+            args.AddRange(categoryIds.Select((id, i) => ($"@c{i}", (object?)id)));
+        }
+        if (tagIds.Count > 0)
+        {
+            var p = tagIds.Select((_, i) => $"@g{i}");
+            where.Add($"EXISTS (SELECT 1 FROM TxTag tt WHERE tt.TxId=t.Id AND tt.TagId IN ({string.Join(",", p)}))");
+            args.AddRange(tagIds.Select((id, i) => ($"@g{i}", (object?)id)));
+        }
+
+        args.Add(("@lim", Math.Clamp(limit, 1, 5000)));
+        var sql = $"""
+            SELECT t.* FROM TxRecord t
+            WHERE {string.Join(" AND ", where)}
+            ORDER BY t.OccurredAt DESC, t.Id DESC
+            LIMIT @lim
+            """;
+
+        await using var conn = await _db.OpenAsync();
+        var list = await conn.QueryAsync(sql, Map, args.ToArray());
+        await LoadTagsAsync(conn, list);
+        return list;
+    }
+
     public async Task<Transaction?> GetByIdAsync(long id)
     {
         await using var conn = await _db.OpenAsync();
@@ -64,7 +150,26 @@ public class TransactionRepository
     {
         await using var conn = await _db.OpenAsync();
         using var trans = conn.BeginTransaction();
+        var id = await InsertCoreAsync(conn, trans, tx);
+        trans.Commit();
+        return id;
+    }
 
+    /// <summary>批量写入：所有账单、标签和余额变动在同一事务内完成，避免逐条开连接。</summary>
+    public async Task AddRangeAsync(IEnumerable<Transaction> items)
+    {
+        var list = items.ToList();
+        if (list.Count == 0) return;
+
+        await using var conn = await _db.OpenAsync();
+        using var trans = conn.BeginTransaction();
+        foreach (var tx in list)
+            await InsertCoreAsync(conn, trans, tx);
+        trans.Commit();
+    }
+
+    private static async Task<long> InsertCoreAsync(SqliteConnection conn, SqliteTransaction trans, Transaction tx)
+    {
         var now = DateTime.Now;
         tx.CreatedAt = now;
         tx.UpdatedAt = now;
@@ -81,7 +186,6 @@ public class TransactionRepository
 
         await SaveTagsAsync(conn, trans, tx.Id, tx.TagIds);
         await ApplyBalanceAsync(conn, trans, tx, 1);
-        trans.Commit();
         return tx.Id;
     }
 
@@ -267,12 +371,21 @@ public class TransactionRepository
     private static async Task LoadTagsAsync(SqliteConnection conn, List<Transaction> list)
     {
         if (list.Count == 0) return;
-        var ids = string.Join(",", list.Select(x => x.Id));
-        var rows = await conn.QueryAsync($"SELECT TxId, TagId FROM TxTag WHERE TxId IN ({ids})",
-            r => (TxId: r.GetInt64(0), TagId: r.GetInt64(1)));
         var map = list.ToDictionary(x => x.Id);
-        foreach (var (txId, tagId) in rows)
-            if (map.TryGetValue(txId, out var tx)) tx.TagIds.Add(tagId);
+
+        // 分批查询，避免把成千上万个 Id 拼成一条超长 SQL。
+        const int batchSize = 200;
+        var ids = list.Select(x => x.Id).ToList();
+        for (var offset = 0; offset < ids.Count; offset += batchSize)
+        {
+            var batch = ids.Skip(offset).Take(batchSize).ToList();
+            var placeholders = string.Join(",", batch.Select((_, i) => $"@id{i}"));
+            var rows = await conn.QueryAsync($"SELECT TxId, TagId FROM TxTag WHERE TxId IN ({placeholders})",
+                r => (TxId: r.GetInt64(0), TagId: r.GetInt64(1)),
+                batch.Select((id, i) => ($"@id{i}", (object?)id)).ToArray());
+            foreach (var (txId, tagId) in rows)
+                if (map.TryGetValue(txId, out var tx)) tx.TagIds.Add(tagId);
+        }
     }
 
     private static async Task SaveTagsAsync(SqliteConnection conn, SqliteTransaction trans, long txId, List<long> tagIds)

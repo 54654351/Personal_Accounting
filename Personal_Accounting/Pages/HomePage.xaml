@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="Personal_Accounting.Pages.HomePage"
     x:Name="HomeRoot"
@@ -137,7 +137,7 @@
                                             TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
                                     </VerticalStackLayout>
 
-                                    <VerticalStackLayout Grid.Column="2" Spacing="4">
+                                    <VerticalStackLayout Grid.Column="2" Spacing="4" IsVisible="{Binding ShowBudgetCard}">
                                         <Label
                                             Text="剩余预算"
                                             FontSize="11"
@@ -174,7 +174,7 @@
                         </Border.StrokeShape>
                         <Border.Behaviors>
                             <toolkit:TouchBehavior
-                                BindingContext="{Binding BindingContext, Source={x:Reference HomeRoot}}"
+                                BindingContext="{Binding BindingContext, Source={x:Reference HomeRoot}, x:DataType=ContentPage}"
                                 Command="{Binding QuickAddCommand}"
                                 LongPressCommand="{Binding VoiceQuickAddCommand}"
                                 LongPressDuration="600"
@@ -284,6 +284,7 @@
             Grid.RowSpan="2"
             WidthRequest="58"
             HeightRequest="58"
+            IsVisible="{Binding ShowQuickAddButton}"
             HorizontalOptions="End"
             VerticalOptions="End"
             Margin="0,0,16,20"
@@ -294,7 +295,7 @@
             </Border.StrokeShape>
             <Border.Behaviors>
                 <toolkit:TouchBehavior
-                    BindingContext="{Binding BindingContext, Source={x:Reference HomeRoot}}"
+                    BindingContext="{Binding BindingContext, Source={x:Reference HomeRoot}, x:DataType=ContentPage}"
                     Command="{Binding QuickAddCommand}"
                     LongPressCommand="{Binding VoiceQuickAddCommand}"
                     LongPressDuration="600"
@@ -364,7 +365,7 @@
                         <DataTemplate x:DataType="vm:LedgerItem">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="10,12">
                                 <Border WidthRequest="18" HeightRequest="18" StrokeThickness="0" VerticalOptions="Center"
-                                        BackgroundColor="#D5DCD8">
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource DividerDark}}">
                                     <Border.StrokeShape>
                                         <RoundRectangle CornerRadius="4" />
                                     </Border.StrokeShape>
@@ -441,7 +442,7 @@
 
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Padding="8,2">
                     <Button Text="简约" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
-                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            BackgroundColor="Transparent" BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                             TextColor="{StaticResource TextSecondary}"
                             Command="{Binding SetCompactViewCommand}">
                         <Button.Triggers>
@@ -453,7 +454,7 @@
                         </Button.Triggers>
                     </Button>
                     <Button Grid.Column="1" Text="详细" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
-                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            BackgroundColor="Transparent" BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                             TextColor="{StaticResource TextSecondary}"
                             Command="{Binding SetDetailViewCommand}">
                         <Button.Triggers>
@@ -470,11 +471,11 @@
 
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Padding="8,2">
                     <Button Text="微信" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
-                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            BackgroundColor="Transparent" BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
                             Command="{Binding ScreenshotImportCommand}" CommandParameter="微信" />
                     <Button Grid.Column="1" Text="支付宝" FontSize="13" HeightRequest="38" CornerRadius="8" Padding="0"
-                            BackgroundColor="Transparent" BorderColor="#DFE5E2" BorderWidth="1"
+                            BackgroundColor="Transparent" BorderColor="{AppThemeBinding Light={StaticResource Divider}, Dark={StaticResource DividerDark}}" BorderWidth="1"
                             TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
                             Command="{Binding ScreenshotImportCommand}" CommandParameter="支付宝" />
                 </Grid>

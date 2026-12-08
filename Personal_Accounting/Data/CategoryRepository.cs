@@ -84,13 +84,52 @@ public class CategoryRepository
         tx.Commit();
     }
 
-    /// <summary>恢复系统预设分类（清空 ispreset=1 的旧记录后重播种）</summary>
+    /// <summary>
+    /// 恢复系统预设分类：删除所有自定义分类，并把引用它们的账单/周期规则迁到「其他」分类。
+    /// 与界面提示「删除所有自定义分类，并恢复初始预设分类」保持一致。
+    /// </summary>
     public async Task ResetPresetAsync()
     {
+        var all = await GetAllAsync();
+        var custom = all.Where(c => !c.IsPreset).ToList();
         await using var conn = await _db.OpenAsync();
+        var presetCount = await conn.ScalarLongAsync("SELECT COUNT(*) FROM Category WHERE IsPreset=1");
+        if (custom.Count == 0 && presetCount > 0) return;
+
+        var otherExpenseId = all.FirstOrDefault(c => c.IsPreset && c.Type == TxType.Expense && c.Name.Contains("其他"))?.Id ?? 0;
+        var otherIncomeId = all.FirstOrDefault(c => c.IsPreset && c.Type == TxType.Income && c.Name.Contains("其他"))?.Id ?? 0;
+
         using var tx = conn.BeginTransaction();
-        await conn.ExecuteAsync(tx, "DELETE FROM Category WHERE IsPreset=1");
-        await AppDatabase.SeedCategoriesOnlyAsync(conn, tx);
+
+        foreach (var type in new[] { TxType.Expense, TxType.Income })
+        {
+            var ids = custom.Where(c => c.Type == type).Select(c => c.Id).ToList();
+            if (ids.Count == 0) continue;
+
+            var target = type == TxType.Expense ? otherExpenseId : otherIncomeId;
+            if (target == 0) continue;
+
+            var placeholders = string.Join(",", ids.Select((_, i) => $"@cid{i}"));
+            var parameters = ids.Select((id, i) => ($"@cid{i}", (object?)id)).Append(("@to", (object?)target)).ToArray();
+            await conn.ExecuteAsync(tx,
+                $"UPDATE TxRecord SET CategoryId=@to WHERE CategoryId IN ({placeholders})", parameters);
+            await conn.ExecuteAsync(tx,
+                $"UPDATE RecurringBill SET CategoryId=@to WHERE CategoryId IN ({placeholders})", parameters);
+        }
+
+        var allIds = custom.Select(c => c.Id).ToList();
+        if (allIds.Count > 0)
+        {
+            var allPlaceholders = string.Join(",", allIds.Select((_, i) => $"@cid{i}"));
+            await conn.ExecuteAsync(tx,
+                $"DELETE FROM Category WHERE Id IN ({allPlaceholders})",
+                allIds.Select((id, i) => ($"@cid{i}", (object?)id)).ToArray());
+        }
+
+        // 旧版本可能删掉了预设分类；仅当预设为空时重新播种，避免重复与 Id 漂移。
+        if (presetCount == 0)
+            await AppDatabase.SeedCategoriesOnlyAsync(conn, tx);
+
         tx.Commit();
     }
 
@@ -107,12 +146,17 @@ public class CategoryRepository
     {
         await using var conn = await _db.OpenAsync();
         using var trans = conn.BeginTransaction();
+        // 周期规则可能引用该分类（或其子分类），清空后生成逻辑会停用规则而不是继续产生脏数据。
+        await conn.ExecuteAsync(trans, """
+            UPDATE RecurringBill SET CategoryId=0
+            WHERE CategoryId=@id OR CategoryId IN (SELECT Id FROM Category WHERE ParentId=@id)
+            """, ("@id", id));
         await conn.ExecuteAsync(trans, "DELETE FROM Category WHERE ParentId=@id", ("@id", id));
         await conn.ExecuteAsync(trans, "DELETE FROM Category WHERE Id=@id", ("@id", id));
         trans.Commit();
     }
 
-    /// <summary>把 fromId（及其所有子分类）的账单转移到 toId</summary>
+    /// <summary>把 fromId（及其所有子分类）的账单和周期规则转移到 toId</summary>
     public async Task<int> MoveUsageAsync(long fromId, long toId)
     {
         await using var conn = await _db.OpenAsync();
@@ -120,11 +164,15 @@ public class CategoryRepository
         var all = await GetAllAsync();
         var ids = parentIds.Concat(all.Where(c => c.ParentId == fromId).Select(c => c.Id)).ToArray();
         var placeholders = string.Join(",", ids.Select((_, i) => $"@cid{i}"));
-        var cmd = conn.CreateCommand();
-        cmd.CommandText = $"UPDATE TxRecord SET CategoryId=@to WHERE CategoryId IN ({placeholders})";
-        cmd.Parameters.AddWithValue("@to", toId);
-        for (int i = 0; i < ids.Length; i++) cmd.Parameters.AddWithValue($"@cid{i}", ids[i]);
-        return await cmd.ExecuteNonQueryAsync();
+        var args = ids.Select((id, i) => ($"@cid{i}", (object?)id)).Append(("@to", (object?)toId)).ToArray();
+
+        using var tx = conn.BeginTransaction();
+        var moved = await conn.ExecuteAsync(tx,
+            $"UPDATE TxRecord SET CategoryId=@to WHERE CategoryId IN ({placeholders})", args);
+        await conn.ExecuteAsync(tx,
+            $"UPDATE RecurringBill SET CategoryId=@to WHERE CategoryId IN ({placeholders})", args);
+        tx.Commit();
+        return moved;
     }
 
     private static void BindAdd(SqliteCommand cmd, Category c)

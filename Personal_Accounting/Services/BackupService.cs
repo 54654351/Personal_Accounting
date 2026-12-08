@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Microsoft.Data.Sqlite;
 using Personal_Accounting.Data;
 
@@ -16,6 +17,10 @@ public class BackupFileInfo
         _ => $"{SizeBytes / 1024.0 / 1024.0:0.##} MB",
     };
     public string DateText => Created.ToString("yyyy-MM-dd HH:mm");
+
+    /// <summary>由页面模型注入，让列表项可直接绑定命令，避免跨层 Source 绑定。</summary>
+    public ICommand? ShareCommand { get; set; }
+    public ICommand? DeleteCommand { get; set; }
 }
 
 /// <summary>本地数据库备份与恢复</summary>
@@ -65,10 +70,21 @@ public class BackupService
                 Name = System.IO.Path.GetFileName(p),
                 Path = p,
                 SizeBytes = new FileInfo(p).Length,
-                Created = File.GetCreationTime(p),
+                Created = ParseBackupTime(p),
             })
             .OrderByDescending(x => x.Created)
             .ToList();
+    }
+
+    /// <summary>优先按文件名中的时间戳排序；旧文件回退到创建时间。</summary>
+    private static DateTime ParseBackupTime(string path)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        if (name.Length >= 15 && DateTime.TryParseExact(name[^15..], "yyyyMMdd_HHmmss",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var parsed))
+            return parsed;
+        return File.GetCreationTime(path);
     }
 
     public async Task RestoreAsync(string backupPath)

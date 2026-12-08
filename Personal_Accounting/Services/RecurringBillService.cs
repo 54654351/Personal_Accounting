@@ -1,4 +1,6 @@
+using Personal_Accounting.Data;
 using Personal_Accounting.Models;
+using Personal_Accounting.Utilities;
 
 namespace Personal_Accounting.Services;
 
@@ -7,11 +9,18 @@ public class RecurringBillService
 {
     private readonly RecurringBillRepository _repo;
     private readonly TransactionRepository _tx;
+    private readonly LedgerRepository _ledgers;
+    private readonly AccountRepository _accounts;
+    private readonly CategoryRepository _categories;
 
-    public RecurringBillService(RecurringBillRepository repo, TransactionRepository tx)
+    public RecurringBillService(RecurringBillRepository repo, TransactionRepository tx,
+        LedgerRepository ledgers, AccountRepository accounts, CategoryRepository categories)
     {
         _repo = repo;
         _tx = tx;
+        _ledgers = ledgers;
+        _accounts = accounts;
+        _categories = categories;
     }
 
     /// <summary>生成所有已到期待生成的周期账单（幂等，可在启动时反复调用）</summary>
@@ -26,9 +35,10 @@ public class RecurringBillService
             {
                 total += await GenerateForRuleAsync(rule, now);
             }
-            catch
+            catch (Exception ex)
             {
-                // 单条规则失败不影响其他规则与应用启动
+                // 单条规则失败不影响其他规则与应用启动，但必须留痕。
+                AppDiagnostics.Log($"周期规则 {rule.Id} 生成失败，已跳过。", ex);
             }
         }
         return total;
@@ -41,15 +51,33 @@ public class RecurringBillService
         if (bill.Type != TxType.Transfer && bill.CategoryId == 0) return 0;
         if (bill.AccountId == 0) return 0;
 
+        // 账本/账户/分类可能已被删除（旧版本不会级联清理），此时停用规则，避免持续产生脏数据。
+        if (!await IsRuleValidAsync(bill))
+        {
+            AppDiagnostics.Log($"周期规则 {bill.Id} 引用了已删除的账本/账户/分类，已自动停用。");
+            await _repo.SetEnabledAsync(bill.Id, false);
+            bill.Enabled = false;
+            return 0;
+        }
+
         var cursor = bill.LastRunDate.HasValue
             ? StepOnce(bill, bill.LastRunDate.Value)
             : bill.StartDate.Date;
 
+        // 只补最近 90 天，避免历史很长的规则在启动时生成成千上万条账单。
+        var earliest = today.Date.AddDays(-90);
         var count = 0;
         var safety = 0;
-        while (cursor.Date <= today.Date && safety < 10000)
+        var pending = new List<Transaction>();
+        while (cursor.Date <= today.Date && safety < 10000 && count < 200)
         {
             safety++;
+
+            if (cursor.Date < earliest)
+            {
+                cursor = StepOnce(bill, cursor);
+                continue;
+            }
 
             // 结束条件：结束日期
             if (bill.EndMode == RecurringEndMode.ByDate && bill.EndDate.HasValue
@@ -74,7 +102,7 @@ public class RecurringBillService
             }
 
             var occurred = BuildOccurredAt(bill, cursor);
-            await CreateTransactionAsync(bill, occurred);
+            pending.Add(BuildTransaction(bill, occurred));
             count++;
             bill.GeneratedCount++;
             bill.LastRunDate = cursor.Date;
@@ -89,27 +117,38 @@ public class RecurringBillService
             cursor = StepOnce(bill, cursor);
         }
 
+        if (count >= 200 || safety >= 10000)
+            AppDiagnostics.Log($"周期规则 {bill.Id} 本次仅补生成 {count} 条，剩余部分将在下次启动继续生成（限最近 90 天/每次 200 条）。");
+
+        // 一次性写入，成功后再推进生成位置；中途失败不会留下部分账单和错误的 LastRunDate。
+        await _tx.AddRangeAsync(pending);
         await _repo.UpdateRunStateAsync(bill);
         if (!bill.Enabled) await _repo.SetEnabledAsync(bill.Id, false);
         return count;
     }
 
-    private async Task CreateTransactionAsync(RecurringBill bill, DateTime occurredAt)
+    private async Task<bool> IsRuleValidAsync(RecurringBill bill)
     {
-        var tx = new Transaction
-        {
-            LedgerId = bill.LedgerId,
-            Type = bill.Type,
-            Amount = bill.Amount,
-            CategoryId = bill.CategoryId,
-            AccountId = bill.AccountId,
-            ToAccountId = bill.ToAccountId,
-            OccurredAt = occurredAt,
-            Note = bill.Note ?? "",
-            TagIds = ParseTags(bill.TagIds),
-        };
-        await _tx.AddAsync(tx);
+        if (!await _ledgers.ExistsAsync(bill.LedgerId)) return false;
+        if (await _accounts.GetAsync(bill.AccountId) == null) return false;
+        if (bill.Type == TxType.Transfer && bill.ToAccountId > 0
+            && await _accounts.GetAsync(bill.ToAccountId) == null) return false;
+        if (bill.Type != TxType.Transfer && await _categories.GetByIdAsync(bill.CategoryId) == null) return false;
+        return true;
     }
+
+    private static Transaction BuildTransaction(RecurringBill bill, DateTime occurredAt) => new()
+    {
+        LedgerId = bill.LedgerId,
+        Type = bill.Type,
+        Amount = bill.Amount,
+        CategoryId = bill.CategoryId,
+        AccountId = bill.AccountId,
+        ToAccountId = bill.ToAccountId,
+        OccurredAt = occurredAt,
+        Note = bill.Note ?? "",
+        TagIds = ParseTags(bill.TagIds),
+    };
 
     private static List<long> ParseTags(string s)
     {
@@ -120,63 +159,11 @@ public class RecurringBillService
         return list;
     }
 
-    // ---------- 日期步进 ----------
+    // ---------- 日期步进（纯逻辑抽到 Utilities/RecurringDateRules，便于单测） ----------
 
-    internal static DateTime StepOnce(RecurringBill b, DateTime d) => b.RepeatMode switch
-    {
-        RepeatMode.Daily or RepeatMode.Weekdays or RepeatMode.LegalWorkday or RepeatMode.LegalHoliday
-            => d.AddDays(1),
-        RepeatMode.Weekly => d.AddDays(7),
-        RepeatMode.Monthly => AddMonthsClamped(d, 1, b.StartDate.Day),
-        RepeatMode.Yearly => AddYearsClamped(d, 1, b.StartDate.Month, b.StartDate.Day),
-        RepeatMode.Custom => CustomStep(d, b.Interval, b.IntervalUnit, b.StartDate),
-        _ => d.AddDays(1),
-    };
-
-    private static bool DateQualifies(RecurringBill b, DateTime d) => b.RepeatMode switch
-    {
-        RepeatMode.Weekdays or RepeatMode.LegalWorkday
-            => d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday,
-        RepeatMode.LegalHoliday
-            => d.DayOfWeek == DayOfWeek.Saturday || d.DayOfWeek == DayOfWeek.Sunday,
-        _ => true,
-    };
-
-    private static DateTime BuildOccurredAt(RecurringBill b, DateTime date)
-    {
-        var time = b.BillTimeMode == BillTimeMode.Fixed
-            ? new TimeSpan(b.FixedHour, b.FixedMinute, 0)
-            : DateTime.Now.TimeOfDay;
-        return date.Date.Add(time);
-    }
-
-    private static DateTime AddMonthsClamped(DateTime d, int months, int targetDay)
-    {
-        var baseDate = new DateTime(d.Year, d.Month, 1).AddMonths(months);
-        var day = Math.Min(targetDay, DateTime.DaysInMonth(baseDate.Year, baseDate.Month));
-        return new DateTime(baseDate.Year, baseDate.Month, day);
-    }
-
-    private static DateTime AddYearsClamped(DateTime d, int years, int targetMonth, int targetDay)
-    {
-        var year = d.Year + years;
-        var month = Math.Min(targetMonth, 12);
-        var day = Math.Min(targetDay, DateTime.DaysInMonth(year, month));
-        return new DateTime(year, month, day);
-    }
-
-    private static DateTime CustomStep(DateTime d, int interval, RepeatUnit unit, DateTime start)
-    {
-        var n = Math.Max(1, interval);
-        return unit switch
-        {
-            RepeatUnit.Day => d.AddDays(n),
-            RepeatUnit.Week => d.AddDays(7 * n),
-            RepeatUnit.Month => AddMonthsClamped(d, n, start.Day),
-            RepeatUnit.Year => AddYearsClamped(d, n, start.Month, start.Day),
-            _ => d.AddDays(n),
-        };
-    }
+    internal static DateTime StepOnce(RecurringBill b, DateTime d) => RecurringDateRules.StepOnce(b, d);
+    private static bool DateQualifies(RecurringBill b, DateTime d) => RecurringDateRules.DateQualifies(b, d);
+    private static DateTime BuildOccurredAt(RecurringBill b, DateTime date) => RecurringDateRules.BuildOccurredAt(b, date);
 
     // ---------- 显示文本 ----------
 
@@ -195,8 +182,8 @@ public class RecurringBillService
         RepeatMode.Monthly => $"每月（{b.StartDate.Day}日）",
         RepeatMode.Yearly => $"每年（{b.StartDate.Month}月{b.StartDate.Day:D2}日）",
         RepeatMode.Weekdays => "工作日（周一至周五）",
-        RepeatMode.LegalWorkday => "法定工作日",
-        RepeatMode.LegalHoliday => "法定节假日",
+        RepeatMode.LegalWorkday => "法定工作日（按周一至周五）",
+        RepeatMode.LegalHoliday => "法定节假日（按周六周日）",
         _ => "每天",
     };
 
