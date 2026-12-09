@@ -26,6 +26,9 @@ public partial class HomePageModel : ObservableObject
     /// <summary>上次列表内容的指纹，用于避免无变化时重建列表（保住滚动位置）</summary>
     private string _lastSignature = "";
 
+    /// <summary>预算启动提示每次应用启动只弹一次</summary>
+    private static bool _budgetTipShown;
+
     public HomePageModel(LedgerContext ledger, LedgerRepository ledgers, TransactionRepository transactions, BudgetRepository budgets,
         CategoryRepository categories, AccountRepository accounts, QuickRecordParser parser, VoiceInput voice,
         StartupWorkService startup, AppSettings settings)
@@ -100,6 +103,18 @@ public partial class HomePageModel : ObservableObject
                 BudgetProgress = 0;
             }
 
+            // 「更多设置 → 预算启动提示」：开启后每次启动用一条轻提示告知本月预算状态
+            if (_settings.BudgetTipEnabled && !_budgetTipShown)
+            {
+                _budgetTipShown = true;
+                var remain = budget - expense;
+                var tip = budget > 0
+                    ? $"本月预算 {Money.Format(budget)} 元，{(remain < 0 ? "已超支 " : "剩余 ")}{Money.Format(Math.Abs(remain))} 元"
+                    : "本月尚未设置预算，可在首页预算卡设置";
+                _ = MainThread.InvokeOnMainThreadAsync(async () =>
+                    await CommunityToolkit.Maui.Alerts.Toast.Make(tip).Show());
+            }
+
             // 内容未变化时跳过列表重建，避免从其他 Tab 返回时滚动位置被重置到顶部
             var signature = BuildSignature(list, categories, accounts);
             if (signature != _lastSignature)
@@ -111,7 +126,8 @@ public partial class HomePageModel : ObservableObject
                     var items = group.Select(t =>
                     {
                         var item = RecordMapper.ToItem(t, categories, accounts);
-                        item.ShowNote = !IsCompactView && !string.IsNullOrWhiteSpace(item.Note);
+                        // 简洁模式不显示副行；备注优先 / 字号已由 RecordMapper 统一处理
+                        if (IsCompactView) item.ShowNote = false;
                         return item;
                     }).ToList();
                     var dayIncome = group.Where(t => t.Type == TxType.Income).Sum(t => t.Amount);
@@ -121,6 +137,10 @@ public partial class HomePageModel : ObservableObject
 
                 HasRecords = Groups.Count > 0;
             }
+
+            // 这两个是读 AppSettings 的计算属性，设置页改动后返回首页要主动通知界面
+            OnPropertyChanged(nameof(ShowBudgetCard));
+            OnPropertyChanged(nameof(ShowQuickAddButton));
 
             LedgerItems.Clear();
             foreach (var item in await _ledgers.GetAllAsync())
@@ -140,6 +160,8 @@ public partial class HomePageModel : ObservableObject
         IEnumerable<Category> categories, IEnumerable<Account> accounts)
     {
         var sb = new System.Text.StringBuilder(256);
+        // 界面类设置（字号 / 备注优先 / 金额颜色 / 分类排列等）变化后，列表必须重建
+        sb.Append(AppSettings.UiVersion).Append('/');
         sb.Append(IsCompactView ? '1' : '0');
         foreach (var c in categories)
             sb.Append('|').Append(c.Id).Append(',').Append(c.Name).Append(',').Append(c.Icon).Append(',').Append(c.Color);
@@ -166,6 +188,9 @@ public partial class HomePageModel : ObservableObject
     [RelayCommand]
     private async Task VoiceQuickAddAsync()
     {
+        // 「更多设置 → 快捷操作」关闭后，长按悬浮按钮不再触发语音记账
+        if (!_settings.QuickActions) return;
+
         _suppressTapUntil = DateTime.UtcNow.AddSeconds(1.5);
 
         if (!_voice.IsSupported)

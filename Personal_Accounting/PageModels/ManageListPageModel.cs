@@ -83,24 +83,27 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     private readonly TagRepository _tags;
     private readonly LedgerRepository _ledgers;
     private readonly LedgerContext _ledger;
+    private readonly AppSettings _settings;
 
     private string _mode = "category";
     private long _currentLedgerId;
 
     // 分类数据没变化时跳过重建（切 tab、弹窗返回等场景）
     private int _loadedVersion = int.MinValue;
+    private int _loadedUiVersion = int.MinValue;
     private string _loadedMode = "";
     private TxType _loadedTab = (TxType)(-1);
     private bool _loadedOnlyLedger;
     private long _loadedLedgerId = -1;
 
     public ManageListPageModel(CategoryRepository categories, TagRepository tags,
-        LedgerRepository ledgers, LedgerContext ledger)
+        LedgerRepository ledgers, LedgerContext ledger, AppSettings settings)
     {
         _categories = categories;
         _tags = tags;
         _ledgers = ledgers;
         _ledger = ledger;
+        _settings = settings;
     }
 
     [ObservableProperty] private string title = "分类管理";
@@ -160,7 +163,8 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
             var version = CategoryRepository.DataVersion;
             var unchanged = version == _loadedVersion && _loadedMode == _mode
                 && _loadedTab == CurrentTab && _loadedOnlyLedger == OnlyThisLedger
-                && _loadedLedgerId == _currentLedgerId && CategoryRows.Count > 0;
+                && _loadedLedgerId == _currentLedgerId
+                && _loadedUiVersion == AppSettings.UiVersion && CategoryRows.Count > 0;
             if (!unchanged) await LoadCategoriesAsync();
         }
         else
@@ -183,15 +187,19 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
             .Select(r => r.Id)
             .ToHashSet();
 
+        // 「更多设置 → 时间排序」：desc = 自定义拖拽顺序（SortOrder），asc = 按创建时间（Id）升序
+        var byTime = _settings.CategorySort == "asc";
         var parents = list
             .Where(c => c.ParentId == 0 && c.Type == CurrentTab)
-            .OrderBy(c => c.SortOrder)
+            .OrderBy(c => byTime ? c.Id : c.SortOrder)
+            .ThenBy(c => c.Id)
             .ToList();
 
         var childrenByParent = list
             .Where(c => c.ParentId != 0 && c.Type == CurrentTab)
             .GroupBy(c => c.ParentId)
-            .ToDictionary(g => g.Key, g => g.OrderBy(c => c.SortOrder).ToList());
+            .ToDictionary(g => g.Key,
+                g => g.OrderBy(c => byTime ? c.Id : c.SortOrder).ThenBy(c => c.Id).ToList());
 
         var rows = new List<CategoryRow>(parents.Count);
         foreach (var p in parents)
@@ -227,6 +235,7 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         PerfTrace.Log($"分类构建 db={dbMs}ms total={sw.ElapsedMilliseconds}ms parents={rows.Count} all={list.Count}");
 
         _loadedVersion = CategoryRepository.DataVersion;
+        _loadedUiVersion = AppSettings.UiVersion;
         _loadedMode = _mode;
         _loadedTab = CurrentTab;
         _loadedOnlyLedger = OnlyThisLedger;
@@ -310,6 +319,13 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     private async Task MoveAsync(CategoryRow? row, int delta)
     {
         if (row == null) return;
+
+        // 按创建时间排序时拖拽看不到效果，用户主动调整顺序就自动切回「自定义排序」
+        if (_settings.CategorySort == "asc")
+        {
+            _settings.CategorySort = "desc";
+            AppSettings.BumpUiVersion();
+        }
 
         var list = CategoryRows.ToList();
         var index = list.IndexOf(row);

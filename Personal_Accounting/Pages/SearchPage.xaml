@@ -143,9 +143,9 @@
                             </Border>
 
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="{Binding Title}" FontSize="14"
+                                <Label Text="{Binding Title}" FontSize="{Binding TitleFontSize}"
                                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                                <Label Text="{Binding Note}" FontSize="11"
+                                <Label Text="{Binding Note}" FontSize="{Binding NoteFontSize}"
                                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
                                        IsVisible="{Binding ShowNote}" />
                             </VerticalStackLayout>

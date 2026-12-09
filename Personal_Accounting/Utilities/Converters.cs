@@ -1,4 +1,5 @@
 using System.Globalization;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting.Utilities;
 
@@ -20,11 +21,14 @@ public class InverseBoolConverter : IValueConverter
         value is bool b && !b;
 }
 
-/// <summary>true → 支出红，false → 收入绿</summary>
+/// <summary>
+/// 账单列表金额配色，跟随「更多设置 → 金额颜色」：
+/// 默认支出红 / 收入绿；切换「绿红」后支出绿 / 收入红。
+/// </summary>
 public class AmountColorConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is true ? Color.FromArgb("#E55C5C") : Color.FromArgb("#4E9B87");
+        Color.FromArgb(value is true ? DisplayPreferences.ExpenseColor : DisplayPreferences.IncomeColor);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();

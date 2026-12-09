@@ -292,6 +292,7 @@
                 Grid.Row="1"
                 x:Name="ChildrenView"
                 ItemsSource="{Binding Children}"
+                IsVisible="{Binding ShowChildren}"
                 SelectionMode="Single"
                 SelectionChanged="OnChildSelectionChanged"
                 BackgroundColor="Transparent"
@@ -337,9 +338,9 @@
             RowDefinitions="52,52,52,52"
             ColumnSpacing="6"
             RowSpacing="6">
-            <Button Style="{StaticResource Key}" Text="7" Command="{Binding AppendCommand}" CommandParameter="7" />
-            <Button Grid.Column="1" Style="{StaticResource Key}" Text="8" Command="{Binding AppendCommand}" CommandParameter="8" />
-            <Button Grid.Column="2" Style="{StaticResource Key}" Text="9" Command="{Binding AppendCommand}" CommandParameter="9" />
+            <Button Style="{StaticResource Key}" Text="{Binding KeyTop1}" Command="{Binding AppendCommand}" CommandParameter="{Binding KeyTop1}" />
+            <Button Grid.Column="1" Style="{StaticResource Key}" Text="{Binding KeyTop2}" Command="{Binding AppendCommand}" CommandParameter="{Binding KeyTop2}" />
+            <Button Grid.Column="2" Style="{StaticResource Key}" Text="{Binding KeyTop3}" Command="{Binding AppendCommand}" CommandParameter="{Binding KeyTop3}" />
             <Button Grid.Column="3" Style="{StaticResource Key}" Text="⌫" Command="{Binding AppendCommand}" CommandParameter="del" />
 
             <Button Grid.Row="1" Style="{StaticResource Key}" Text="4" Command="{Binding AppendCommand}" CommandParameter="4" />
@@ -354,9 +355,9 @@
                 FontSize="22"
                 Command="{Binding ListenCommand}" />
 
-            <Button Grid.Row="2" Style="{StaticResource Key}" Text="1" Command="{Binding AppendCommand}" CommandParameter="1" />
-            <Button Grid.Row="2" Grid.Column="1" Style="{StaticResource Key}" Text="2" Command="{Binding AppendCommand}" CommandParameter="2" />
-            <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource Key}" Text="3" Command="{Binding AppendCommand}" CommandParameter="3" />
+            <Button Grid.Row="2" Style="{StaticResource Key}" Text="{Binding KeyBottom1}" Command="{Binding AppendCommand}" CommandParameter="{Binding KeyBottom1}" />
+            <Button Grid.Row="2" Grid.Column="1" Style="{StaticResource Key}" Text="{Binding KeyBottom2}" Command="{Binding AppendCommand}" CommandParameter="{Binding KeyBottom2}" />
+            <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource Key}" Text="{Binding KeyBottom3}" Command="{Binding AppendCommand}" CommandParameter="{Binding KeyBottom3}" />
             <Button
                 Grid.Row="2"
                 Grid.Column="3"

@@ -21,6 +21,7 @@ public partial class CalendarPageModel : ObservableObject
     private bool _loaded;
     private int _loadedTxVersion = int.MinValue;
     private int _loadedCategoryVersion = int.MinValue;
+    private int _loadedUiVersion = int.MinValue;
     private DateTime _loadedAnchor = DateTime.MinValue;
     private DateTime _loadedSelected = DateTime.MinValue;
 
@@ -66,9 +67,12 @@ public partial class CalendarPageModel : ObservableObject
     {
         var txVersion = TransactionRepository.DataVersion;
         var categoryVersion = CategoryRepository.DataVersion;
+        var uiVersion = AppSettings.UiVersion;
 
         var monthStale = !_loaded || _anchor != _loadedAnchor || txVersion != _loadedTxVersion;
-        var dayStale = !_loaded || _selected != _loadedSelected || categoryVersion != _loadedCategoryVersion;
+        // 字号 / 备注优先等显示偏好变化后，选中日明细需要按新偏好重建
+        var dayStale = !_loaded || _selected != _loadedSelected || categoryVersion != _loadedCategoryVersion
+            || uiVersion != _loadedUiVersion;
 
         // 热路径：数据没变、月份没变、选中日没变 —— 直接返回
         if (!monthStale && !dayStale) return;
@@ -78,7 +82,7 @@ public partial class CalendarPageModel : ObservableObject
         ApplySelection();
         if (monthStale || dayStale) await ApplyDayAsync(ledgerId);
 
-        MarkLoaded(txVersion, categoryVersion);
+        MarkLoaded(txVersion, categoryVersion, uiVersion);
     }
 
     [RelayCommand]
@@ -123,7 +127,7 @@ public partial class CalendarPageModel : ObservableObject
         ApplySelection();
         await ApplyDayAsync(ledgerId);
 
-        MarkLoaded(TransactionRepository.DataVersion, CategoryRepository.DataVersion);
+        MarkLoaded(TransactionRepository.DataVersion, CategoryRepository.DataVersion, AppSettings.UiVersion);
     }
 
     /// <summary>主题切换后重刷格子颜色</summary>
@@ -185,9 +189,8 @@ public partial class CalendarPageModel : ObservableObject
             if (tx.Type == TxType.Income) income += tx.Amount;
             else if (tx.Type == TxType.Expense) expense += tx.Amount;
 
-            var item = RecordMapper.ToItem(tx, categories, accounts);
-            item.ShowNote = !string.IsNullOrWhiteSpace(item.Note);
-            items.Add(item);
+            // 字号 / 备注优先 / 副行显隐由 RecordMapper 统一按显示偏好处理
+            items.Add(RecordMapper.ToItem(tx, categories, accounts));
         }
 
         // 期间又点了别的日期，丢弃这次结果
@@ -201,11 +204,12 @@ public partial class CalendarPageModel : ObservableObject
         HasDayRecords = items.Count > 0;
     }
 
-    private void MarkLoaded(int txVersion, int categoryVersion)
+    private void MarkLoaded(int txVersion, int categoryVersion, int uiVersion)
     {
         _loaded = true;
         _loadedTxVersion = txVersion;
         _loadedCategoryVersion = categoryVersion;
+        _loadedUiVersion = uiVersion;
         _loadedAnchor = _anchor;
         _loadedSelected = _selected;
     }

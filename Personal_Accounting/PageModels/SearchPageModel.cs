@@ -142,12 +142,8 @@ public partial class SearchPageModel : ObservableObject
         foreach (var day in list.GroupBy(t => t.OccurredAt.Date).OrderByDescending(g => g.Key))
         {
             var items = day.OrderByDescending(t => t.OccurredAt)
-                .Select(t =>
-                {
-                    var item = RecordMapper.ToItem(t, categories, accounts);
-                    item.ShowNote = !string.IsNullOrWhiteSpace(item.Note);
-                    return item;
-                })
+                // 字号 / 备注优先 / 副行显隐由 RecordMapper 统一按显示偏好处理
+                .Select(t => RecordMapper.ToItem(t, categories, accounts))
                 .ToList();
 
             var income = day.Where(t => t.Type == TxType.Income).Sum(t => t.Amount);

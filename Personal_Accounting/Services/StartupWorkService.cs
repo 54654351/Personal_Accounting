@@ -1,3 +1,5 @@
+using Personal_Accounting.Data;
+
 namespace Personal_Accounting.Services;
 
 /// <summary>
@@ -8,13 +10,20 @@ public sealed class StartupWorkService
 {
     private readonly AppDatabase _db;
     private readonly RecurringBillService _bills;
+    private readonly BudgetRepository _budgets;
+    private readonly LedgerContext _ledger;
+    private readonly AppSettings _settings;
     private readonly object _sync = new();
     private Task? _task;
 
-    public StartupWorkService(AppDatabase db, RecurringBillService bills)
+    public StartupWorkService(AppDatabase db, RecurringBillService bills,
+        BudgetRepository budgets, LedgerContext ledger, AppSettings settings)
     {
         _db = db;
         _bills = bills;
+        _budgets = budgets;
+        _ledger = ledger;
+        _settings = settings;
     }
 
     public Task RunOnceAsync()
@@ -33,11 +42,29 @@ public sealed class StartupWorkService
                 var created = await _bills.GenerateDueAsync();
                 if (created > 0)
                     AppDiagnostics.Log($"启动时补生成周期账单 {created} 条。");
+
+                // 「更多设置 → 自动预算」：本月已设预算、下月还没设时，按本月金额顺延生成
+                if (_settings.AutoBudget)
+                    await EnsureNextMonthBudgetAsync();
             });
         }
         catch (Exception ex)
         {
             AppDiagnostics.Log("启动后台任务失败。", ex);
         }
+    }
+
+    private async Task EnsureNextMonthBudgetAsync()
+    {
+        var ledgerId = await _ledger.EnsureValidAsync();
+        var today = DateTime.Today;
+        var current = await _budgets.GetAsync(ledgerId, today.Year, today.Month);
+        if (current <= 0) return;
+
+        var next = today.AddMonths(1);
+        if (await _budgets.GetAsync(ledgerId, next.Year, next.Month) > 0) return;
+
+        await _budgets.SetAsync(ledgerId, next.Year, next.Month, current);
+        AppDiagnostics.Log($"按本月预算自动生成 {next.Year}年{next.Month}月预算：{current}。");
     }
 }

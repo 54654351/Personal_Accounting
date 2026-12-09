@@ -15,6 +15,10 @@ public class TransactionItem
     public bool ShowNote { get; set; }
     public DateTime Date { get; set; }
     public string TimeText { get; set; } = "";
+
+    /// <summary>受「更多设置 → 字体大小」控制，绑定在列表主行 / 副行上</summary>
+    public double TitleFontSize { get; set; } = 14;
+    public double NoteFontSize { get; set; } = 11;
 }
 
 /// <summary>按天分组的流水</summary>

@@ -45,6 +45,17 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     [ObservableProperty] private bool isSaving;
     [ObservableProperty] private string accountTitle = "账户";
 
+    /// <summary>「更多设置 → 分类精简」：关闭二级分类网格，只用一级分类记账</summary>
+    [ObservableProperty] private bool showChildren = true;
+
+    /// <summary>「更多设置 → 数字键盘序列」：1-9 由计算器式（7 在上）与顺序式（1 在上）互换</summary>
+    [ObservableProperty] private string keyTop1 = "7";
+    [ObservableProperty] private string keyTop2 = "8";
+    [ObservableProperty] private string keyTop3 = "9";
+    [ObservableProperty] private string keyBottom1 = "1";
+    [ObservableProperty] private string keyBottom2 = "2";
+    [ObservableProperty] private string keyBottom3 = "3";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsExpenseSelected), nameof(IsIncomeSelected), nameof(IsTransferSelected),
         nameof(IsTransfer), nameof(ShowCategories), nameof(AmountColor))]
@@ -81,6 +92,11 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
 
         await _ledger.EnsureValidAsync();
         _allCategories = await _categories.GetAllAsync();
+
+        // 记账页每次都是新实例，进入时直接读取「分类精简 / 数字键盘序列」
+        ShowChildren = !_settings.CategoryCompact;
+        ApplyKeypad(_settings.NumberKeyboardSeq);
+
         await LoadAccountsAsync();
 
         if (_editingId > 0)
@@ -105,6 +121,17 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
         RebuildAccounts();
         RebuildCategories();
         UpdateDateText();
+    }
+
+    /// <summary>false = 计算器式 7/8/9 在上；true = 顺序式 1/2/3 在上</summary>
+    private void ApplyKeypad(bool flipped)
+    {
+        KeyTop1 = flipped ? "1" : "7";
+        KeyTop2 = flipped ? "2" : "8";
+        KeyTop3 = flipped ? "3" : "9";
+        KeyBottom1 = flipped ? "7" : "1";
+        KeyBottom2 = flipped ? "8" : "2";
+        KeyBottom3 = flipped ? "9" : "3";
     }
 
     partial void OnSelectedTypeChanged(TxType value)
@@ -150,6 +177,14 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
                 Color = parent.Color,
                 IsSelected = parent.Id == _selectedParentId,
             });
+        }
+
+        // 分类精简：不展示二级网格，选中的一级分类直接作为账单分类
+        if (!ShowChildren)
+        {
+            if (_selectedCategoryId == 0) _selectedCategoryId = _selectedParentId;
+            AccountTitle = "账户";
+            return;
         }
 
         var children = _allCategories

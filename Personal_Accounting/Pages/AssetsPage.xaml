@@ -130,57 +130,76 @@
                     </Border>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,Auto" Margin="4,4,4,0">
-                    <Label Text="我的账户" Style="{StaticResource SectionTitle}" />
+                <!-- 「更多设置 → 账户金额不记提醒」：有负余额账户时提示 -->
+                <Border
+                    IsVisible="{Binding ShowLowBalanceRemind}"
+                    Padding="12,10"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource AccentSoft}, Dark={StaticResource AccentSoftDark}}"
+                    StrokeThickness="0">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
                     <Label
-                        Grid.Column="1"
-                        Text="点击编辑"
-                        Style="{StaticResource MutedLabel}"
-                        VerticalTextAlignment="Center" />
-                </Grid>
+                        Text="{Binding LowBalanceText}"
+                        FontSize="12"
+                        TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                </Border>
 
-                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Accounts}" IsVisible="{Binding HasAccounts}">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="models:AccountListItem">
-                            <Border Style="{StaticResource Card}" Padding="12,10">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnAccountTapped" />
-                                </Border.GestureRecognizers>
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                    <Border
-                                        WidthRequest="38"
-                                        HeightRequest="38"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
-                                        StrokeThickness="0">
-                                        <Border.StrokeShape>
-                                            <RoundRectangle CornerRadius="12" />
-                                        </Border.StrokeShape>
-                                        <Label Text="{Binding Icon}" FontSize="18" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
-                                    </Border>
-                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                        <Label Text="{Binding Name}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                                        <Label Text="{Binding KindText}" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
-                                    </VerticalStackLayout>
-                                    <Label
-                                        Grid.Column="2"
-                                        Text="{Binding BalanceText}"
-                                        FontSize="15"
-                                        FontAttributes="Bold"
-                                        VerticalTextAlignment="Center"
-                                        TextColor="{Binding IsNegative, Converter={StaticResource AmountColorConverter}}" />
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
+                <!-- 「更多设置 → 显示钱包设置」：不显示时整块隐藏 -->
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding ShowAccounts}">
+                    <Grid ColumnDefinitions="*,Auto" Margin="4,4,4,0">
+                        <Label Text="我的账户" Style="{StaticResource SectionTitle}" />
+                        <Label
+                            Grid.Column="1"
+                            Text="点击编辑"
+                            Style="{StaticResource MutedLabel}"
+                            VerticalTextAlignment="Center" />
+                    </Grid>
 
-                <VerticalStackLayout Padding="20,30" Spacing="10" IsVisible="{Binding HasAccounts, Converter={StaticResource InverseBoolConverter}}">
-                    <Label Text="🏦" FontSize="44" HorizontalTextAlignment="Center" />
-                    <Label
-                        Text="你还没有任何账户，点击右下角新增按钮添加你的第一个账户"
-                        FontSize="13"
-                        HorizontalTextAlignment="Center"
-                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Accounts}"
+                                         IsVisible="{Binding HasAccounts}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:AccountListItem">
+                                <Border Style="{StaticResource Card}" Padding="12,10">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnAccountTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <Border
+                                            WidthRequest="38"
+                                            HeightRequest="38"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                            StrokeThickness="0">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="12" />
+                                            </Border.StrokeShape>
+                                            <Label Text="{Binding Icon}" FontSize="18" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                            <Label Text="{Binding KindText}" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        </VerticalStackLayout>
+                                        <Label
+                                            Grid.Column="2"
+                                            Text="{Binding BalanceText}"
+                                            FontSize="15"
+                                            FontAttributes="Bold"
+                                            VerticalTextAlignment="Center"
+                                            TextColor="{Binding IsNegative, Converter={StaticResource AmountColorConverter}}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Padding="20,30" Spacing="10" IsVisible="{Binding HasAccounts, Converter={StaticResource InverseBoolConverter}}">
+                        <Label Text="🏦" FontSize="44" HorizontalTextAlignment="Center" />
+                        <Label
+                            Text="你还没有任何账户，点击右下角新增按钮添加你的第一个账户"
+                            FontSize="13"
+                            HorizontalTextAlignment="Center"
+                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

@@ -11,13 +11,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 软件当前版本 | **[1.3.3]** |
-| 日期时间 | 2026-12-09 11:13:02 |
-| 本批次一句话 | 分类管理类目高度缩至 3/4，「我的」页数据管理 / 更多行统一到同高 |
-| 提交锚点 | 本次提交（1.3.3，紧随 `2a4f230`） |
+| 软件当前版本 | **[1.4.0]** |
+| 日期时间 | 2026-12-09 12:19:35 |
+| 本批次一句话 | 「更多设置」能实现的功能全部接上真实消费端，不可实现项改为「点击看原因」说明行 |
+| 提交锚点 | 本次提交（1.4.0，紧随 `6e82059`） |
 | 工作区状态 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
-| 验证状态 | Windows / Android 双目标 0 警告 0 错误；xUnit **21/21 通过**；真机已安装 1.3.3 并启动（11:12:41，pid 2845，无 FATAL），按约定不截图，待用户手测 |
-| 回滚底线 | `2a4f230`（可整体退回 1.3.2） |
+| 验证状态 | Windows / Android 双目标 0 警告 0 错误；xUnit **21/21 通过**；APK 已重新生成（12:17:44）；**真机未连接，1.4.0 尚未安装到手机** |
+| 回滚底线 | `6e82059`（可整体退回 1.3.3） |
 
 ---
 
@@ -337,6 +337,54 @@
   - 真机 2026-12-09 11:12:41 `adb push` + `pm install -r -d` 成功，启动后 pid 2845 存活、logcat 无 FATAL；按用户偏好**不截图核对**，留给用户手测。
 - 提交锚点：本次提交（1.3.3 代码 + 文档同批，紧随 `2a4f230`）；上一锚点 `2a4f230`
 - 回滚方式：`git revert <本次提交>`；或把上述 5 行属性改回原值（`10,8,8,8` / `0,4` / `0,0,0,10` / `Padding="2,6"` 且去掉 `HeightRequest="40"`）。
+
+---
+
+## [1.4.0] - 2026-12-09 12:19:35 — 「更多设置」可实现功能落地（当前版本）
+
+软件当前版本：[1.4.0] - 日期时间：2026-12-09 12:19:35
+
+### 新增了什么内容？
+- `Services/DisplayPreferences.cs`（新增）：集中读取显示偏好（备注优先 / 分类精简 / 字号 / 金额配色），按 `AppSettings.UiVersion` 缓存，避免大列表每条记录反复读 Preferences。
+- `AppSettings.UiVersion` / `BumpUiVersion()`：界面类设置变更后自增，并入列表缓存指纹，让首页 / 日历 / 分类管理 / 设置页返回时按新偏好重建。
+- `AppSettings.BudgetTipEnabled`：预算启动提示开关持久化。
+- `AppShell.ApplyNavText(bool)`：底部导航文字即时显隐，不必重启应用。
+- 设置页 `Unavailable` 字典 + `InfoRow(...)`：对确需系统级 / 联网能力的功能渲染成「点击看原因」说明行，不做能拨却无效果的假开关。
+- 预算启动提示：开启后每次启动用一条轻提示告知本月预算 / 剩余（或超支）；自动预算：本月已设预算、下月未设时按本月金额顺延生成下月预算。
+- 账户负余额提醒：存在负余额账户时在资产页显示提示条。
+- 后台保护管理 / 系统权限管理：确认后调用 `AppInfo.ShowSettingsUI()` 跳转系统应用详情页。
+
+### 优化了什么内容？
+- 移除 `SetToggle` 开头的 `ImplementedToggleKeys` 白名单（原先把 13 个开关直接 `return` 掉、拨了不保存），全部 17 个开关现在真实写入 Preferences。
+- 6 个点击项原来全走 default 弹「尚未开放」；现在 `cat_sort` / `amount_color` / `font_size` / `month_start` / `week_start` / `wallet_show` / `budget_tip` / `protect` / `permission` 均有真实行为。
+- 原本就已生效的 7 项（金额颜色、月/周起始日、导航栏文字、首页预算、快捷记账按钮、搜索历史）不再被统一标成「尚未开放」。
+- 备注优先显示 / 字体大小：`RecordMapper.ToItem` 统一生成 `Title` / `Note` / `ShowNote` / `TitleFontSize` / `NoteFontSize`，首页、日历、搜索三个列表绑定字号字段；备注优先时主行显示备注、副行显示分类名。
+- 金额颜色：`AmountColorConverter` 由硬编码改为读 `DisplayPreferences`，账单列表与详情页配色一致。
+- 分类精简：记账页隐藏二级分类网格，用一级分类记账（编辑已有账单时保留原二级分类）。
+- 时间排序：分类管理页按「自定义拖拽顺序（SortOrder）」或「按创建时间（Id 升序）」排列；按时间模式下拖拽自动切回自定义排序。
+- 数字键盘序列：记账键盘 1-9 在「计算器式（7 在上）」与「顺序式（1 在上）」间切换，按钮文字与 `CommandParameter` 同时绑定，显示与输入一致。
+- 快捷操作：关闭后长按悬浮按钮不再触发语音记账。显示钱包设置：设为「不显示」时隐藏资产页「我的账户」整块。
+- 设置页 `Load()` 在 `UiVersion` 变化后重建行，避免页面实例复用导致开关值 / 当前值停留在旧值；`SettingsItem.LastSavedBoolValue` 过滤 Switch 初次绑定产生的伪 `Toggled` 事件；`ItemTappedAsync` 对开关行直接返回，避免拨开关时同时弹「尚未开放」。
+
+### 修复了什么内容？
+- 修复「更多设置」大量开关能拨但不保存、点击项全弹 Toast 的核心缺陷。
+- 修复 `AmountColorConverter` 硬编码颜色导致「金额颜色」设置在账单列表无效。
+- 修复设置变更后首页 `ShowBudgetCard` / `ShowQuickAddButton` 计算属性不主动通知界面。
+
+### 影响范围
+- 涉及文件：**19 个（18 改 + 1 新增）**
+  - 设置页：`PageModels/SettingsPageModel.cs`、`Services/AppSettings.cs`、`AppShell.xaml.cs`
+  - 显示偏好：`Services/DisplayPreferences.cs`（新增）、`Utilities/RecordMapper.cs`、`Utilities/Converters.cs`、`Models/DisplayModels.cs`
+  - 列表页：`PageModels/HomePageModel.cs`、`CalendarPageModel.cs`、`SearchPageModel.cs`，`Pages/HomePage.xaml`、`CalendarPage.xaml`、`SearchPage.xaml`
+  - 记账页：`PageModels/RecordPageModel.cs`、`Pages/RecordPage.xaml`、`PageModels/ManageListPageModel.cs`
+  - 资产页：`PageModels/AssetsPageModel.cs`、`Pages/AssetsPage.xaml`
+  - 启动：`Services/StartupWorkService.cs`
+- 数据库：**无结构变更**；「自动预算」只按现有 `INSERT ... ON CONFLICT` 写入 `Budget` 一行，降级安全。
+- 不兼容变更：无。全部新增 Preferences 键均带默认值，旧数据无需迁移。
+- 不可实现项（改为说明行并给出具体原因）：生物 / 手势解锁、汇率、自动定位、悬浮窗、动态换图标、桌面快捷方式、系统下拉快捷磁贴、退出时手势模式、日元无利息。
+- 验证：`dotnet build` 双目标 **0 警告 0 错误**；`dotnet test` **21/21 通过**；APK 已重新生成。真机安装因设备未连接未完成（见主入口快速状态）。
+- 提交锚点：本次提交（1.4.0，紧随 `6e82059`）；上一锚点 `6e82059`
+- 回滚方式：`git revert <本次提交>`。回滚代码不会删除手机上已写入的 Preferences 值（均有默认值，可忽略）。
 
 ---
 

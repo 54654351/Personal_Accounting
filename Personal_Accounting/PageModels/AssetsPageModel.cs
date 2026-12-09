@@ -43,6 +43,11 @@ public partial class AssetsPageModel : ObservableObject
     [ObservableProperty] private bool hideAmount;
     [ObservableProperty] private bool hasAccounts;
     [ObservableProperty] private bool showHint;
+    /// <summary>「更多设置 → 显示钱包设置」：不显示时隐藏资产页的账户列表区块</summary>
+    [ObservableProperty] private bool showAccounts = true;
+    /// <summary>「更多设置 → 账户金额不记提醒」：存在负余额账户时给出提示</summary>
+    [ObservableProperty] private bool showLowBalanceRemind;
+    [ObservableProperty] private string lowBalanceText = "";
 
     public ObservableCollection<AccountListItem> Accounts { get; } = new();
 
@@ -69,6 +74,13 @@ public partial class AssetsPageModel : ObservableObject
 
         HasAccounts = Accounts.Count > 0;
         ShowHint = !_settings.AssetHintDismissed;
+        ShowAccounts = _settings.WalletShow != "none";
+
+        var negatives = list.Where(a => a.Balance < 0).ToList();
+        ShowLowBalanceRemind = _settings.AccountLowRemind && negatives.Count > 0;
+        LowBalanceText = negatives.Count > 0
+            ? $"有 {negatives.Count} 个账户余额为负，合计 {Money.Format(Math.Abs(negatives.Sum(a => a.Balance)))} 元，记得核对一下"
+            : "";
 
         _total = list.Where(a => AccountKindInfo.CountsAsAsset(a.Kind) && a.IncludeInNetAssets).Sum(a => a.Balance);
         _debtPayable = list.Where(a => a.Kind == AccountKind.Debt && a.SubType == "应付").Sum(a => a.Balance);

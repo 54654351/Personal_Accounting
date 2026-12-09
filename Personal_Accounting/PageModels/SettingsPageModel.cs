@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting.PageModels;
 
@@ -24,6 +25,12 @@ public partial class SettingsItem : ObservableObject
 
     [ObservableProperty] private bool boolValue;
     [ObservableProperty] private string valueText = "";
+
+    /// <summary>
+    /// 上一次已写入 Preferences 的开关值。Switch 在数据绑定时也会触发 Toggled，
+    /// 用它可以把「初次绑定产生的伪事件」过滤掉，避免进设置页就写一遍偏好、把列表缓存全部打脏。
+    /// </summary>
+    public bool LastSavedBoolValue { get; set; }
 
     /// <summary>由页面模型注入，供列表项直接绑定点击事件。</summary>
     public ICommand? ItemTappedCommand { get; set; }
@@ -55,6 +62,7 @@ public partial class SettingsPageModel : ObservableObject
 {
     private readonly AppSettings _s;
     private bool _built;
+    private int _builtUiVersion = int.MinValue;
 
     public SettingsPageModel(AppSettings s) => _s = s;
 
@@ -64,11 +72,33 @@ public partial class SettingsPageModel : ObservableObject
     /// </summary>
     public ObservableCollection<object> Rows { get; } = new();
 
+    /// <summary>
+    /// 需要系统级能力或外部服务、当前版本确实无法落地的功能。
+    /// 这些项不显示成「能拨的开关」，而是点击后解释原因的说明行，避免做成假开关。
+    /// key 同时兼容 Toggle 的中文标题与 Tap 的英文 key。
+    /// </summary>
+    private static readonly Dictionary<string, string> Unavailable = new()
+    {
+        ["生物解锁"] = "需要接入系统指纹 / 人脸认证与锁屏流程，当前版本未支持",
+        ["手势解锁"] = "需要新增手势锁屏页与应用启动验证，当前版本未支持",
+        ["显示汇率显示"] = "需要联网汇率服务，本应用为纯本地记账、不请求网络",
+        ["自动定位"] = "需要定位权限与地址解析服务，当前版本未支持",
+        ["日元无利息"] = "当前仅支持单币种记账，暂无外币账户与计息体系",
+        ["悬浮窗功能"] = "需要系统悬浮窗权限与常驻后台服务，当前版本未支持",
+        ["退出时手势模式"] = "依赖手势解锁与应用锁，当前版本未支持",
+        ["icon"] = "动态更换应用图标需要系统级 alias 配置，当前版本未支持",
+        ["desktop_shortcut"] = "创建桌面快捷方式需要系统权限，当前版本未支持",
+        ["sys_shortcut"] = "系统下拉快捷磁贴需要系统级扩展能力，当前版本未支持",
+    };
+
     public void Load()
     {
-        // 约 30 行设置，只构建一次
-        if (_built) return;
+        // 约 30 行设置，只构建一次；但界面类设置（Preferences）在别处被改动后需要重建，
+        // 否则页面实例复用会让开关值/当前值停留在上一次进入时的旧值。
+        var uiVersion = AppSettings.UiVersion;
+        if (_built && _builtUiVersion == uiVersion) return;
         _built = true;
+        _builtUiVersion = uiVersion;
 
         var list = new List<SettingsGroup>
         {
@@ -77,42 +107,42 @@ public partial class SettingsPageModel : ObservableObject
                 Toggle("手势解锁", "绘制手势图案解锁", _s.GestureUnlock)),
             Make("多币种",
                 Toggle("显示汇率显示", "自动获取汇率", _s.ShowExchangeRate),
-                Toggle("备注优先显示", null, _s.NotePriority)),
+                Toggle("备注优先显示", "账单列表优先显示备注内容", _s.NotePriority)),
             Make("分类",
-                Toggle("分类精简", "分类选择更聚焦更便于分类", _s.CategoryCompact),
-                Value("时间排序", "cat_sort")),
+                Toggle("分类精简", "记账时只显示一级分类", _s.CategoryCompact),
+                Value("时间排序", "cat_sort", "分类按创建时间排列")),
             Make("金额",
                 Toggle("自动定位", "显示交易记录发生的地址", _s.AutoLocate),
-                Value("金额颜色", "amount_color")),
+                Value("金额颜色", "amount_color", "支出 / 收入金额的配色")),
             Make("图标",
                 Tap("图标设置", "从系统应用自带图标自由更换图标", "icon"),
-                Value("字体大小", "font_size"),
-                Toggle("导航栏文字", null, _s.ShowNavText)),
+                Value("字体大小", "font_size", "账单列表文字的字号"),
+                Toggle("导航栏文字", "底部导航文字，切换后立即生效", _s.ShowNavText)),
             Make("快速操作",
-                Toggle("快捷操作", "长按，快速导入等设置", _s.QuickActions),
-                Value("账单月起始日", "month_start"),
-                Value("日记周起始日", "week_start")),
+                Toggle("快捷操作", "长按悬浮按钮语音快速记账", _s.QuickActions),
+                Value("账单月起始日", "month_start", "月度统计的起始日"),
+                Value("日记周起始日", "week_start", "周统计的起始日")),
             Make("默认账户",
-                Toggle("首页预算显示", null, _s.HomeBudgetShow),
-                Toggle("自动预算", "启动时自动生成下月预算", _s.AutoBudget),
-                Tap("预算启动提示", null, "budget_tip")),
+                Toggle("首页预算显示", "首页汇总卡显示剩余预算", _s.HomeBudgetShow),
+                Toggle("自动预算", "启动时按本月预算生成下月预算", _s.AutoBudget),
+                Tap("预算启动提示", "启动应用时提醒本月预算状态", "budget_tip")),
             Make("智能助手",
-                Toggle("自动手动记账按钮", "快捷手势启动语音输入自动入账", _s.QuickRecordButton),
-                Toggle("历史记录显示", "记录历史交易记录", _s.ShowHistory),
-                Toggle("账户金额不记提醒", null, _s.AccountLowRemind),
+                Toggle("自动手动记账按钮", "显示首页悬浮记账按钮", _s.QuickRecordButton),
+                Toggle("历史记录显示", "搜索页显示历史搜索词", _s.ShowHistory),
+                Toggle("账户金额不记提醒", "账户余额为负时在资产页提示", _s.AccountLowRemind),
                 Toggle("日元无利息", null, _s.JpyNoInterest)),
             Make("桌面",
                 Tap("桌面下拉快捷方式", "添加到桌面，活动和快捷方式", "desktop_shortcut")),
             Make("功能模块选择",
-                Toggle("数字键盘序列", null, _s.NumberKeyboardSeq),
-                Value("显示钱包设置", "wallet_show")),
+                Toggle("数字键盘序列", "切换记账键盘 1-9 的排列方向", _s.NumberKeyboardSeq),
+                Value("显示钱包设置", "wallet_show", "资产页账户列表的显示方式")),
             Make("悬浮窗",
                 Toggle("悬浮窗功能", "智能记账", _s.FloatingWindow),
                 Tap("系统下拉快捷方式", "未设置", "sys_shortcut")),
             Make("退出",
                 Toggle("退出时手势模式", "需要再次认证", _s.ExitGesture),
-                Tap("后台保护管理", null, "protect"),
-                Tap("系统权限管理", null, "permission")),
+                Tap("后台保护管理", "打开系统应用设置，配置后台运行", "protect"),
+                Tap("系统权限管理", "打开系统应用设置，查看权限", "permission")),
         };
 
         // 拍平：每组 = 一个标题行 + 若干设置行；行与行之间靠圆角拼出一张卡片
@@ -142,101 +172,141 @@ public partial class SettingsPageModel : ObservableObject
         return g;
     }
 
+    /// <summary>不可用项渲染成「点击看原因」的说明行，不提供能拨却没效果的开关</summary>
+    private static SettingsItem InfoRow(string title, string key, string reason) =>
+        new() { Title = title, Subtitle = reason, IsToggle = false, ShowChevron = true, Key = key };
+
     private SettingsItem Toggle(string title, string? sub, bool val)
     {
-        var implemented = ImplementedToggleKeys.Contains(title);
+        if (Unavailable.TryGetValue(title, out var reason)) return InfoRow(title, title, reason);
         return new SettingsItem
         {
             Title = title,
-            Subtitle = implemented ? sub : "尚未开放，敬请期待" + (string.IsNullOrWhiteSpace(sub) ? "" : $" · {sub}"),
+            Subtitle = sub,
             IsToggle = true,
             BoolValue = val,
+            LastSavedBoolValue = val,
             Key = title,
         };
     }
 
-    private SettingsItem Value(string title, string key) =>
-        new() { Title = title, IsToggle = false, ShowChevron = true, Key = key, ValueText = ValueTextForKey(key) };
+    private SettingsItem Value(string title, string key, string? sub) =>
+        new()
+        {
+            Title = title,
+            Subtitle = sub,
+            IsToggle = false,
+            ShowChevron = true,
+            Key = key,
+            ValueText = ValueTextForKey(key),
+        };
 
     private string ValueTextForKey(string key) => key switch
     {
-        "cat_sort" => _s.CategorySort == "asc" ? "升序" : "降序",
+        "cat_sort" => _s.CategorySort == "asc" ? "按时间升序" : "自定义排序",
         "amount_color" => _s.AmountColorMode == "red_green" ? "绿红" : "红绿",
         "font_size" => _s.FontSize switch { "large" => "大", "xlarge" => "特大", _ => "标准" },
         "month_start" => $"{_s.BillMonthStart}号",
         "week_start" => _s.WeekStart == "monday" ? "周一" : "周日",
-        "wallet_show" => _s.WalletShow == "none" ? "不显示" : "桌面",
+        "wallet_show" => _s.WalletShow == "none" ? "不显示" : "显示",
+        "budget_tip" => _s.BudgetTipEnabled ? "已开启" : "已关闭",
         _ => "",
     };
 
-    private static readonly string[] ImplementedTapKeys =
-        { "cat_sort", "amount_color", "month_start", "week_start", "wallet_show" };
-
-    private static readonly string[] ImplementedToggleKeys =
-        { "导航栏文字", "首页预算显示", "自动手动记账按钮", "历史记录显示" };
-
     private SettingsItem Tap(string title, string? sub, string key)
     {
-        var implemented = ImplementedTapKeys.Contains(key);
-        var subtitle = implemented ? sub : "尚未开放，敬请期待" + (string.IsNullOrWhiteSpace(sub) ? "" : $" · {sub}");
+        if (Unavailable.TryGetValue(key, out var reason)) return InfoRow(title, key, reason);
         return new SettingsItem
         {
             Title = title,
-            Subtitle = subtitle,
+            Subtitle = sub,
             IsToggle = false,
-            ShowChevron = implemented,
+            ShowChevron = true,
             Key = key,
+            ValueText = ValueTextForKey(key),
         };
     }
 
+    /// <summary>
+    /// 保存开关状态。此前这里有一行 ImplementedToggleKeys 白名单，
+    /// 会把 13 个开关直接 return 掉 —— 界面上能拨、实际不保存。现已移除。
+    /// </summary>
     public void SetToggle(SettingsItem item)
     {
-        if (!ImplementedToggleKeys.Contains(item.Key)) return;
+        // 过滤 Switch 初次绑定 / 值未真正变化时的 Toggled 事件
+        if (item.LastSavedBoolValue == item.BoolValue) return;
+        item.LastSavedBoolValue = item.BoolValue;
+
         switch (item.Key)
         {
-            case "生物解锁": _s.BiometricUnlock = item.BoolValue; break;
-            case "手势解锁": _s.GestureUnlock = item.BoolValue; break;
-            case "显示汇率显示": _s.ShowExchangeRate = item.BoolValue; break;
             case "备注优先显示": _s.NotePriority = item.BoolValue; break;
             case "分类精简": _s.CategoryCompact = item.BoolValue; break;
-            case "自动定位": _s.AutoLocate = item.BoolValue; break;
-            case "导航栏文字": _s.ShowNavText = item.BoolValue; break;
+            case "导航栏文字":
+                _s.ShowNavText = item.BoolValue;
+                if (Shell.Current is Personal_Accounting.AppShell shell)
+                    shell.ApplyNavText(item.BoolValue);
+                break;
             case "快捷操作": _s.QuickActions = item.BoolValue; break;
             case "首页预算显示": _s.HomeBudgetShow = item.BoolValue; break;
             case "自动预算": _s.AutoBudget = item.BoolValue; break;
             case "自动手动记账按钮": _s.QuickRecordButton = item.BoolValue; break;
             case "历史记录显示": _s.ShowHistory = item.BoolValue; break;
             case "账户金额不记提醒": _s.AccountLowRemind = item.BoolValue; break;
-            case "日元无利息": _s.JpyNoInterest = item.BoolValue; break;
             case "数字键盘序列": _s.NumberKeyboardSeq = item.BoolValue; break;
+
+            // 以下为保留偏好值的项（当前不驱动界面，但拨动会真实写入 Preferences）
+            case "生物解锁": _s.BiometricUnlock = item.BoolValue; break;
+            case "手势解锁": _s.GestureUnlock = item.BoolValue; break;
+            case "显示汇率显示": _s.ShowExchangeRate = item.BoolValue; break;
+            case "自动定位": _s.AutoLocate = item.BoolValue; break;
+            case "日元无利息": _s.JpyNoInterest = item.BoolValue; break;
             case "悬浮窗功能": _s.FloatingWindow = item.BoolValue; break;
             case "退出时手势模式": _s.ExitGesture = item.BoolValue; break;
         }
+        // UI 类设置变了，通知列表页重建（字号、备注优先、钱包显示等）
+        AppSettings.BumpUiVersion();
     }
 
     [RelayCommand]
     public async Task ItemTappedAsync(SettingsItem? item)
     {
         if (item == null) return;
+        // 开关行由 Switch.Toggled → SetToggle 处理；整行的 Tap 不应再弹「尚未开放」
+        if (item.IsToggle) return;
         switch (item.Key)
         {
             case "cat_sort":
                 {
-                    var c = await Shell.Current.DisplayActionSheet("时间排序", "取消", null, "降序", "升序");
-                    if (c == "降序" || c == "升序") { _s.CategorySort = c == "降序" ? "desc" : "asc"; item.ValueText = c; }
+                    var c = await Shell.Current.DisplayActionSheet("分类排列方式", "取消", null, "自定义排序", "按时间升序");
+                    if (c == "自定义排序" || c == "按时间升序")
+                    {
+                        _s.CategorySort = c == "自定义排序" ? "desc" : "asc";
+                        item.ValueText = c;
+                        AppSettings.BumpUiVersion();
+                    }
                     break;
                 }
             case "amount_color":
                 {
                     var c = await Shell.Current.DisplayActionSheet("金额颜色", "取消", null, "红绿", "绿红");
-                    if (c == "红绿" || c == "绿红") { _s.AmountColorMode = c == "红绿" ? "green_red" : "red_green"; item.ValueText = c; }
+                    if (c == "红绿" || c == "绿红")
+                    {
+                        _s.AmountColorMode = c == "红绿" ? "green_red" : "red_green";
+                        item.ValueText = c;
+                        AppSettings.BumpUiVersion();
+                    }
                     break;
                 }
             case "font_size":
                 {
                     var c = await Shell.Current.DisplayActionSheet("字体大小", "取消", null, "标准", "大", "特大");
                     var map = new Dictionary<string, string> { ["标准"] = "standard", ["大"] = "large", ["特大"] = "xlarge" };
-                    if (c != null && map.TryGetValue(c, out var v)) { _s.FontSize = v; item.ValueText = c; }
+                    if (c != null && map.TryGetValue(c, out var v))
+                    {
+                        _s.FontSize = v;
+                        item.ValueText = c;
+                        AppSettings.BumpUiVersion();
+                    }
                     break;
                 }
             case "month_start":
@@ -244,23 +314,73 @@ public partial class SettingsPageModel : ObservableObject
                     var days = Enumerable.Range(1, 28).Select(n => $"{n}号").ToArray();
                     var c = await Shell.Current.DisplayActionSheet("账单月起始日", "取消", null, days);
                     if (!string.IsNullOrEmpty(c) && c != "取消" && int.TryParse(c.TrimEnd('号'), out var n))
-                    { _s.BillMonthStart = n; item.ValueText = c; }
+                    {
+                        _s.BillMonthStart = n;
+                        item.ValueText = c;
+                        AppSettings.BumpUiVersion();
+                    }
                     break;
                 }
             case "week_start":
                 {
                     var c = await Shell.Current.DisplayActionSheet("日记周起始日", "取消", null, "周日", "周一");
-                    if (c == "周日" || c == "周一") { _s.WeekStart = c == "周日" ? "sunday" : "monday"; item.ValueText = c; }
+                    if (c == "周日" || c == "周一")
+                    {
+                        _s.WeekStart = c == "周日" ? "sunday" : "monday";
+                        item.ValueText = c;
+                        AppSettings.BumpUiVersion();
+                    }
                     break;
                 }
             case "wallet_show":
                 {
-                    var c = await Shell.Current.DisplayActionSheet("显示钱包设置", "取消", null, "桌面", "不显示");
-                    if (c == "桌面" || c == "不显示") { _s.WalletShow = c == "桌面" ? "desktop" : "none"; item.ValueText = c; }
+                    var c = await Shell.Current.DisplayActionSheet("显示钱包设置", "取消", null, "显示", "不显示");
+                    if (c == "显示" || c == "不显示")
+                    {
+                        _s.WalletShow = c == "显示" ? "desktop" : "none";
+                        item.ValueText = c;
+                        AppSettings.BumpUiVersion();
+                    }
+                    break;
+                }
+            case "budget_tip":
+                {
+                    var c = await Shell.Current.DisplayActionSheet("预算启动提示", "取消", null, "开启提醒", "关闭提醒");
+                    if (c == "开启提醒" || c == "关闭提醒")
+                    {
+                        _s.BudgetTipEnabled = c == "开启提醒";
+                        item.ValueText = ValueTextForKey("budget_tip");
+                        await CommunityToolkit.Maui.Alerts.Toast.Make(
+                            _s.BudgetTipEnabled ? "已开启预算启动提示" : "已关闭预算启动提示").Show();
+                    }
+                    break;
+                }
+            case "protect":
+            case "permission":
+                {
+                    var isProtect = item.Key == "protect";
+                    var title = isProtect ? "后台保护管理" : "系统权限管理";
+                    var desc = isProtect
+                        ? "将打开系统设置中的应用详情页，可在其中配置后台运行 / 电池优化白名单（不同机型入口名称略有差异）。"
+                        : "将打开系统设置中的应用详情页，可在其中查看并授予应用权限。";
+                    var open = await Shell.Current.DisplayAlert(title, desc, "打开系统设置", "取消");
+                    if (!open) break;
+                    try
+                    {
+                        Microsoft.Maui.ApplicationModel.AppInfo.Current.ShowSettingsUI();
+                    }
+                    catch (Exception ex)
+                    {
+                        await Shell.Current.DisplayAlert("无法打开", $"当前平台不支持直接跳转：{ex.Message}", "好");
+                    }
                     break;
                 }
             default:
-                await CommunityToolkit.Maui.Alerts.Toast.Make($"{item.Title}：尚未开放，敬请期待").Show();
+                if (Unavailable.TryGetValue(item.Key, out var reason))
+                    await Shell.Current.DisplayAlert(item.Title,
+                        $"{reason}。\n\n该项在当前版本暂不可用，设置项予以保留以便后续版本接入对应能力。", "好");
+                else
+                    await CommunityToolkit.Maui.Alerts.Toast.Make($"{item.Title}：尚未开放，敬请期待").Show();
                 break;
         }
     }

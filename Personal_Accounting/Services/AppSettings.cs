@@ -92,6 +92,8 @@ public class AppSettings
     // 默认账户 / 预算
     public bool HomeBudgetShow { get => G("set_home_budget", true); set => S("set_home_budget", value); }
     public bool AutoBudget { get => G("set_auto_budget", false); set => S("set_auto_budget", value); }
+    /// <summary>启动时提醒本月预算状态</summary>
+    public bool BudgetTipEnabled { get => G("set_budget_tip", false); set => S("set_budget_tip", value); }
 
     // 智能助手
     public bool QuickRecordButton { get => G("set_quick_record", true); set => S("set_quick_record", value); }
@@ -114,6 +116,13 @@ public class AppSettings
     public string BackupPath { get => G("bk_path", ""); set => S("bk_path", value); }
     public int DailyBackupLimit { get => G("bk_daily_limit", 0); set => S("bk_daily_limit", value); } // 0=无限制
     public string WebDavConfig { get => G("bk_webdav_cfg", ""); set => S("bk_webdav_cfg", value); }
+
+    /// <summary>
+    /// 界面类设置的版本号。任何影响列表渲染的设置变更后自增，
+    /// 列表页把 UiVersion 并入缓存指纹，从而在返回页面时重建，而不是沿用旧控件。
+    /// </summary>
+    public static int UiVersion { get; private set; }
+    public static void BumpUiVersion() => UiVersion++;
 
     private static bool G(string key, bool def) => Preferences.Default.Get(key, def);
     private static void S(string key, bool value) => Preferences.Default.Set(key, value);
