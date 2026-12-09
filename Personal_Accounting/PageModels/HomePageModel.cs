@@ -18,7 +18,6 @@ public partial class HomePageModel : ObservableObject
     private readonly AccountRepository _accounts;
     private readonly QuickRecordParser _parser;
     private readonly VoiceInput _voice;
-    private readonly StartupWorkService _startup;
     private readonly AppSettings _settings;
 
     private DateTime _suppressTapUntil = DateTime.MinValue;
@@ -26,12 +25,15 @@ public partial class HomePageModel : ObservableObject
     /// <summary>上次列表内容的指纹，用于避免无变化时重建列表（保住滚动位置）</summary>
     private string _lastSignature = "";
 
+    /// <summary>账本切换菜单的指纹：账本列表未变化时跳过 Clear/Add，避免切 Tab 回来重建</summary>
+    private string _lastLedgerSignature = "";
+
     /// <summary>预算启动提示每次应用启动只弹一次</summary>
     private static bool _budgetTipShown;
 
     public HomePageModel(LedgerContext ledger, LedgerRepository ledgers, TransactionRepository transactions, BudgetRepository budgets,
         CategoryRepository categories, AccountRepository accounts, QuickRecordParser parser, VoiceInput voice,
-        StartupWorkService startup, AppSettings settings)
+        AppSettings settings)
     {
         _ledger = ledger;
         _ledgers = ledgers;
@@ -41,7 +43,6 @@ public partial class HomePageModel : ObservableObject
         _accounts = accounts;
         _parser = parser;
         _voice = voice;
-        _startup = startup;
         _settings = settings;
     }
 
@@ -68,21 +69,39 @@ public partial class HomePageModel : ObservableObject
 
     public async Task LoadAsync()
     {
+        StartupTrace.Mark("LoadAsync: enter");
         IsRefreshing = true;
         try
         {
+            // EnsureValidAsync 内部会 await 数据库初始化（已在后台线程并行执行），
+            // 主线程在此挂起而不是被 SQLite 同步 I/O 卡住。
             var ledgerId = await _ledger.EnsureValidAsync();
-            var ledger = await _ledger.GetCurrentAsync();
+            StartupTrace.Mark("LoadAsync: db ready");
+
+            // 账本列表一次取回，同时供「当前账本名」与「账本切换菜单」使用（原来 3 次查询合并成 1 次）。
+            var ledgers = await _ledgers.GetAllAsync();
+            var ledger = ledgers.FirstOrDefault(x => x.Id == ledgerId);
             LedgerName = string.IsNullOrWhiteSpace(ledger?.Name) ? "日常账本" : ledger!.Name;
+            StartupTrace.Mark("LoadAsync: ledgers");
+
             var today = DateTime.Today;
             var start = PeriodRules.MonthStart(today, _settings.BillMonthStart);
             var end = start.AddMonths(1);
 
-            var (income, expense) = await _transactions.GetTotalsAsync(ledgerId, start, end);
-            var budget = await _budgets.GetAsync(ledgerId, today.Year, today.Month);
+            // 明细一次取回，收支合计在本地累加，省掉一次 GetTotalsAsync 数据库往返。
             var list = await _transactions.GetRangeAsync(ledgerId, start, end);
+            long income = 0, expense = 0;
+            foreach (var t in list)
+            {
+                if (t.Type == TxType.Income) income += t.Amount;
+                else if (t.Type == TxType.Expense) expense += t.Amount;
+            }
+            StartupTrace.Mark("LoadAsync: range+totals");
+
+            var budget = await _budgets.GetAsync(ledgerId, today.Year, today.Month);
             var categories = await _categories.GetAllAsync();
             var accounts = await _accounts.GetAllAsync(ledgerId);
+            StartupTrace.Mark("LoadAsync: budget+meta");
 
             MonthTitle = $"{start.Year}年{start.Month}月";
             ExpenseText = Money.Format(expense);
@@ -137,17 +156,23 @@ public partial class HomePageModel : ObservableObject
 
                 HasRecords = Groups.Count > 0;
             }
+            StartupTrace.Mark("LoadAsync: groups");
 
             // 这两个是读 AppSettings 的计算属性，设置页改动后返回首页要主动通知界面
             OnPropertyChanged(nameof(ShowBudgetCard));
             OnPropertyChanged(nameof(ShowQuickAddButton));
 
-            LedgerItems.Clear();
-            foreach (var item in await _ledgers.GetAllAsync())
-                LedgerItems.Add(new LedgerItem { Id = item.Id, Name = item.Name, IsCurrent = item.Id == ledgerId });
+            var ledgerSignature = string.Join('|', ledgers.Select(l => $"{l.Id},{l.Name}")) + $"/{ledgerId}";
+            if (ledgerSignature != _lastLedgerSignature)
+            {
+                _lastLedgerSignature = ledgerSignature;
+                LedgerItems.Clear();
+                foreach (var item in ledgers)
+                    LedgerItems.Add(new LedgerItem { Id = item.Id, Name = item.Name, IsCurrent = item.Id == ledgerId });
+            }
 
-            // 首屏数据已呈现，再在后台补生成到期周期账单，避免拖慢启动。
-            _ = _startup.RunOnceAsync();
+            // 启动后台工作已移到 App.CreateWindow 延迟触发，不再占用首屏加载路径。
+            StartupTrace.Mark("LoadAsync: done");
         }
         finally
         {

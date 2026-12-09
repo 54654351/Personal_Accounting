@@ -11,13 +11,13 @@
 | 项 | 当前值 |
 | --- | --- |
 | 项目 | Personal_Accounting（.NET MAUI 记账 App） |
-| 迭代版本 | **1.4.0**（2026-12-09 12:19:35） |
+| 迭代版本 | **1.4.1**（2026-12-09 13:40:37） |
 | 应用显示版本 | `1.0` / `ApplicationVersion=1`（`Personal_Accounting.csproj`，**尚未与迭代版本对齐**） |
-| 最近已提交 | `522a62f`（1.4.0 更多设置功能落地）；上一锚点 `6e82059`（1.3.3） |
+| 最近已提交 | `d197431`（文档：同步 1.4.0 真机安装结果）；1.4.1 为本次提交 |
 | 工作区 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
-| 构建 | Windows / Android 双目标 **0 警告 0 错误** |
+| 构建 | Windows / Android 双目标 **0 警告 0 错误**；AOT 手测包 `-p:RunAOTCompilation=true` **0 警告 0 错误**（见 §6） |
 | 测试 | xUnit **21/21 通过**；`dotnet test` 一条命令直接跑通（见 §5.9 / §6） |
-| 真机 | 荣耀 PGT-AN00 已安装 **1.4.0**（2026-12-09 12:52:50，`pm install -r -d` Success、`lastUpdateTime` 已刷新），启动后 pid 20347 存活、logcat 无 FATAL；按约定**不截图**，待用户手测 |
+| 真机 | 荣耀 PGT-AN00 已安装 **1.4.1 最终 AOT 包**（2026-12-09 13:40:37，`pm install -r -d` Success、`lastUpdateTime` 已刷新），启动后 pid 10739 存活、logcat 无 FATAL；按约定**不截图**，待用户手测 |
 | 分支 | 本地 `master`/`main`，无 tag，无远端 |
 
 ---
@@ -44,6 +44,7 @@
 - 通用手法：集合只建一次并整体赋值、`DataVersion` 缓存、重活挪到转场动画之后、控件虚拟化、`IReadOnlyList` 一次通知。
 - 日历热切换 p99 从 300ms → 44ms → 23ms，连切 5 次 Janky 1.13%。
 - 分类管理 / 更多设置：数据缓存 + 延迟加载 + 页面实例复用（`CachedRouteFactory`，已提交并构建验证）。
+- 冷启动（1.4.1）：新增 `StartupTrace` DEBUG 分段计时（写 crash.log + stdout，`run-as` 可读）。实测瓶颈是 Debug JIT 下 `App.xaml` 资源字典（Colors/Styles/Theme 共 674 行）**632ms** + 首页 XAML（529 行）**624ms**，而不是数据库（LoadAsync 仅 **72ms**）。优化：4 个非首屏 Tab 改 `ContentTemplate` 懒加载、DB 建表/迁移移到后台线程、首页数据加载排到首帧之后、账本查询 3 次合并 1 次、收支合计本地累加、启动后台工作延后 800ms；再用 AOT 包把冷启动稳定值从 3273ms 降到 2150ms（-34%）。
 
 ### 工程 / 安全
 - xUnit 测试项目（21 个测试）；Windows 目标 **0 警告是硬要求**（`XC0025` 编译绑定告警需清零）。
@@ -55,9 +56,9 @@
 
 ## 2. 待办与未决事项
 
-- [x] 1.4.0 APK 已装到荣耀 PGT-AN00（2026-12-09 12:52:50，pid 20347，无 FATAL），按约定不截图。
-- [ ] 用户手测：重点回归①两处类目行高（分类管理一类卡片 ≈40dp、我的页数据管理/更多行 40dp）是否协调一致；②页面实例复用后「分类管理」「更多设置」的展开状态、Tab 状态、开关值是否残留；③**本批 1.4.0 设置项**：逐项拨动开关 / 点选值，确认返回首页、日历、资产、分类管理后效果真实生效。
-- [ ] `csproj` 的 `ApplicationDisplayVersion` / `ApplicationVersion` 与迭代版本 1.4.0 对齐（发版前必做）。
+- [x] 1.4.1 最终 AOT 包已装到荣耀 PGT-AN00（2026-12-09 13:40:37，pid 10739，无 FATAL），按约定不截图。
+- [ ] 用户手测：重点回归①两处类目行高（分类管理一类卡片 ≈40dp、我的页数据管理/更多行 40dp）是否协调一致；②页面实例复用后「分类管理」「更多设置」的展开状态、Tab 状态、开关值是否残留；③**本批 1.4.0 设置项**：逐项拨动开关 / 点选值，确认返回首页、日历、资产、分类管理后效果真实生效；④**冷启动**：点图标到首页是否明显变快（实测约 2.3s），首次切到日历 / 资产 / 统计 / 我的 Tab 是否正常显示（懒加载后首次创建页面）。
+- [ ] `csproj` 的 `ApplicationDisplayVersion` / `ApplicationVersion` 与迭代版本 1.4.1 对齐（发版前必做）。
 - [ ] `PerfTrace` 目前仅 DEBUG 生效，评估发布前是否保留（保留需确认 `crash.log` 不含敏感信息）。
 - [ ] 4 张 `_shot_*.png` 临时截图未加入 `.gitignore`，清理或补忽略规则（**不要直接删，先确认**）。
 - [ ] 年月滚轮曾观察到「滑动年列后弹层消失并跳到 2026 年 1 月」，用户后续明确「功能我测试了没问题」，暂不处理，若复现再查 `WheelPicker.cs` 的吸附锁与遮罩。
@@ -153,6 +154,20 @@ dotnet test  Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj
 
 Android 调试包：`Personal_Accounting/bin/Debug/net9.0-android/com.sherry.accounting-Signed.apk`
 
+**AOT 手测包**（冷启动再降约 1.1s，全量构建约 8 分钟 / 增量约 4 分钟；产物覆盖上面同一个 APK 路径，之后跑普通 Debug 构建会覆盖回 JIT 版）：
+
+```bash
+dotnet build Personal_Accounting/Personal_Accounting.csproj -f net9.0-android -p:RunAOTCompilation=true
+```
+
+**启动分段计时**（DEBUG 包专用，`StartupTrace` 写 `crash.log`；`proc+` 可与 `am start -W` 的 WaitTime 对照）：
+
+```bash
+MSYS_NO_PATHCONV=1 "$ADB" shell am force-stop com.sherry.accounting
+MSYS_NO_PATHCONV=1 "$ADB" shell am start -W -n com.sherry.accounting/crc64a336a13a5030dbc6.MainActivity
+MSYS_NO_PATHCONV=1 "$ADB" shell run-as com.sherry.accounting grep '\[startup\]' files/crash.log
+```
+
 真机安装（Git Bash 下 `MSYS_NO_PATHCONV=1` 必须加，否则 `/data/...` 会被转成 Windows 路径）：
 
 ```bash
@@ -211,5 +226,6 @@ MSYS_NO_PATHCONV=1 "$ADB" shell am start -n com.sherry.accounting/crc64a336a13a5
 | 1.3.2 | 2026-12-09 | 修复分类管理页底部 72dp 空白 | `2a4f230` |
 | 1.3.3 | 2026-12-09 | 分类管理类目高度缩至 3/4；我的页数据管理/更多行统一到同高 | `6e82059` |
 | 1.4.0 | 2026-12-09 | 「更多设置」可实现功能全部接真实消费端；不可实现项改为说明行；UiVersion 显示偏好缓存 | `522a62f`（紧随 `6e82059`） |
+| 1.4.1 | 2026-12-09 | 冷启动优化：Tab 懒加载 + DB 后台初始化 + 首帧后加载 + AOT 包；启动分段计时；3.3s → 2.3s | 本次提交（紧随 `d197431`） |
 
 完整记录见 `docs/DEV-MEMORY-迭代日志.md`。

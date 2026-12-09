@@ -11,13 +11,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 软件当前版本 | **[1.4.0]** |
-| 日期时间 | 2026-12-09 12:19:35 |
-| 本批次一句话 | 「更多设置」能实现的功能全部接上真实消费端，不可实现项改为「点击看原因」说明行 |
-| 提交锚点 | `522a62f`（1.4.0，紧随 `6e82059`） |
+| 软件当前版本 | **[1.4.1]** |
+| 日期时间 | 2026-12-09 13:20:43 |
+| 本批次一句话 | 冷启动优化：定位 5 秒体感根因，Tab 懒加载 + DB 后台初始化 + 首帧后加载 + AOT 包，3.3s → 2.3s |
+| 提交锚点 | 本次提交（1.4.1，紧随 `d197431`） |
 | 工作区状态 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
-| 验证状态 | Windows / Android 双目标 0 警告 0 错误；xUnit **21/21 通过**；APK 12:17:44 重新生成；**真机已安装 1.4.0**（2026-12-09 12:52:50，pid 20347，logcat 无 FATAL），按约定不截图，待用户手测 |
-| 回滚底线 | `6e82059`（可整体退回 1.3.3） |
+| 验证状态 | Windows / Android 双目标 0 警告 0 错误、AOT 构建 0 警告 0 错误；xUnit **21/21 通过**；真机最终 AOT 包已安装，冷启动稳定值 3273ms → **2150ms（-34%）**，切日历 Tab 验证懒加载生效且无崩溃 |
+| 回滚底线 | `d197431`（可整体退回 1.4.0） |
 
 ---
 
@@ -340,7 +340,7 @@
 
 ---
 
-## [1.4.0] - 2026-12-09 12:19:35 — 「更多设置」可实现功能落地（当前版本）
+## [1.4.0] - 2026-12-09 12:19:35 — 「更多设置」可实现功能落地
 
 软件当前版本：[1.4.0] - 日期时间：2026-12-09 12:19:35
 
@@ -385,6 +385,50 @@
 - 验证：`dotnet build` 双目标 **0 警告 0 错误**；`dotnet test` **21/21 通过**；APK 12:17:44 重新生成。真机 2026-12-09 12:52:50 插线后 `adb push`（37.8 MB/s）+ `pm install -r -d` → Success，`lastUpdateTime` 已刷新；`am force-stop` + `am start` 后 pid 20347 存活、logcat 无 FATAL；按用户偏好**不截图核对**，留给用户手测。
 - 提交锚点：`522a62f`（1.4.0，紧随 `6e82059`）；上一锚点 `6e82059`
 - 回滚方式：`git revert <本次提交>`。回滚代码不会删除手机上已写入的 Preferences 值（均有默认值，可忽略）。
+
+---
+
+## [1.4.1] - 2026-12-09 13:20:43 — 冷启动优化（当前版本）
+
+软件当前版本：[1.4.1] - 日期时间：2026-12-09 13:20:43
+
+### 新增
+- `Services/StartupTrace.cs`：DEBUG 启动分段计时，写 crash.log + stdout；`proc+` 用 `Android.OS.Process.StartElapsedRealtime` 计入 .NET 运行时初始化，可与 `am start -W` 的 WaitTime 对照。Release 下 `Mark` 调用点被编译器移除，无开销。
+- `Personal_Accounting.csproj`：`RunAOTCompilation=true` 时显式关闭 `AndroidUseInterpreter`，消除 XA0119 提示；日常 Debug 双目标构建不受影响。
+
+### 优化
+- `AppShell.xaml.cs`：4 个非首屏 Tab 从 `Content = GetRequiredService<Page>()` 改为 `ContentTemplate` 延迟工厂，启动时只构建首页。真机日志确认 `AppShell: create Calendar` 只在点击 Tab 后才出现。
+- `MauiProgram.cs`：DB 建表 / 列迁移 / 播种移到后台 `Task.Run`，与首屏 XAML 构建并行；`HomePageModel.LoadAsync` await 同一个 `EnsureInitializedAsync`（SemaphoreSlim 幂等），主线程挂起而非被 SQLite 同步 I/O 阻塞。
+- `HomePage.xaml.cs`：`OnAppearing` 里的数据加载改为 `Dispatcher.DispatchAsync` 排到下一个 UI 循环，首帧先绘制。
+- `HomePageModel.LoadAsync`：账本列表 3 次查询合并为 1 次（同时供标题与切换菜单）、收支合计由 `GetTotalsAsync` 改为对明细本地累加、`LedgerItems` 加指纹缓存跳过重建；DB 往返从约 10 次降到 5 次，LoadAsync 实测 72ms。
+- `App.xaml.cs`：周期账单 / 自动预算等启动后台工作从 `LoadAsync` 末尾移到 `CreateWindow` 的 `DispatchDelayed(800ms)`，不与首帧争 DB / CPU。
+- AOT 手测包（`-p:RunAOTCompilation=true`）：301 个程序集转为原生代码，消除 Debug JIT 开销。
+
+### 修复
+- 无功能缺陷修复；本批为性能与可观测性改造。
+
+### 影响范围
+- 源码：`Services/StartupTrace.cs`（新）、`MauiProgram.cs`、`App.xaml.cs`、`AppShell.xaml.cs`、`Pages/HomePage.xaml.cs`、`PageModels/HomePageModel.cs`、`Personal_Accounting.csproj`。
+- 数据：无结构变更，无 Preferences 新增键；首页收支合计由 SQL 聚合改为本地累加，口径一致（只统计 Type=0/1，排除转账）。
+- 行为差异：首页数据在首帧之后一个 UI 循环填充（约几十 ms，UI 不阻塞）；4 个非首屏 Tab 首次切换时才创建页面并触发其 `OnAppearing`。
+
+### 实测数据（荣耀 PGT-AN00 / Android 17，`am start -W`）
+- 优化前（1.4.0 JIT 包，12:52 装）：一次 `LaunchState=UNKNOWN` 3030ms（口径不同，仅作参考）。
+- 本批代码优化后 JIT 包（13:06 装）：同口径 `LaunchState=COLD` 稳定 **3273 / 3270 / 3462ms** —— 说明瓶颈不在数据层，代码优化对总时长影响有限。
+- AOT 首版（13:17 装）：首次 2510ms，稳定 2344 / 2332 / 2328ms ≈ 2.33s。
+- **最终 AOT 包**（csproj 显式关闭解释器，13:40 装）：**2150 / 2164 / 2153ms ≈ 2.15s**，较 JIT 稳定值 **-34%**。
+- 分段（JIT，proc+ 为距进程启动）：运行时 399ms → DI Build 152ms → App 资源字典 632ms → 首页 XAML 624ms → LoadAsync 72ms → 首帧渲染等约 750ms → Loaded 共 2629ms。
+- 分段（最终 AOT）：运行时 236ms → DI Build 120ms → App 资源字典 364ms → 首页 XAML 256ms → LoadAsync 72ms → Loaded 共 1727ms。XAML 初始化 632→364ms、624→256ms 是 AOT 的主要收益。
+
+### 结论（用户问「是什么影响打开软件要 5 秒左右」）
+1. 体感 5 秒 = 桌面图标 / 系统转场（约 0.3~0.5s）+ 实测 WaitTime 3.3s + splash 停留与首帧渲染。
+2. 最大头是 **Debug 包没有 AOT**：XAML 编译生成的 IL 要在启动时 JIT，`App.xaml` 674 行样式资源字典 + 首页 529 行控件树合计约 **1.26s**。
+3. 其次是 **一次性创建 5 个 Tab 页**（已改懒加载）与 **主线程串行约 10 次 SQLite 往返**（已合并 / 后台化）。
+4. 数据库查询本身只占 72ms，不是瓶颈；剩余 2.15s 里还有 MAUI 框架固有开销（运行时、DI、控件树、渲染、系统转场）。再往下压需精简样式表 / 首页 XAML，视觉风险高，本批未动。
+
+- 验证：`dotnet build` 双目标 0 警告 0 错误、最终 AOT 构建 0 警告 0 错误；xUnit 21/21；最终 AOT 包 `pm install -r -d` Success（13:40:37），pid 10739 存活、logcat 无 FATAL；切日历 Tab 验证懒加载生效且无崩溃；按约定**不截图**。
+- 提交锚点：本次提交（1.4.1，紧随 `d197431`）；上一锚点 `d197431`
+- 回滚方式：`git revert <本次提交>`；AOT 包可用普通 Debug 构建覆盖（见主入口 §6）。
 
 ---
 

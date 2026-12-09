@@ -11,6 +11,7 @@ namespace Personal_Accounting
     {
         public static MauiApp CreateMauiApp()
         {
+            StartupTrace.Mark("MauiProgram: enter");
             AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashLog(e.ExceptionObject as Exception);
             TaskScheduler.UnobservedTaskException += (_, e) => WriteCrashLog(e.Exception);
 
@@ -98,10 +99,17 @@ namespace Personal_Accounting
             builder.Services.AddSingleton<AppShell>();
 
             var app = builder.Build();
+            StartupTrace.Mark("MauiProgram: Build done");
 
             Routing.RegisterRoute("manage", new CachedRouteFactory<ManageListPage>(app.Services));
             Routing.RegisterRoute("settings", new CachedRouteFactory<SettingsPage>(app.Services));
 
+            // 数据库建表 / 列迁移 / 首次播种放到后台线程，与首屏 XAML 构建并行。
+            // 首页 LoadAsync 会 await 同一个 EnsureInitializedAsync，内部 SemaphoreSlim 幂等保护，不会重复执行。
+            _ = Task.Run(async () =>
+                await app.Services.GetRequiredService<AppDatabase>().EnsureInitializedAsync());
+
+            StartupTrace.Mark("MauiProgram: return");
             return app;
         }
 

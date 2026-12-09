@@ -34,6 +34,15 @@
 		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
 	</PropertyGroup>
 
+	<!--
+	  可选：性能验证 / 手测包用 AOT（冷启动可再降约 0.9s）：
+	  dotnet build Personal_Accounting/Personal_Accounting.csproj -f net9.0-android -p:RunAOTCompilation=true
+	  AOT 与解释器互斥，显式关闭解释器以免出现 XA0119 提示；日常 Debug 双目标构建不受影响。
+	-->
+	<PropertyGroup Condition="'$(RunAOTCompilation)'=='true'">
+		<AndroidUseInterpreter>false</AndroidUseInterpreter>
+	</PropertyGroup>
+
 	<ItemGroup>
 		<!-- App Icon -->
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#67B39F" />
