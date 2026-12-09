@@ -50,7 +50,7 @@ public partial class ProfilePageModel : ObservableObject
     }
 
     [ObservableProperty] private string nickname = "我爱记账";
-    [ObservableProperty] private string avatarText = "爱";
+    [ObservableProperty] private string avatarText = "鹏";
     [ObservableProperty] private string daysText = "坚持记账的第 1 天";
     [ObservableProperty] private string countText = "已记录 0 条账单";
     [ObservableProperty] private string themeText = "跟随系统";
@@ -67,11 +67,9 @@ public partial class ProfilePageModel : ObservableObject
         var ledgerId = await _ledger.EnsureValidAsync();
 
         var nickname = _settings.Nickname;
+        // 头像文字固定为「鹏」，昵称仍可单独修改
         if (Nickname != nickname)
-        {
             Nickname = nickname;
-            AvatarText = string.IsNullOrEmpty(nickname) ? "爱" : nickname[..1];
-        }
 
         var theme = _settings.ThemeDisplay;
         if (ThemeText != theme)

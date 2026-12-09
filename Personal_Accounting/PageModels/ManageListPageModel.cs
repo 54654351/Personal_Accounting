@@ -17,6 +17,9 @@ public partial class CategoryRow : ObservableObject
 
     [ObservableProperty] private bool expanded;
 
+    /// <summary>全部二级格子；折叠时不灌进 Children，避免创建上百个用不到的控件</summary>
+    private List<CategoryChild> _allChildren = new();
+
     public ObservableCollection<CategoryChild> Children { get; } = new();
 
     /// <summary>展开箭头：用字体图标，比文本三角更清晰、大小可控</summary>
@@ -27,10 +30,29 @@ public partial class CategoryRow : ObservableObject
     /// <summary>展开区域是否可见</summary>
     public bool ShowChildren => Expanded;
 
+    public void SetChildren(IEnumerable<CategoryChild> children)
+    {
+        _allChildren = children.ToList();
+        SyncChildren();
+    }
+
     partial void OnExpandedChanged(bool value)
     {
         OnPropertyChanged(nameof(Chevron));
         OnPropertyChanged(nameof(ShowChildren));
+        SyncChildren();
+    }
+
+    private void SyncChildren()
+    {
+        if (!Expanded)
+        {
+            if (Children.Count > 0) Children.Clear();
+            return;
+        }
+        if (Children.Count == _allChildren.Count) return;
+        Children.Clear();
+        foreach (var child in _allChildren) Children.Add(child);
     }
 }
 
@@ -65,6 +87,13 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     private string _mode = "category";
     private long _currentLedgerId;
 
+    // 分类数据没变化时跳过重建（切 tab、弹窗返回等场景）
+    private int _loadedVersion = int.MinValue;
+    private string _loadedMode = "";
+    private TxType _loadedTab = (TxType)(-1);
+    private bool _loadedOnlyLedger;
+    private long _loadedLedgerId = -1;
+
     public ManageListPageModel(CategoryRepository categories, TagRepository tags,
         LedgerRepository ledgers, LedgerContext ledger)
     {
@@ -90,6 +119,16 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
 
     public bool IsCategoryMode => _mode == "category";
 
+    /// <summary>账本没有收支类型，顶部「支出/收入」只在分类、标签模式显示</summary>
+    public bool ShowTypeTabs => _mode != "ledger";
+
+    private void ApplyAddText() => AddText = _mode switch
+    {
+        "tag" => CurrentTab == TxType.Income ? "新增收入标签" : "新增支出标签",
+        "ledger" => "新增账本",
+        _ => "新增分类",
+    };
+
     /// <summary>提示条仅在分类模式且未被关闭时显示</summary>
     public bool ShowCategoryTip => ShowTip && IsCategoryMode;
 
@@ -102,6 +141,7 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
 
         OnPropertyChanged(nameof(IsCategoryMode));
         OnPropertyChanged(nameof(ShowCategoryTip));
+        OnPropertyChanged(nameof(ShowTypeTabs));
     }
 
     public async Task LoadAsync()
@@ -113,17 +153,20 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
             "ledger" => "账本管理",
             _ => "分类管理",
         };
-        AddText = _mode switch
-        {
-            "tag" => "新增标签",
-            "ledger" => "新增账本",
-            _ => "新增分类",
-        };
+        ApplyAddText();
 
         if (_mode == "category")
-            await LoadCategoriesAsync();
+        {
+            var version = CategoryRepository.DataVersion;
+            var unchanged = version == _loadedVersion && _loadedMode == _mode
+                && _loadedTab == CurrentTab && _loadedOnlyLedger == OnlyThisLedger
+                && _loadedLedgerId == _currentLedgerId && CategoryRows.Count > 0;
+            if (!unchanged) await LoadCategoriesAsync();
+        }
         else
+        {
             await LoadSimpleRowsAsync();
+        }
     }
 
     private async Task LoadCategoriesAsync()
@@ -160,9 +203,10 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
                 Expanded = expandedIds.Contains(p.Id),
             };
 
+            var children = new List<CategoryChild>();
             if (childrenByParent.TryGetValue(p.Id, out var kids))
                 foreach (var c in kids)
-                    row.Children.Add(new CategoryChild
+                    children.Add(new CategoryChild
                     {
                         Id = c.Id,
                         ParentId = p.Id,
@@ -171,12 +215,19 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
                     });
 
             // 网格末尾的「新增」格子
-            row.Children.Add(new CategoryChild { Id = 0, ParentId = p.Id, Name = "新增", IsAdd = true });
+            children.Add(new CategoryChild { Id = 0, ParentId = p.Id, Name = "新增", IsAdd = true });
+            row.SetChildren(children);
 
             rows.Add(row);
         }
 
         CategoryRows = new ObservableCollection<CategoryRow>(rows);
+
+        _loadedVersion = CategoryRepository.DataVersion;
+        _loadedMode = _mode;
+        _loadedTab = CurrentTab;
+        _loadedOnlyLedger = OnlyThisLedger;
+        _loadedLedgerId = _currentLedgerId;
     }
 
     private async Task LoadSimpleRowsAsync()
@@ -185,7 +236,7 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         switch (_mode)
         {
             case "tag":
-                foreach (var tag in await _tags.GetAllAsync())
+                foreach (var tag in await _tags.GetByTypeAsync(CurrentTab))
                     SimpleRows.Add(new ManageRow { Id = tag.Id, Title = tag.Name, Subtitle = "点击右侧删除" });
                 break;
             case "ledger":
@@ -354,7 +405,7 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         {
             var name = await Shell.Current.DisplayPromptAsync("新增标签", "请输入标签名称", "创建", "取消", "如：出差");
             if (string.IsNullOrWhiteSpace(name)) return;
-            await _tags.AddAsync(name.Trim());
+            await _tags.AddAsync(name.Trim(), CurrentTab);
             await LoadSimpleRowsAsync();
             return;
         }
@@ -397,15 +448,19 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         await LoadSimpleRowsAsync();
     }
 
-    // 属性变更后统一重新加载，避免跨线程修改集合
-    partial void OnCurrentTabChanged(TxType value) => _ = ReloadCategoriesSafeAsync();
-    partial void OnOnlyThisLedgerChanged(bool value) => _ = ReloadCategoriesSafeAsync();
+    // 属性变更后按当前模式重新加载，避免跨线程修改集合
+    partial void OnCurrentTabChanged(TxType value) => _ = ReloadSafeAsync();
+    partial void OnOnlyThisLedgerChanged(bool value) => _ = ReloadSafeAsync();
 
-    private async Task ReloadCategoriesSafeAsync()
+    private async Task ReloadSafeAsync()
     {
         try
         {
-            await LoadCategoriesAsync();
+            if (_mode == "category")
+                await LoadCategoriesAsync();
+            else
+                await LoadSimpleRowsAsync();
+            ApplyAddText();
         }
         catch
         {

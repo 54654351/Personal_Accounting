@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="Personal_Accounting.Pages.SearchPage"
     x:Name="SearchRoot"
@@ -9,7 +9,8 @@
     xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
     x:DataType="vm:SearchPageModel"
     BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
-    Shell.NavBarIsVisible="False">
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
 
     <Grid RowDefinitions="Auto,*">
 

@@ -156,7 +156,8 @@ public sealed class AppDatabase
 
             CREATE TABLE IF NOT EXISTS Tag(
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                Name TEXT NOT NULL
+                Name TEXT NOT NULL,
+                Type INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS SmartKeyword(
@@ -235,6 +236,7 @@ public sealed class AppDatabase
         // 兼容迁移：旧库缺少的新列在此补齐
         await EnsureColumnAsync(conn, "Category", "DarkIcon", "TEXT", "''");
         await EnsureColumnAsync(conn, "Category", "OnlyLedgerId", "INTEGER NOT NULL", "0");
+        await EnsureColumnAsync(conn, "Tag", "Type", "INTEGER NOT NULL", "0");
     }
 
     private static async Task EnsureColumnAsync(SqliteConnection conn, string table, string column, string type, string def)

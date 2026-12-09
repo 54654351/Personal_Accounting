@@ -7,7 +7,8 @@
     x:Class="Personal_Accounting.Pages.ManageListPage"
     Title="{Binding Title}"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.TabBarIsVisible="False">
 
     <Grid RowDefinitions="Auto,Auto,*">
 
@@ -36,6 +37,7 @@
                 FontSize="20"
                 FontAttributes="Bold"
                 Padding="2,4"
+                IsVisible="{Binding ShowTypeTabs}"
                 VerticalOptions="Center">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnExpenseTab" />
@@ -48,6 +50,7 @@
                 Text="收入"
                 FontSize="18"
                 Padding="2,4"
+                IsVisible="{Binding ShowTypeTabs}"
                 VerticalOptions="Center">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnIncomeTab" />

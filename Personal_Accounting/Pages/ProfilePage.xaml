@@ -54,7 +54,8 @@
                         BindableLayout.ItemsSource="{Binding Tiles}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="pm:ProfileEntry">
-                                <VerticalStackLayout FlexLayout.Basis="25%" Padding="2,6" Spacing="6">
+                                <VerticalStackLayout FlexLayout.Basis="24%" FlexLayout.Grow="1" FlexLayout.Shrink="1"
+                                                     Padding="0,6" Spacing="6">
                                     <VerticalStackLayout.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnTileTapped" />
                                     </VerticalStackLayout.GestureRecognizers>

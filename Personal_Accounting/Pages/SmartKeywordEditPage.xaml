@@ -8,7 +8,8 @@
     x:DataType="vm:SmartKeywordEditPageModel"
     Title="{Binding Title}"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.TabBarIsVisible="False">
 
     <Grid>
         <Grid RowDefinitions="Auto,*">

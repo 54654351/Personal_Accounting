@@ -8,7 +8,8 @@
     xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
     x:DataType="vm:AccountEditPageModel"
     BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
-    Shell.NavBarIsVisible="False">
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
 
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,10,16,14" RowSpacing="12">
 

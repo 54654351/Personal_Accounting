@@ -10,17 +10,30 @@ public class TagRepository
 
     public async Task<List<Tag>> GetAllAsync()
     {
+        await _db.EnsureInitializedAsync();
         await using var conn = await _db.OpenAsync();
-        return await conn.QueryAsync("SELECT Id, Name FROM Tag ORDER BY Id",
-            r => new Tag { Id = r.GetInt64(0), Name = r.GetStringOrEmpty(1) });
+        return await conn.QueryAsync("SELECT Id, Name, Type FROM Tag ORDER BY Id",
+            r => new Tag { Id = r.GetInt64(0), Name = r.GetStringOrEmpty(1), Type = (TxType)r.GetInt32(2) });
     }
 
-    public async Task<long> AddAsync(string name)
+    /// <summary>按收支类型取标签，标签管理页切换「支出/收入」时用</summary>
+    public async Task<List<Tag>> GetByTypeAsync(TxType type)
     {
+        await _db.EnsureInitializedAsync();
+        await using var conn = await _db.OpenAsync();
+        return await conn.QueryAsync("SELECT Id, Name, Type FROM Tag WHERE Type=@t ORDER BY Id",
+            r => new Tag { Id = r.GetInt64(0), Name = r.GetStringOrEmpty(1), Type = (TxType)r.GetInt32(2) },
+            ("@t", (int)type));
+    }
+
+    public async Task<long> AddAsync(string name, TxType type = TxType.Expense)
+    {
+        await _db.EnsureInitializedAsync();
         await using var conn = await _db.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "INSERT INTO Tag(Name) VALUES(@n)";
+        cmd.CommandText = "INSERT INTO Tag(Name, Type) VALUES(@n, @t)";
         cmd.Parameters.AddWithValue("@n", name);
+        cmd.Parameters.AddWithValue("@t", (int)type);
         await cmd.ExecuteNonQueryAsync();
         return await conn.ScalarLongAsync("SELECT last_insert_rowid()");
     }
@@ -29,6 +42,7 @@ public class TagRepository
     public async Task<List<(long Id, string Name, long Income, long Expense)>> GetTotalsAsync(
         long ledgerId, DateTime start, DateTime endExclusive)
     {
+        await _db.EnsureInitializedAsync();
         await using var conn = await _db.OpenAsync();
         return await conn.QueryAsync("""
             SELECT t.Id, t.Name,
@@ -47,6 +61,7 @@ public class TagRepository
 
     public async Task DeleteAsync(long id)
     {
+        await _db.EnsureInitializedAsync();
         await using var conn = await _db.OpenAsync();
         using var trans = conn.BeginTransaction();
         await conn.ExecuteAsync(trans, "DELETE FROM TxTag WHERE TagId=@id", ("@id", id));

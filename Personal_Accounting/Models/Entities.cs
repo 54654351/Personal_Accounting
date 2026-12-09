@@ -52,6 +52,8 @@ public class Tag
 {
     public long Id { get; set; }
     public string Name { get; set; } = "";
+    /// <summary>标签归属的收支类型：支出 / 收入</summary>
+    public TxType Type { get; set; }
 }
 
 /// <summary>自定义智能分类：一句话记账时，命中关键词就归到指定分类</summary>

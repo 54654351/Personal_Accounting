@@ -8,7 +8,8 @@
     xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
     x:DataType="vm:RecordPageModel"
     BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
-    Shell.NavBarIsVisible="False">
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
 
     <ContentPage.Resources>
         <Style x:Key="Key" TargetType="Button">

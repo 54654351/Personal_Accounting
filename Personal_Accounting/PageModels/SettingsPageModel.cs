@@ -29,67 +29,64 @@ public class SettingsGroup
 public partial class SettingsPageModel : ObservableObject
 {
     private readonly AppSettings _s;
+    private bool _built;
 
     public SettingsPageModel(AppSettings s) => _s = s;
 
-    public ObservableCollection<SettingsGroup> Groups { get; } = new();
+    [ObservableProperty] private ObservableCollection<SettingsGroup> groups = new();
 
     public void Load()
     {
-        Groups.Clear();
+        // 约 30 行设置、近 300 个控件：只构建一次，且整体赋值只触发一次布局
+        if (_built) return;
+        _built = true;
 
-        Groups.Add(Make("安全设置",
-            Toggle("生物解锁", "支持指纹解锁，人脸解锁等安全认证", _s.BiometricUnlock),
-            Toggle("手势解锁", "绘制手势图案解锁", _s.GestureUnlock)));
+        var list = new List<SettingsGroup>
+        {
+            Make("安全设置",
+                Toggle("生物解锁", "支持指纹解锁，人脸解锁等安全认证", _s.BiometricUnlock),
+                Toggle("手势解锁", "绘制手势图案解锁", _s.GestureUnlock)),
+            Make("多币种",
+                Toggle("显示汇率显示", "自动获取汇率", _s.ShowExchangeRate),
+                Toggle("备注优先显示", null, _s.NotePriority)),
+            Make("分类",
+                Toggle("分类精简", "分类选择更聚焦更便于分类", _s.CategoryCompact),
+                Value("时间排序", "cat_sort")),
+            Make("金额",
+                Toggle("自动定位", "显示交易记录发生的地址", _s.AutoLocate),
+                Value("金额颜色", "amount_color")),
+            Make("图标",
+                Tap("图标设置", "从系统应用自带图标自由更换图标", "icon"),
+                Value("字体大小", "font_size"),
+                Toggle("导航栏文字", null, _s.ShowNavText)),
+            Make("快速操作",
+                Toggle("快捷操作", "长按，快速导入等设置", _s.QuickActions),
+                Value("账单月起始日", "month_start"),
+                Value("日记周起始日", "week_start")),
+            Make("默认账户",
+                Toggle("首页预算显示", null, _s.HomeBudgetShow),
+                Toggle("自动预算", "启动时自动生成下月预算", _s.AutoBudget),
+                Tap("预算启动提示", null, "budget_tip")),
+            Make("智能助手",
+                Toggle("自动手动记账按钮", "快捷手势启动语音输入自动入账", _s.QuickRecordButton),
+                Toggle("历史记录显示", "记录历史交易记录", _s.ShowHistory),
+                Toggle("账户金额不记提醒", null, _s.AccountLowRemind),
+                Toggle("日元无利息", null, _s.JpyNoInterest)),
+            Make("桌面",
+                Tap("桌面下拉快捷方式", "添加到桌面，活动和快捷方式", "desktop_shortcut")),
+            Make("功能模块选择",
+                Toggle("数字键盘序列", null, _s.NumberKeyboardSeq),
+                Value("显示钱包设置", "wallet_show")),
+            Make("悬浮窗",
+                Toggle("悬浮窗功能", "智能记账", _s.FloatingWindow),
+                Tap("系统下拉快捷方式", "未设置", "sys_shortcut")),
+            Make("退出",
+                Toggle("退出时手势模式", "需要再次认证", _s.ExitGesture),
+                Tap("后台保护管理", null, "protect"),
+                Tap("系统权限管理", null, "permission")),
+        };
 
-        Groups.Add(Make("多币种",
-            Toggle("显示汇率显示", "自动获取汇率", _s.ShowExchangeRate),
-            Toggle("备注优先显示", null, _s.NotePriority)));
-
-        Groups.Add(Make("分类",
-            Toggle("分类精简", "分类选择更聚焦更便于分类", _s.CategoryCompact),
-            Value("时间排序", "cat_sort")));
-
-        Groups.Add(Make("金额",
-            Toggle("自动定位", "显示交易记录发生的地址", _s.AutoLocate),
-            Value("金额颜色", "amount_color")));
-
-        Groups.Add(Make("图标",
-            Tap("图标设置", "从系统应用自带图标自由更换图标", "icon"),
-            Value("字体大小", "font_size"),
-            Toggle("导航栏文字", null, _s.ShowNavText)));
-
-        Groups.Add(Make("快速操作",
-            Toggle("快捷操作", "长按，快速导入等设置", _s.QuickActions),
-            Value("账单月起始日", "month_start"),
-            Value("日记周起始日", "week_start")));
-
-        Groups.Add(Make("默认账户",
-            Toggle("首页预算显示", null, _s.HomeBudgetShow),
-            Toggle("自动预算", "启动时自动生成下月预算", _s.AutoBudget),
-            Tap("预算启动提示", null, "budget_tip")));
-
-        Groups.Add(Make("智能助手",
-            Toggle("自动手动记账按钮", "快捷手势启动语音输入自动入账", _s.QuickRecordButton),
-            Toggle("历史记录显示", "记录历史交易记录", _s.ShowHistory),
-            Toggle("账户金额不记提醒", null, _s.AccountLowRemind),
-            Toggle("日元无利息", null, _s.JpyNoInterest)));
-
-        Groups.Add(Make("桌面",
-            Tap("桌面下拉快捷方式", "添加到桌面，活动和快捷方式", "desktop_shortcut")));
-
-        Groups.Add(Make("功能模块选择",
-            Toggle("数字键盘序列", null, _s.NumberKeyboardSeq),
-            Value("显示钱包设置", "wallet_show")));
-
-        Groups.Add(Make("悬浮窗",
-            Toggle("悬浮窗功能", "智能记账", _s.FloatingWindow),
-            Tap("系统下拉快捷方式", "未设置", "sys_shortcut")));
-
-        Groups.Add(Make("退出",
-            Toggle("退出时手势模式", "需要再次认证", _s.ExitGesture),
-            Tap("后台保护管理", null, "protect"),
-            Tap("系统权限管理", null, "permission")));
+        Groups = new ObservableCollection<SettingsGroup>(list);
     }
 
     private SettingsGroup Make(string title, params SettingsItem[] items)

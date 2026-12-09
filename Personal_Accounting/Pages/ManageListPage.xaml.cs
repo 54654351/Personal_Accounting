@@ -14,25 +14,27 @@ public partial class ManageListPage : ContentPage
         BindingContext = model;
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
         base.OnAppearing();
-        try
+        // 让转场动画先跑完，再查库与构建卡片，避免点击时掉帧
+        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), async () =>
         {
-            await _model.LoadAsync();
-            UpdateTabStyle();
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("加载失败", ex.Message, "好");
-        }
+            try
+            {
+                await _model.LoadAsync();
+                UpdateTabStyle();
+            }
+            catch (Exception ex)
+            {
+                try { await DisplayAlert("加载失败", ex.Message, "好"); } catch { }
+            }
+        });
     }
 
     /// <summary>顶部「支出 / 收入」文字切换：选中项更大更粗</summary>
     private void UpdateTabStyle()
     {
-        if (!_model.IsCategoryMode) return;
-
         var isExpense = _model.CurrentTab == TxType.Expense;
         Apply(TabExpense, isExpense);
         Apply(TabIncome, !isExpense);

@@ -15,7 +15,8 @@ public partial class SettingsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        _model.Load();
+        // 等转场动画结束再填充 12 组设置，避免点进来时那一帧被近 300 个控件拖慢
+        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () => _model.Load());
     }
 
     private void OnToggle(object sender, ToggledEventArgs e)

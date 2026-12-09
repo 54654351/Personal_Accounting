@@ -8,7 +8,8 @@
     x:DataType="vm:SmartKeywordListPageModel"
     Title="自定义智能分类"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.TabBarIsVisible="False">
 
     <Grid RowDefinitions="Auto,*,Auto">
 

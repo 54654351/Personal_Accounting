@@ -208,19 +208,17 @@
                     Text="{x:Static fonts:FluentUI.mic_24_regular}"
                     FontSize="24"
                     TextColor="White" />
-                <Border
-                    WidthRequest="19"
-                    HeightRequest="19"
+                <Grid
+                    WidthRequest="13"
+                    HeightRequest="13"
                     HorizontalOptions="End"
                     VerticalOptions="End"
-                    Margin="0,0,9,9"
-                    BackgroundColor="White"
-                    StrokeThickness="0">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="10" />
-                    </Border.StrokeShape>
-                    <Label Text="+" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
-                </Border>
+                    Margin="0,0,10,11">
+                    <BoxView Color="White" WidthRequest="9" HeightRequest="2" CornerRadius="1"
+                             HorizontalOptions="Center" VerticalOptions="Center" />
+                    <BoxView Color="White" WidthRequest="2" HeightRequest="9" CornerRadius="1"
+                             HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
             </Grid>
         </Border>
 

@@ -8,7 +8,8 @@
     x:DataType="vm:QuickAddPageModel"
     Shell.NavBarIsVisible="False"
     Shell.PresentationMode="ModalAnimated"
-    BackgroundColor="#72000000">
+    BackgroundColor="#72000000"
+    Shell.TabBarIsVisible="False">
 
     <Grid RowDefinitions="*,Auto">
         <!-- 点击空白处关闭 -->

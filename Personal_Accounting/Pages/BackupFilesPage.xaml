@@ -8,7 +8,8 @@
     xmlns:svc="clr-namespace:Personal_Accounting.Services"
     x:DataType="vm:BackupFilesPageModel"
     BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
-    Shell.NavBarIsVisible="False">
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
 
     <Grid RowDefinitions="Auto,*" Padding="16,10,16,14" RowSpacing="12">
         <Grid ColumnDefinitions="36,*">
