@@ -16,7 +16,7 @@
 | 本批次一句话 | 修复 `dotnet test` 宿主启动失败，并补跑双目标构建与全量测试 |
 | 提交锚点 | `db312a3`（1.3.1）/ `665da15`（1.3.0 批次） |
 | 工作区状态 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
-| 验证状态 | Windows / Android 双目标 0 警告 0 错误；xUnit **21/21 通过**；真机待用户手测 |
+| 验证状态 | Windows / Android 双目标 0 警告 0 错误；xUnit **21/21 通过**；真机已安装 1.3.1 并启动（10:24:24，pid 32588），按约定不截图，待用户手测 |
 | 回滚底线 | `665da15`（可整体退回 1.3.0 批次） |
 
 ---
@@ -276,7 +276,7 @@
   - `dotnet test Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj`：**测试总数 21 / 通过 21 / 失败 0**，耗时 0.70s；构建后 `testhost.exe` 已自动移除。
 - 提交锚点：`db312a3`（代码修复 + 文档同批）；上一锚点 `665da15`
 - 回滚方式：`git revert db312a3`；若换到不受拦截的环境，也可直接删除 csproj 中的 `RemoveTestHostAppHost` target。
-- 仍待人工验证：真机安装与页面实例复用后的状态残留（见主入口「待办」）。
+- 真机：2026-12-09 10:24:24 通过 `adb push` + `pm install -r -d` 安装到荣耀 PGT-AN00（APK 为 10:00 构建产物），`am force-stop` + `am start` 后 `MainActivity` 为 `topResumedActivity`、进程 pid 32588 存活、无致命崩溃日志；按用户偏好**不截图核对**。仍待用户手测页面实例复用后的状态残留（见主入口「待办」）。
 
 ---
 
