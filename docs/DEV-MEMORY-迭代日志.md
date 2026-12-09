@@ -11,13 +11,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 软件当前版本 | **[1.3.0]** |
-| 日期时间 | 2026-12-09 09:37:23 |
-| 本批次一句话 | 五项体验优化 + 分类管理 / 更多设置深度性能改造 |
-| 提交锚点 | `a29e12f`（已提交，08:52）+ 工作区未提交改动（09:37） |
-| 工作区状态 | **不干净**：8 个已跟踪文件被修改、2 个新文件、4 张临时截图 |
-| 验证状态 | 已提交部分：双目标 0 警告 0 错误、xUnit 21/21、真机已安装；**未提交部分尚未构建验证** |
-| 回滚底线 | `a29e12f`（已提交部分）；未提交改动需先 `git stash` 或手工备份 |
+| 软件当前版本 | **[1.3.1]** |
+| 日期时间 | 2026-12-09 10:01:39 |
+| 本批次一句话 | 修复 `dotnet test` 宿主启动失败，并补跑双目标构建与全量测试 |
+| 提交锚点 | `665da15`（1.3.0 批次，已提交）+ 本次提交（1.3.1，紧随其后） |
+| 工作区状态 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
+| 验证状态 | Windows / Android 双目标 0 警告 0 错误；xUnit **21/21 通过**；真机待用户手测 |
+| 回滚底线 | `665da15`（可整体退回 1.3.0 批次） |
 
 ---
 
@@ -184,11 +184,11 @@
 
 ---
 
-## [1.3.0] - 2026-12-09 09:37:23 — 五项体验优化 + 深度性能改造（当前版本）
+## [1.3.0] - 2026-12-09 09:37:23 — 五项体验优化 + 深度性能改造
 
 软件当前版本：[1.3.0] - 日期时间：2026-12-09 09:37:23
 
-> 本批次分两段：**1.3.0-a 已提交**（`a29e12f`，08:52，已构建 + 真机安装，用户自测通过）；**1.3.0-b 仍在工作区未提交**（09:37，尚未构建验证）。
+> 本批次分两段：**1.3.0-a**（`a29e12f`，08:52，已构建 + 真机安装，用户自测通过）；**1.3.0-b**（09:37 记录时尚未提交，已于 `665da15` 提交，并在 1.3.1 完成构建与测试补验证）。
 
 ### 新增了什么内容？
 
@@ -239,13 +239,44 @@
 
 **验证**
 - 1.3.0-a：Windows / Android 双目标 0 警告 0 错误；xUnit 21/21；真机 `adb push` + `pm install -r -d` 安装成功并启动（pid 20968）；用户明确回复「刚才我功能我测试了没问题」。
-- 1.3.0-b：**尚未执行 `dotnet build` / `dotnet test` / 真机安装**，是当前唯一的未验证改动。
+- 1.3.0-b：记录时尚未验证；`665da15` 提交后已在 1.3.1 补跑 `dotnet build`（双目标 0 警告 0 错误）与 `dotnet test`（21/21），详见 1.3.1 条目。
 
 **提交与回滚**
-- 已提交部分锚点 `a29e12f`，过程记录 `3101ffb`（工作要点 + 协作偏好）。
-- 回滚已提交部分：`git revert a29e12f`。
-- 回滚未提交部分：`git stash push -u -m "1.3.0-b perf WIP"` 保存现场后回到 `a29e12f`；或使用 `git checkout -- <file>` 逐文件丢弃（**不可逆，先备份**）。
+- 锚点：`a29e12f`（1.3.0-a）、`665da15`（1.3.0-b + DEV-MEMORY 文档体系）；过程记录 `3101ffb`（工作要点 + 协作偏好）。
+- 回滚：`git revert 665da15` 可退回 1.3.0-a；`git revert a29e12f` 继续退回 1.2.2。
 - 工作区另有 4 张临时截图 `_shot_home.png` / `_shot_profile.png` / `_shot_profile2.png` / `_shot_settings.png`，未被 `.gitignore` 覆盖，不属于本批次交付物。
+
+---
+
+## [1.3.1] - 2026-12-09 10:01:39 — 修复测试宿主启动失败、补齐验证（当前版本）
+
+软件当前版本：[1.3.1] - 日期时间：2026-12-09 10:01:39
+
+> 纯修复 / 验证批次，按版本号规则涨修订号。起因：用户要求「先提交这次改动，提交完再跑一遍测试」，提交 `665da15` 后测试无法启动，排查并修复了本机测试宿主问题。
+
+### 新增了什么内容？
+- `Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj` 新增 `RemoveTestHostAppHost` MSBuild target（仅 Windows 生效，`AfterTargets="Build"`）：构建后删除 `$(OutputPath)testhost.exe`，让 VSTest 回退到 `dotnet exec testhost.dll`。
+- 在 `docs/DEV-MEMORY-迭代日志.md` 追加本条目，并同步更新 `DEV-MEMORY.md` 的快速状态、待办、踩坑与变更索引。
+
+### 优化了什么内容？
+- `dotnet test` 从「必然中止」变为一条命令直接跑通，无需手工移文件、无需 `--no-build`，符合项目「提交前跑 dotnet test」的约定。
+
+### 修复了什么内容？
+- 修复 `dotnet test` 报「Testhost 进程已退出，但出现错误: (空)」、测试运行中止。
+- 根因：诊断日志显示 `testhost.exe` 启动 20ms 后以 **exitcode 5（ACCESS_DENIED）** 退出、stderr 为空、宿主日志未生成；`dotnet exec testhost.dll` 能正常加载 CLR（仅因缺 `--parentprocessid` 参数报错），证明运行时与宿主程序集完好，问题在 apphost 被本机安全策略拦截。移走 `testhost.exe` 后 VSTest 回退到 `dotnet exec`，21 个测试全部通过 → 定位完成。
+- 排查中确认非残留状态：`dotnet build-server shutdown` + `dotnet clean` 重建后仍复现；恢复 apphost 后再次复现，说明是稳定环境问题而非偶发。
+
+### 影响范围
+- 涉及文件：`Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj`、`DEV-MEMORY.md`、`docs/DEV-MEMORY-迭代日志.md`
+- 数据库：无
+- 不兼容变更：无；仅改变测试宿主的启动方式，不改变测试用例与断言行为。非 Windows 平台本就没有 `testhost.exe`，不受影响。
+- 配置 / 构建：`Delete` 带 `ContinueOnError="true"`，文件被占用时不会让构建失败。
+- 验证：
+  - `dotnet build Personal_Accounting/Personal_Accounting.csproj`：Windows + Android 双目标 **0 警告 0 错误**（1.3.0-b 的 XAML / 路由改动首次编译验证）。
+  - `dotnet test Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj`：**测试总数 21 / 通过 21 / 失败 0**，耗时 0.70s；构建后 `testhost.exe` 已自动移除。
+- 提交锚点：本次提交（代码修复 + 文档同批，紧随 `665da15`）；上一锚点 `665da15`
+- 回滚方式：`git revert <本次提交>`；若换到不受拦截的环境，也可直接删除 csproj 中的 `RemoveTestHostAppHost` target。
+- 仍待人工验证：真机安装与页面实例复用后的状态残留（见主入口「待办」）。
 
 ---
 

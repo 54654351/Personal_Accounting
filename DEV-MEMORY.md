@@ -11,13 +11,13 @@
 | 项 | 当前值 |
 | --- | --- |
 | 项目 | Personal_Accounting（.NET MAUI 记账 App） |
-| 迭代版本 | **1.3.0**（2026-12-09 09:37:23） |
+| 迭代版本 | **1.3.1**（2026-12-09 10:01:39） |
 | 应用显示版本 | `1.0` / `ApplicationVersion=1`（`Personal_Accounting.csproj`，**尚未与迭代版本对齐**） |
-| 最近已提交 | `3101ffb`（工作要点）/ `a29e12f`（1.3.0-a 代码） |
-| 工作区 | **不干净** — 8 改 + 2 新增（`CachedRouteFactory.cs`、`PerfTrace.cs`）+ 4 张 `_shot_*.png` 临时截图 |
-| 构建 | 已提交部分：Windows / Android 双目标 0 警告 0 错误；**未提交改动未构建** |
-| 测试 | xUnit 21/21（上次运行）；**未提交改动未跑测试** |
-| 真机 | 荣耀 PGT-AN00 已安装 1.3.0-a 并启动，用户自测通过；1.3.0-b 未安装 |
+| 最近已提交 | `665da15`（DEV-MEMORY 文档体系 + 1.3.0-b 性能改造） |
+| 工作区 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
+| 构建 | Windows / Android 双目标 **0 警告 0 错误** |
+| 测试 | xUnit **21/21 通过**；`dotnet test` 一条命令直接跑通（见 §5.9 / §6） |
+| 真机 | 荣耀 PGT-AN00 已安装 1.3.0-a 并启动，用户自测通过；1.3.0-b / 1.3.1 尚未安装，待用户手测 |
 | 分支 | 本地 `master`/`main`，无 tag，无远端 |
 
 ---
@@ -42,25 +42,25 @@
 ### 性能治理（贯穿多轮）
 - 通用手法：集合只建一次并整体赋值、`DataVersion` 缓存、重活挪到转场动画之后、控件虚拟化、`IReadOnlyList` 一次通知。
 - 日历热切换 p99 从 300ms → 44ms → 23ms，连切 5 次 Janky 1.13%。
-- 分类管理 / 更多设置：数据缓存 + 延迟加载 + 页面实例复用（`CachedRouteFactory`，未提交）。
+- 分类管理 / 更多设置：数据缓存 + 延迟加载 + 页面实例复用（`CachedRouteFactory`，已提交并构建验证）。
 
 ### 工程 / 安全
 - xUnit 测试项目（21 个测试）；Windows 目标 **0 警告是硬要求**（`XC0025` 编译绑定告警需清零）。
 - Android 关闭 `allowBackup`、移除无用网络权限；诊断日志导出。
 - 编译绑定 `MauiEnableXamlCBindingWithSourceCompilation=true`，XAML 需配 `x:DataType`。
+- `dotnet test` 的宿主启动问题已修复（见 §5.9），提交前可直接跑测试。
 
 ---
 
 ## 2. 待办与未决事项
 
-- [ ] **最高优先**：工作区 1.3.0-b 改动（路由复用 / 设置页虚拟化 / 性能探针）需要 `dotnet build` + `dotnet test` + 真机安装验证，然后提交。
-- [ ] 页面实例复用会改变生命周期：`OnAppearing` 重复调用，需回归「分类管理」「更多设置」的展开状态、Tab 状态、开关值是否残留。
-- [ ] `csproj` 的 `ApplicationDisplayVersion` / `ApplicationVersion` 与迭代版本 1.3.0 对齐（发版前必做）。
+- [ ] 将 1.3.0-b / 1.3.1 安装到手机手测（用户偏好：只装不截图）；重点回归页面实例复用后「分类管理」「更多设置」的展开状态、Tab 状态、开关值是否残留。
+- [ ] `csproj` 的 `ApplicationDisplayVersion` / `ApplicationVersion` 与迭代版本 1.3.1 对齐（发版前必做）。
 - [ ] `PerfTrace` 目前仅 DEBUG 生效，评估发布前是否保留（保留需确认 `crash.log` 不含敏感信息）。
 - [ ] 4 张 `_shot_*.png` 临时截图未加入 `.gitignore`，清理或补忽略规则（**不要直接删，先确认**）。
 - [ ] 年月滚轮曾观察到「滑动年列后弹层消失并跳到 2026 年 1 月」，用户后续明确「功能我测试了没问题」，暂不处理，若复现再查 `WheelPicker.cs` 的吸附锁与遮罩。
 - [ ] 「分享中心」仍提示未开放；部分设置项明确标注「未实现」。
-- [ ] 无 Git tag、无远端仓库；如需按版本发布，建议为 1.3.0 打 tag。
+- [ ] 无 Git tag、无远端仓库；如需按版本发布，建议为当前版本打 tag。
 
 ---
 
@@ -132,6 +132,7 @@ Pages(XAML) ─绑定→ PageModels ─调用→ Repositories ─→ AppDatabase
 6. **MAUI Margin 单位是 dp**，3x 屏下 10dp ≈ 30px，别把「10 像素」直接当成 10dp。
 7. **Windows 目标 0 警告是硬要求**，编译绑定 `XC0025` 需靠 `x:DataType` / `x:Reference` 清零；提交前跑 `dotnet test`。
 8. **Debug 构建也内嵌程序集**（`EmbedAssembliesIntoApk`），产物才能直接 `adb install`。
+9. **本机 `dotnet test` 会拦截 apphost `testhost.exe`**（宿主进程退出码 5 / ACCESS_DENIED，测试在启动阶段就中止）。测试项目已加 `RemoveTestHostAppHost` target，在构建后删掉该 exe，VSTest 自动回退到 `dotnet exec testhost.dll`；非 Windows 平台本就没有这个 exe。验证运行时本身是否正常可用 `dotnet exec --runtimeconfig ... testhost.dll`。
 
 ---
 
@@ -144,6 +145,8 @@ cd "C:/Users/admin/Desktop/记账APP/Personal_Accounting"
 dotnet build Personal_Accounting/Personal_Accounting.csproj   # 双目标
 dotnet test  Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj
 ```
+
+> 说明：本机 Windows 安全策略会拦截 `testhost.exe`，上面的 `dotnet test` 依赖 §5.9 的构建后步骤自动移除它，直接执行即可。若换到不受拦截的环境，可从测试 csproj 删除 `RemoveTestHostAppHost` target。
 
 Android 调试包：`Personal_Accounting/bin/Debug/net9.0-android/com.sherry.accounting-Signed.apk`
 
@@ -199,7 +202,8 @@ MSYS_NO_PATHCONV=1 "$ADB" shell am start -n com.sherry.accounting/crc64a336a13a5
 | 1.2.0 | 2026-12-08 | 日历切页优化 + 分类管理页重构 | `42d8eb7` |
 | 1.2.1 | 2026-12-08 | 日历二次重做 + 图标尺寸 | `3630773` |
 | 1.2.2 | 2026-12-08 | 年月滚轮 + 智能分类 + 我的页性能 | `c260721` |
-| 1.3.0-a | 2026-12-09 | 五项体验优化（已验证） | `a29e12f` |
-| 1.3.0-b | 2026-12-09 | 路由复用 / 设置页虚拟化 / 性能探针（**未提交、未验证**） | — |
+| 1.3.0-a | 2026-12-09 | 五项体验优化（用户自测通过） | `a29e12f` |
+| 1.3.0-b | 2026-12-09 | 路由复用 / 设置页虚拟化 / 性能探针 + DEV-MEMORY 文档体系 | `665da15` |
+| 1.3.1 | 2026-12-09 | 修复测试宿主启动失败；双目标构建 0 警告 + xUnit 21/21 补验证 | 本次提交 |
 
 完整记录见 `docs/DEV-MEMORY-迭代日志.md`。

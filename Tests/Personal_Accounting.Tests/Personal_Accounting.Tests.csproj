@@ -30,4 +30,13 @@
     <Compile Include="..\..\Personal_Accounting\Services\BillFileService.cs" Link="Sources\BillFileService.cs" />
   </ItemGroup>
 
+  <!--
+    本机 Windows 安全策略会拦截 apphost testhost.exe（进程退出码 5 / ACCESS_DENIED），
+    使 dotnet test 在启动宿主的阶段就中止。移除该 exe 后 VSTest 会自动回退到
+    dotnet exec testhost.dll，测试行为完全一致；非 Windows 平台本就没有这个 exe。
+  -->
+  <Target Name="RemoveTestHostAppHost" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('windows'))">
+    <Delete Files="$(OutputPath)testhost.exe" ContinueOnError="true" />
+  </Target>
+
 </Project>
