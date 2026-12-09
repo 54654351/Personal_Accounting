@@ -11,13 +11,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 软件当前版本 | **[1.4.1]** |
-| 日期时间 | 2026-12-09 13:20:43 |
-| 本批次一句话 | 冷启动优化：定位 5 秒体感根因，Tab 懒加载 + DB 后台初始化 + 首帧后加载 + AOT 包，3.3s → 2.3s |
-| 提交锚点 | 本次提交（1.4.1，紧随 `d197431`） |
+| 软件当前版本 | **[1.4.2]** |
+| 日期时间 | 2026-12-09 14:14:14 |
+| 本批次一句话 | 冷启动第二轮：样式表瘦身 + 首页隐藏浮层延迟实例化 + 启动打点零 I/O |
+| 提交锚点 | 本次提交（1.4.2，紧随 `58cd3ab`） |
 | 工作区状态 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
-| 验证状态 | Windows / Android 双目标 0 警告 0 错误、AOT 构建 0 警告 0 错误；xUnit **21/21 通过**；真机最终 AOT 包已安装，冷启动稳定值 3273ms → **2150ms（-34%）**，切日历 Tab 验证懒加载生效且无崩溃 |
-| 回滚底线 | `d197431`（可整体退回 1.4.0） |
+| 验证状态 | Windows / Android 双目标 0 警告 0 错误、AOT 构建 0 警告 0 错误；xUnit **21/21 通过**；**真机未复测**（装包时设备物理断连），AOT 包 14:12:25 已生成待安装 |
+| 回滚底线 | `58cd3ab`（可整体退回 1.4.1） |
 
 ---
 
@@ -388,7 +388,7 @@
 
 ---
 
-## [1.4.1] - 2026-12-09 13:20:43 — 冷启动优化（当前版本）
+## [1.4.1] - 2026-12-09 13:20:43 — 冷启动优化
 
 软件当前版本：[1.4.1] - 日期时间：2026-12-09 13:20:43
 
@@ -427,7 +427,38 @@
 4. 数据库查询本身只占 72ms，不是瓶颈；剩余 2.15s 里还有 MAUI 框架固有开销（运行时、DI、控件树、渲染、系统转场）。再往下压需精简样式表 / 首页 XAML，视觉风险高，本批未动。
 
 - 验证：`dotnet build` 双目标 0 警告 0 错误、最终 AOT 构建 0 警告 0 错误；xUnit 21/21；最终 AOT 包 `pm install -r -d` Success（13:40:37），pid 10739 存活、logcat 无 FATAL；切日历 Tab 验证懒加载生效且无崩溃；按约定**不截图**。
-- 提交锚点：本次提交（1.4.1，紧随 `d197431`）；上一锚点 `d197431`
+- 提交锚点：`58cd3ab`（1.4.1，紧随 `d197431`）；上一锚点 `d197431`
+- 回滚方式：`git revert <本次提交>`；AOT 包可用普通 Debug 构建覆盖（见主入口 §6）。
+
+---
+
+## [1.4.2] - 2026-12-09 14:14:14 — 冷启动第二轮（当前版本）
+
+软件当前版本：[1.4.2] - 日期时间：2026-12-09 14:14:14
+
+### 背景
+1.4.1 AOT 包冷启动稳定 2150ms；分段显示剩余大头是 `App.xaml` 资源字典 364ms + 首页 XAML 256ms（合计约 620ms），另有 `StartupTrace` 每次 `Mark` 同步写 `crash.log` / logcat 约 20 次干扰关键路径。
+
+### 优化
+- `Resources/Styles/Styles.xaml` 429→253 行：删除 13 个项目中完全未使用的 MAUI 默认样式（`IndicatorView` / `ListView` / `Picker` / `ProgressBar` / `RadioButton` / `RefreshView` / `SearchBar` / `SearchHandler` / `Slider` / `NavigationPage` / `TabbedPage` + `Headline` / `SubHeadline`）及注释掉的 TitleBar 块。这些样式多带 `VisualStateManager`，实例化开销大；删除前已确认对应控件在 `Pages/*.xaml` 与 C# 代码中均未出现。
+- `Pages/HomePage.xaml`：「更多菜单」「语音录音中提示」两处默认隐藏的浮层（约 118 行控件树）从根 Grid 移入 `ContentPage.Resources` 的 `DataTemplate`，冷启动只解析模板、不构建控件树；根 Grid 加 `x:Name="RootGrid"`。
+- `Pages/HomePage.xaml.cs`：订阅 `HomePageModel.PropertyChanged`，浮层首次需要显示时 `template.CreateContent()` + `RootGrid.Children.Add` + 显式 `BindingContext = _model`，之后靠模板根 Grid 的 `IsVisible` 绑定自动显隐，不重复创建。
+- `App.xaml.cs`：`ThemeRaw == "system"` 时跳过 `UserAppTheme` 赋值（默认即 `Unspecified`），避免对全部 `AppThemeBinding` 触发一次无谓的主题重算；新增 `App: XAML done` 打点区分字典加载与主题赋值。
+- `Services/StartupTrace.cs`：`Mark` 只把打点存内存，新增 `Flush()` 在首屏 `Loaded` 后由后台 `Task.Run` 一次性刷盘，启动关键路径零同步文件 I/O / logcat 写入；`Android.OS.Process.StartElapsedRealtime` 只取一次；`_processStart` 用 `#if ANDROID` 包裹消除 Windows 目标 CS0414 警告。
+- `MauiProgram.cs`：移除 `#if DEBUG` 下的 `builder.Logging.AddDebug()`（诊断已走 `AppDiagnostics` 文件日志），减少 DI Build 时的日志提供程序开销。
+
+### 影响范围
+- 源码：`App.xaml.cs`、`MauiProgram.cs`、`Pages/HomePage.xaml`、`Pages/HomePage.xaml.cs`、`Resources/Styles/Styles.xaml`、`Services/StartupTrace.cs`。
+- 数据：无结构变更，无 Preferences 新增键。
+- 行为差异：①首页「更多菜单 / 语音提示」首次打开时会有一次控件树创建（预计几十 ms，之后复用）；②`StartupTrace` 分段日志改为首屏后一次性写入，`crash.log` 中打点顺序不变；③跟随系统主题时不再显式赋值 `UserAppTheme`，视觉效果一致。
+- 编译：删除样式后 `XC0025` 编译绑定告警仍为 0；Windows 目标 `CS0414` 已清零（首轮构建出现过 2 个，已修）。
+
+### 预期收益与待复测
+- 目标：App 资源字典 364ms、首页 XAML 256ms 各下降约 30~40%，叠加打点零 I/O，期望 `am start -W` 稳定值从 2150ms 降到约 1.8~1.9s。
+- **本轮未能真机复测**：装包时 `adb devices` 为空、`Get-PnpDevice` 中 VID_339B 节点全为 `Unknown`、`pnputil /enable-device` 报「设备没有连接」，与 1.4.0 那轮相同的物理断连；插线后按主入口 §6 一键安装，再取 3 次 `am start -W` 稳定值 + `crash.log` 分段回填本条。
+
+- 验证：`dotnet build` 双目标 **0 警告 0 错误**；`dotnet test` **21/21 通过**；`-p:RunAOTCompilation=true` AOT 构建 **0 警告 0 错误**（14:12:25 出包，301 个程序集转原生码，耗时 8m53s）。**真机安装 / 冷启动复测未完成**，手机当前仍是 1.4.1 AOT 包。
+- 提交锚点：本次提交（1.4.2，紧随 `58cd3ab`）；上一锚点 `58cd3ab`
 - 回滚方式：`git revert <本次提交>`；AOT 包可用普通 Debug 构建覆盖（见主入口 §6）。
 
 ---

@@ -11,7 +11,11 @@ namespace Personal_Accounting
         {
             StartupTrace.Mark("App: ctor enter");
             InitializeComponent();
-            UserAppTheme = settings.Theme;
+            StartupTrace.Mark("App: XAML done");
+            // 「跟随系统」时 UserAppTheme 默认即 Unspecified，跳过赋值，
+            // 避免冷启动对全部 AppThemeBinding 触发一次无谓的主题重算。
+            if (settings.ThemeRaw != "system")
+                UserAppTheme = settings.Theme;
             _services = services;
             StartupTrace.Mark("App: ctor done");
         }

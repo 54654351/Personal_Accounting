@@ -33,10 +33,6 @@ namespace Personal_Accounting
                     fonts.AddFont("FluentSystemIcons-Regular.ttf", FluentUI.FontFamily);
                 });
 
-#if DEBUG
-            builder.Logging.AddDebug();
-#endif
-
             // 数据库
             builder.Services.AddSingleton<AppDatabase>();
             builder.Services.AddSingleton<TransactionRepository>();

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Personal_Accounting.Models;
 using Personal_Accounting.PageModels;
 using Personal_Accounting.Services;
@@ -7,14 +8,42 @@ namespace Personal_Accounting.Pages;
 public partial class HomePage : ContentPage
 {
     private readonly HomePageModel _model;
+    private View? _moreMenuOverlay;
+    private View? _voiceOverlay;
 
     public HomePage(HomePageModel model)
     {
         StartupTrace.Mark("HomePage: ctor enter");
         InitializeComponent();
         BindingContext = _model = model;
+        _model.PropertyChanged += OnModelPropertyChanged;
         StartupTrace.Mark("HomePage: ctor done");
-        Loaded += (_, _) => StartupTrace.Mark("HomePage: Loaded(first frame)");
+        Loaded += (_, _) =>
+        {
+            StartupTrace.Mark("HomePage: Loaded(first frame)");
+            StartupTrace.Flush();
+        };
+    }
+
+    /// <summary>默认隐藏的浮层首次需要显示时才从 DataTemplate 实例化，冷启动不构建整棵控件树。</summary>
+    private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(HomePageModel.IsMoreMenuOpen) && _model.IsMoreMenuOpen)
+            EnsureOverlay("MoreMenuTemplate", ref _moreMenuOverlay);
+        else if (e.PropertyName == nameof(HomePageModel.IsVoiceListening) && _model.IsVoiceListening)
+            EnsureOverlay("VoiceOverlayTemplate", ref _voiceOverlay);
+    }
+
+    private void EnsureOverlay(string key, ref View? slot)
+    {
+        if (slot != null) return;
+        if (Resources.TryGetValue(key, out var resource) && resource is DataTemplate template)
+        {
+            var view = (View)template.CreateContent();
+            view.BindingContext = _model;
+            RootGrid.Children.Add(view);
+            slot = view;
+        }
     }
 
     protected override void OnAppearing()
