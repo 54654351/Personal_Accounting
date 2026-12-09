@@ -74,7 +74,6 @@ namespace Personal_Accounting
             builder.Services.AddTransientWithShellRoute<BillDetailPage, BillDetailPageModel>("detail");
             builder.Services.AddTransientWithShellRoute<QuickAddPage, QuickAddPageModel>("quickadd");
             builder.Services.AddTransientWithShellRoute<AccountEditPage, AccountEditPageModel>("account");
-            builder.Services.AddTransientWithShellRoute<ManageListPage, ManageListPageModel>("manage");
             builder.Services.AddTransientWithShellRoute<CategoryEditPage, CategoryEditPageModel>("categoryedit");
             builder.Services.AddTransientWithShellRoute<SmartKeywordListPage, SmartKeywordListPageModel>("keywords");
             builder.Services.AddTransientWithShellRoute<SmartKeywordEditPage, SmartKeywordEditPageModel>("keywordedit");
@@ -87,13 +86,23 @@ namespace Personal_Accounting
             builder.Services.AddTransientWithShellRoute<SearchPage, SearchPageModel>("search");
             builder.Services.AddTransientWithShellRoute<RecurringListPage, RecurringListPageModel>("recurring");
             builder.Services.AddTransientWithShellRoute<RecurringEditPage, RecurringEditPageModel>("recurringedit");
-            builder.Services.AddTransientWithShellRoute<SettingsPage, SettingsPageModel>("settings");
             builder.Services.AddTransientWithShellRoute<BackupPage, BackupPageModel>("backup");
             builder.Services.AddTransientWithShellRoute<BackupFilesPage, BackupFilesPageModel>("backupfiles");
 
+            // 「分类管理」「更多设置」控件多，改成页面实例复用（见 CachedRouteFactory）：路由在 Build 之后注册
+            builder.Services.AddTransient<ManageListPage>();
+            builder.Services.AddTransient<ManageListPageModel>();
+            builder.Services.AddTransient<SettingsPage>();
+            builder.Services.AddTransient<SettingsPageModel>();
+
             builder.Services.AddSingleton<AppShell>();
 
-            return builder.Build();
+            var app = builder.Build();
+
+            Routing.RegisterRoute("manage", new CachedRouteFactory<ManageListPage>(app.Services));
+            Routing.RegisterRoute("settings", new CachedRouteFactory<SettingsPage>(app.Services));
+
+            return app;
         }
 
         private static void WriteCrashLog(Exception? ex) =>

@@ -1,0 +1,205 @@
+# DEV-MEMORY · 项目开发记忆主入口
+
+> **每次新对话必读。** 这是 AI 协作开发的「当前状态 + 地图」，控制在 300 行以内。
+> 详细的逐次变更台账见 [`docs/DEV-MEMORY-迭代日志.md`](docs/DEV-MEMORY-迭代日志.md)。
+> 与 `.workbuddy/memory/` 的分工：那里是 Agent 内部工作记忆（日志 / 长期偏好，由系统自动维护）；本文件是**面向人和 AI 的项目开发文档**，由每次交付时手动更新，二者不互相替代。
+
+---
+
+## 0. 快速状态（每次交付后更新）
+
+| 项 | 当前值 |
+| --- | --- |
+| 项目 | Personal_Accounting（.NET MAUI 记账 App） |
+| 迭代版本 | **1.3.0**（2026-12-09 09:37:23） |
+| 应用显示版本 | `1.0` / `ApplicationVersion=1`（`Personal_Accounting.csproj`，**尚未与迭代版本对齐**） |
+| 最近已提交 | `3101ffb`（工作要点）/ `a29e12f`（1.3.0-a 代码） |
+| 工作区 | **不干净** — 8 改 + 2 新增（`CachedRouteFactory.cs`、`PerfTrace.cs`）+ 4 张 `_shot_*.png` 临时截图 |
+| 构建 | 已提交部分：Windows / Android 双目标 0 警告 0 错误；**未提交改动未构建** |
+| 测试 | xUnit 21/21（上次运行）；**未提交改动未跑测试** |
+| 真机 | 荣耀 PGT-AN00 已安装 1.3.0-a 并启动，用户自测通过；1.3.0-b 未安装 |
+| 分支 | 本地 `master`/`main`，无 tag，无远端 |
+
+---
+
+## 1. 当前进度（已完成）
+
+### 数据层
+- SQLite（`Microsoft.Data.Sqlite`），单库 `sherry.db`；`AppDatabase` 统一初始化 + `EnsureColumnAsync` 加列迁移。
+- 账本 / 账户删除级联清理周期规则；分类「恢复预设」迁移账单与周期规则引用。
+- 备份恢复：`integrity_check` + `RequiredTables` 校验 + 自动留底 + 连接池清理。
+- 周期补账限最近 90 天 / 每次 200 条，事务批量写入。
+- 搜索筛条件下沉 SQL；标签分批查询；`TransactionRepository.DataVersion` 静态版本号驱动缓存。
+
+### 功能
+- 五个主 Tab：首页、日历、资产、统计、我的（AppShell）。
+- 日历：42 格复用、选日看明细、农历 / 金额二选一、左右滑切月、年月滚轮选择、点「今」回今天。
+- 分类管理：支出 / 收入 Tab、一级卡片展开 5 列二级网格、≡ 手柄菜单（上移 / 下移 / 编辑 / 新增二级 / 删除）、新增页面包屑。
+- 分类关键词 / 自定义智能分类：规则表 + 列表 / 编辑页 + 分类选择弹层；一句话记账长关键词优先命中。
+- 标签管理：已支持收入 / 支出双类型（`Tag.Type`）。
+- 语音 / 一句话记账、预算、周期账单、导入导出（NPOI）、备份文件管理、搜索、设置。
+
+### 性能治理（贯穿多轮）
+- 通用手法：集合只建一次并整体赋值、`DataVersion` 缓存、重活挪到转场动画之后、控件虚拟化、`IReadOnlyList` 一次通知。
+- 日历热切换 p99 从 300ms → 44ms → 23ms，连切 5 次 Janky 1.13%。
+- 分类管理 / 更多设置：数据缓存 + 延迟加载 + 页面实例复用（`CachedRouteFactory`，未提交）。
+
+### 工程 / 安全
+- xUnit 测试项目（21 个测试）；Windows 目标 **0 警告是硬要求**（`XC0025` 编译绑定告警需清零）。
+- Android 关闭 `allowBackup`、移除无用网络权限；诊断日志导出。
+- 编译绑定 `MauiEnableXamlCBindingWithSourceCompilation=true`，XAML 需配 `x:DataType`。
+
+---
+
+## 2. 待办与未决事项
+
+- [ ] **最高优先**：工作区 1.3.0-b 改动（路由复用 / 设置页虚拟化 / 性能探针）需要 `dotnet build` + `dotnet test` + 真机安装验证，然后提交。
+- [ ] 页面实例复用会改变生命周期：`OnAppearing` 重复调用，需回归「分类管理」「更多设置」的展开状态、Tab 状态、开关值是否残留。
+- [ ] `csproj` 的 `ApplicationDisplayVersion` / `ApplicationVersion` 与迭代版本 1.3.0 对齐（发版前必做）。
+- [ ] `PerfTrace` 目前仅 DEBUG 生效，评估发布前是否保留（保留需确认 `crash.log` 不含敏感信息）。
+- [ ] 4 张 `_shot_*.png` 临时截图未加入 `.gitignore`，清理或补忽略规则（**不要直接删，先确认**）。
+- [ ] 年月滚轮曾观察到「滑动年列后弹层消失并跳到 2026 年 1 月」，用户后续明确「功能我测试了没问题」，暂不处理，若复现再查 `WheelPicker.cs` 的吸附锁与遮罩。
+- [ ] 「分享中心」仍提示未开放；部分设置项明确标注「未实现」。
+- [ ] 无 Git tag、无远端仓库；如需按版本发布，建议为 1.3.0 打 tag。
+
+---
+
+## 3. 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 框架 | .NET MAUI / .NET 9，`net9.0-android` + `net9.0-windows10.0.19041.0` |
+| UI | XAML + MVVM，`CommunityToolkit.Mvvm 8.3.2`、`CommunityToolkit.Maui 11.1.1` |
+| 数据 | `Microsoft.Data.Sqlite.Core 8.0.8` + `SQLitePCLRaw.bundle_green 2.1.10` |
+| 导入导出 | `NPOI 2.7.2`、`System.Text.Encoding.CodePages 9.0.0` |
+| 图表 | `GraphicsView` 自绘（`Controls/Charts.cs`），`AppThemeBinding` 跟随主题 |
+| 字体图标 | FluentUI 字体（`Resources/Fonts/FluentUI.cs`）+ `Resources/EmojiLibrary.cs` |
+| 测试 | xUnit（`Tests/Personal_Accounting.Tests/`） |
+| 构建 | MSBuild；Debug 下 `EmbedAssembliesIntoApk=true` 保证 APK 可直接安装 |
+| 真机 | 荣耀 PGT-AN00（AHPB023308001761），Android 17 / SDK 37 |
+
+NuGet 包集中在 `Personal_Accounting/Personal_Accounting.csproj`；`$(MauiVersion)` 由 SDK 提供。
+
+---
+
+## 4. 代码结构
+
+```
+Personal_Accounting/                     仓库根
+├─ DEV-MEMORY.md                         ← 本文件（新对话必读）
+├─ docs/DEV-MEMORY-迭代日志.md           ← 逐次变更台账
+├─ Personal_Accounting.sln
+├─ Personal_Accounting/                  主项目
+│  ├─ App.xaml(.cs) / AppShell.xaml(.cs)   应用入口、Shell Tab 与路由
+│  ├─ MauiProgram.cs                       DI 注册 + 路由注册（含 CachedRouteFactory）
+│  ├─ Models/         Entities / Enums / Money / DisplayModels / CalendarDay
+│  ├─ Data/            AppDatabase + 9 个 Repository（Account/Budget/Category/
+│  │                  Ledger/RecurringBill/SmartKeyword/Tag/Transaction + SqliteExtensions）
+│  ├─ Services/        AppSettings / AppDiagnostics / BackupService / BillFileService /
+│  │                  LedgerContext / QuickRecordParser / RecurringBillService /
+│  │                  StartupWorkService / VoiceInput / PerfTrace / CachedRouteFactory
+│  ├─ PageModels/      每个页面一个 *PageModel（ObservableObject）
+│  ├─ Pages/           每个页面一对 XAML + xaml.cs
+│  ├─ Controls/        CategoryPickerSheet / Charts / WheelPicker
+│  ├─ Utilities/       AmountColors / ChineseNumber / Converters / LunarHelper /
+│  │                  PeriodRules / RecordMapper / RecurringDateRules
+│  └─ Resources/       Styles / Theme / Fonts / Images / EmojiLibrary
+├─ Tests/Personal_Accounting.Tests/      xUnit
+└─ .workbuddy/memory/                    Agent 内部工作记忆（系统维护）
+```
+
+### 数据流
+
+```
+Pages(XAML) ─绑定→ PageModels ─调用→ Repositories ─→ AppDatabase(SQLite)
+                    ↑                    ↑
+                 DI 注入            DataVersion 静态版本号（写操作后自增，驱动缓存失效）
+```
+
+- 导航：`Shell` 路由名见 `MauiProgram.cs`（`manage` / `settings` / `keywords` / `keywordedit` / `detail` / `quickadd` 等）。
+- 二级页面统一 `Shell.TabBarIsVisible="False"`；5 个主 Tab 页不加，返回时自动显示底栏。
+- 数据库加列必须**同时**写 `CREATE TABLE` 与 `EnsureColumnAsync` 迁移；`RestoreFromFileAsync` 会置 `_ready=false`，下次初始化自动补列。
+
+---
+
+## 5. 关键约定与踩坑（改代码前先看）
+
+1. **FluentUI 字体只有 Regular**，`FontAttributes="Bold"` 会让字形消失；小加号用两个 `BoxView` 画（9dp 臂 / 2dp 线宽）。
+2. **ImageButton 尺寸**：`Aspect="AspectFit"` 会把 `FontImageSource` 放大填满按钮；要精确控制可见大小用 `Aspect="Center"` + 调 `FontImageSource.Size`。
+3. **FlexLayout 百分比宽度**：`Basis="25%"` + 水平 Padding 会溢出，导致 4 列变 3 列、整行被裁；用 `Basis="24%" Grow=1 Shrink=1` 且水平 Padding=0。
+4. **手势冲突**：父容器挂 `SwipeGestureRecognizer` 会吞掉子控件 `Tap`；日历点击改在 `DaysGrid` 上用 `e.GetPosition` 换算行列索引。
+5. **切页卡顿通用解法**：集合只建一次并整体赋值、按 `DataVersion` 缓存、重活 `Dispatcher.DispatchDelayed(120ms)` 挪到转场动画之后；但数据已缓存时不要再空等 120ms（反而多一段空白期）。
+6. **MAUI Margin 单位是 dp**，3x 屏下 10dp ≈ 30px，别把「10 像素」直接当成 10dp。
+7. **Windows 目标 0 警告是硬要求**，编译绑定 `XC0025` 需靠 `x:DataType` / `x:Reference` 清零；提交前跑 `dotnet test`。
+8. **Debug 构建也内嵌程序集**（`EmbedAssembliesIntoApk`），产物才能直接 `adb install`。
+
+---
+
+## 6. 构建 / 测试 / 部署
+
+```bash
+# 仓库根
+cd "C:/Users/admin/Desktop/记账APP/Personal_Accounting"
+
+dotnet build Personal_Accounting/Personal_Accounting.csproj   # 双目标
+dotnet test  Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj
+```
+
+Android 调试包：`Personal_Accounting/bin/Debug/net9.0-android/com.sherry.accounting-Signed.apk`
+
+真机安装（Git Bash 下 `MSYS_NO_PATHCONV=1` 必须加，否则 `/data/...` 会被转成 Windows 路径）：
+
+```bash
+ADB="C:/Users/admin/AppData/Local/Android/platform-tools/adb.exe"   # 37.0.3
+MSYS_NO_PATHCONV=1 "$ADB" push <apk> /data/local/tmp/app.apk
+MSYS_NO_PATHCONV=1 "$ADB" shell pm install -r -d /data/local/tmp/app.apk
+MSYS_NO_PATHCONV=1 "$ADB" shell am force-stop com.sherry.accounting
+MSYS_NO_PATHCONV=1 "$ADB" shell am start -n com.sherry.accounting/crc64a336a13a5030dbc6.MainActivity
+```
+
+荣耀机注意事项：
+- `adb 34.0.5` 不兼容 Android 17，必须用 37.0.3；`HonorSuiteService64` 会抢 USB，需先停止。
+- USB 会间歇掉线；**不要用 `adb reconnect`**（会把设备踢掉且不易恢复），用 `kill-server` / `start-server` 抢在线窗口。
+- 安装前先 `settings put global stay_on_while_plugged_in 3` + `KEYCODE_WAKEUP` 保持屏幕常亮。
+
+---
+
+## 7. 协作约定（用户偏好，2026-12-09 起）
+
+- **后续只需：改代码 → 构建验证 → 安装到手机**。不要逐项截图核对，用户自己手动测试更快。
+- 用户习惯一次给多个**编号优化点**，按编号逐项落地，最后统一构建安装即可。
+- 视觉细节（图标大小、间距、颜色）用户很敏感，改动要小步、对齐参考图。
+- 用户确认过「刚才我功能我测试了没问题」后再进入下一批需求，不反复追问验证结果。
+
+---
+
+## 8. 文档体系与更新规则
+
+| 文件 | 定位 | 何时更新 |
+| --- | --- | --- |
+| `DEV-MEMORY.md`（本文件） | 当前进度、待办、技术栈、代码结构、约定；**新对话必读** | 每次交付结束时更新「快速状态」「当前进度」「待办」；**保持 ≤300 行** |
+| `docs/DEV-MEMORY-迭代日志.md` | 逐次变更台账，可追溯 / 可回滚 | **每完成一个交付批次追加一条**，并同步更新文件头的「当前版本速览」 |
+| `.workbuddy/memory/*.md` | Agent 内部工作日志与长期偏好 | 系统自动维护，不手动改 |
+
+迭代日志每条固定四段：**新增了什么 / 优化了什么 / 修复了什么 / 影响范围**（涉及文件、数据库、不兼容变更、验证、提交锚点、回滚方式）。
+版本号：功能 / 界面批次 → 次版本 +1；纯修复 / 微调 → 修订号 +1；架构级改造 → 主版本 +1。文档类提交不单独占版本。
+回滚优先用 `git revert <commit>`（保留历史）；`git reset --hard` 属破坏性操作，执行前必须确认工作区。
+
+> 数据库变更提醒：代码回滚不会回滚本地 SQLite 文件。目前全部为「加列 / 加表」兼容迁移，降级安全；若以后出现删列或语义变更，必须在迭代日志中补数据回滚方案。
+
+---
+
+## 9. 变更索引
+
+| 版本 | 日期 | 内容 | 提交 |
+| --- | --- | --- | --- |
+| 1.0.0 | 2026-12-08 | 版本基线 | `0288416` |
+| 1.1.0 | 2026-12-08 | 数据 / 性能 / 工程 / 体验 / 安全全量优化 | `48010ee` |
+| 1.1.1 | 2026-12-08 | 首页语音按钮加号 | `3655c00` |
+| 1.2.0 | 2026-12-08 | 日历切页优化 + 分类管理页重构 | `42d8eb7` |
+| 1.2.1 | 2026-12-08 | 日历二次重做 + 图标尺寸 | `3630773` |
+| 1.2.2 | 2026-12-08 | 年月滚轮 + 智能分类 + 我的页性能 | `c260721` |
+| 1.3.0-a | 2026-12-09 | 五项体验优化（已验证） | `a29e12f` |
+| 1.3.0-b | 2026-12-09 | 路由复用 / 设置页虚拟化 / 性能探针（**未提交、未验证**） | — |
+
+完整记录见 `docs/DEV-MEMORY-迭代日志.md`。

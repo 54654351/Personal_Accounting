@@ -13,6 +13,15 @@ public partial class SettingsItem : ObservableObject
     public bool ShowChevron { get; set; }
     public string Key { get; set; } = "";
 
+    /// <summary>是否是本组最后一行（用于给卡片底部圆角收口）</summary>
+    public bool IsLastOfGroup { get; set; }
+
+    /// <summary>行底分隔线：组内最后一行不画</summary>
+    public bool ShowDivider => !IsLastOfGroup;
+
+    /// <summary>行卡片圆角：组内最后一行收下方两个圆角，其余保持直角，多行拼成一张卡片</summary>
+    public CornerRadius Corners => IsLastOfGroup ? new CornerRadius(0, 0, 20, 20) : new CornerRadius(0);
+
     [ObservableProperty] private bool boolValue;
     [ObservableProperty] private string valueText = "";
 
@@ -23,7 +32,23 @@ public partial class SettingsItem : ObservableObject
 public class SettingsGroup
 {
     public string Title { get; set; } = "";
-    public ObservableCollection<SettingsItem> Items { get; } = new();
+    public List<SettingsItem> Items { get; } = new();
+}
+
+/// <summary>分组标题行：成为卡片的上半部分（含上方两个圆角）</summary>
+public class SettingsHeader
+{
+    public string Title { get; set; } = "";
+}
+
+/// <summary>混合行模板选择：标题行 / 设置行各用一套更轻的模板</summary>
+public class SettingsRowTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? Header { get; set; }
+    public DataTemplate? Row { get; set; }
+
+    protected override DataTemplate OnSelectTemplate(object item, BindableObject container) =>
+        item is SettingsHeader ? Header! : Row!;
 }
 
 public partial class SettingsPageModel : ObservableObject
@@ -33,11 +58,15 @@ public partial class SettingsPageModel : ObservableObject
 
     public SettingsPageModel(AppSettings s) => _s = s;
 
-    [ObservableProperty] private ObservableCollection<SettingsGroup> groups = new();
+    /// <summary>
+    /// 拍平成一个列表交给 CollectionView 虚拟化：只创建屏幕内那十来行，
+    /// 页面出现时不再一次性构建近 300 个控件（真机上原本要卡 2 秒多）。
+    /// </summary>
+    public ObservableCollection<object> Rows { get; } = new();
 
     public void Load()
     {
-        // 约 30 行设置、近 300 个控件：只构建一次，且整体赋值只触发一次布局
+        // 约 30 行设置，只构建一次
         if (_built) return;
         _built = true;
 
@@ -86,7 +115,20 @@ public partial class SettingsPageModel : ObservableObject
                 Tap("系统权限管理", null, "permission")),
         };
 
-        Groups = new ObservableCollection<SettingsGroup>(list);
+        // 拍平：每组 = 一个标题行 + 若干设置行；行与行之间靠圆角拼出一张卡片
+        var rows = new List<object>(list.Count + 30);
+        foreach (var group in list)
+        {
+            rows.Add(new SettingsHeader { Title = group.Title });
+            for (var i = 0; i < group.Items.Count; i++)
+            {
+                group.Items[i].IsLastOfGroup = i == group.Items.Count - 1;
+                rows.Add(group.Items[i]);
+            }
+        }
+
+        Rows.Clear();
+        foreach (var row in rows) Rows.Add(row);
     }
 
     private SettingsGroup Make(string title, params SettingsItem[] items)

@@ -1,4 +1,5 @@
 using Personal_Accounting.PageModels;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting.Pages;
 
@@ -33,12 +34,16 @@ public partial class ProfilePage : ContentPage
         if ((sender as BindableObject)?.BindingContext is not ProfileEntry entry) return;
         var route = string.IsNullOrEmpty(entry.Route) ? "placeholder" : entry.Route;
         var param = string.IsNullOrEmpty(entry.Param) ? entry.Title : entry.Param;
+        PerfTrace.Tap();
         await _model.OpenAsync(route, param);
+        PerfTrace.Log($"tile -> {route}/{param} 导航返回");
     }
 
     private async void OnRowTapped(object sender, TappedEventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is not ProfileRow row) return;
+        PerfTrace.Tap();
         await _model.OpenAsync(row.Route, row.Param);
+        PerfTrace.Log($"row -> {row.Route} 导航返回");
     }
 }

@@ -171,9 +171,11 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
 
     private async Task LoadCategoriesAsync()
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         var list = OnlyThisLedger
             ? await _categories.GetByLedgerAsync(_currentLedgerId)
             : await _categories.GetAllAsync();
+        var dbMs = sw.ElapsedMilliseconds;
 
         // 保留已展开状态
         var expandedIds = CategoryRows
@@ -222,6 +224,7 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         }
 
         CategoryRows = new ObservableCollection<CategoryRow>(rows);
+        PerfTrace.Log($"分类构建 db={dbMs}ms total={sw.ElapsedMilliseconds}ms parents={rows.Count} all={list.Count}");
 
         _loadedVersion = CategoryRepository.DataVersion;
         _loadedMode = _mode;

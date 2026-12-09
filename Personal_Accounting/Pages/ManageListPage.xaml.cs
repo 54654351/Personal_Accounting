@@ -1,5 +1,6 @@
 using Personal_Accounting.Models;
 using Personal_Accounting.PageModels;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting.Pages;
 
@@ -9,27 +10,40 @@ public partial class ManageListPage : ContentPage
 
     public ManageListPage(ManageListPageModel model)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         InitializeComponent();
+        PerfTrace.Log($"manage ctor InitializeComponent={sw.ElapsedMilliseconds}ms");
         _model = model;
         BindingContext = model;
     }
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
-        // 让转场动画先跑完，再查库与构建卡片，避免点击时掉帧
-        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), async () =>
+        PerfTrace.Log("manage OnAppearing");
+        // 分类只有十来组、且数据有版本缓存，直接加载即可；
+        // 原来空等 120ms 再填，点击后反而多出一段空白期。
+        try
         {
-            try
-            {
-                await _model.LoadAsync();
-                UpdateTabStyle();
-            }
-            catch (Exception ex)
-            {
-                try { await DisplayAlert("加载失败", ex.Message, "好"); } catch { }
-            }
-        });
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await _model.LoadAsync();
+            PerfTrace.Log($"manage LoadAsync={sw.ElapsedMilliseconds}ms");
+            UpdateTabStyle();
+        }
+        catch (Exception ex)
+        {
+            try { await DisplayAlert("加载失败", ex.Message, "好"); } catch { }
+        }
+    }
+
+    private bool _layoutLogged;
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (_layoutLogged || width <= 0 || height <= 0) return;
+        _layoutLogged = true;
+        PerfTrace.Log($"manage first layout {width:F0}x{height:F0} 控件数={this.GetVisualTreeDescendants().Count()}");
     }
 
     /// <summary>顶部「支出 / 收入」文字切换：选中项更大更粗</summary>

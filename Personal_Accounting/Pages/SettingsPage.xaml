@@ -10,7 +10,64 @@
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
 
-    <Grid RowDefinitions="Auto,*" Padding="16,10,16,14" RowSpacing="12">
+    <ContentPage.Resources>
+        <!-- 分组标题：作为卡片上半部分，带上方两个圆角 -->
+        <DataTemplate x:Key="SettingsHeaderTemplate" x:DataType="vm:SettingsHeader">
+            <Border
+                Margin="0,12,0,0"
+                StrokeThickness="0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="20,20,0,0" />
+                </Border.StrokeShape>
+                <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="14,12,14,4" />
+            </Border>
+        </DataTemplate>
+
+        <!-- 设置行：组内多行拼成一张卡片，最后一行收下方圆角 -->
+        <DataTemplate x:Key="SettingsItemTemplate" x:DataType="vm:SettingsItem">
+            <Border
+                StrokeThickness="0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="{Binding Corners}" />
+                </Border.StrokeShape>
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="12,10">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
+                        <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11"
+                               IsVisible="{Binding Subtitle, Converter={StaticResource NotEmptyConverter}}" />
+                    </VerticalStackLayout>
+
+                    <Switch Grid.Column="1" IsToggled="{Binding BoolValue}" IsVisible="{Binding IsToggle}"
+                            Toggled="OnToggle" Scale="0.85" HorizontalOptions="End" VerticalOptions="Center" />
+                    <HorizontalStackLayout Grid.Column="1" IsVisible="{Binding IsToggle, Converter={StaticResource InverseBoolConverter}}"
+                                           Spacing="6" HorizontalOptions="End" VerticalOptions="Center">
+                        <Label Text="{Binding ValueText}" Style="{StaticResource MutedLabel}" FontSize="13"
+                               IsVisible="{Binding ValueText, Converter={StaticResource NotEmptyConverter}}" />
+                        <Label Style="{StaticResource GlyphLabel}"
+                               Text="{x:Static fonts:FluentUI.chevron_right_24_regular}" FontSize="13"
+                               TextColor="{StaticResource TextSecondary}"
+                               IsVisible="{Binding ShowChevron}" />
+                    </HorizontalStackLayout>
+
+                    <BoxView HeightRequest="0.5" Color="{StaticResource Divider}" Grid.ColumnSpan="2"
+                             VerticalOptions="End" Margin="12,0,0,0" IsVisible="{Binding ShowDivider}" />
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ItemTappedCommand}" CommandParameter="{Binding .}" />
+                    </Grid.GestureRecognizers>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <vm:SettingsRowTemplateSelector
+            x:Key="SettingsRowSelector"
+            Header="{StaticResource SettingsHeaderTemplate}"
+            Row="{StaticResource SettingsItemTemplate}" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*" Padding="16,10,16,0" RowSpacing="8">
         <Grid ColumnDefinitions="36,*">
             <Border Style="{StaticResource IconButton}">
                 <Border.GestureRecognizers>
@@ -22,50 +79,16 @@
                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
         </Grid>
 
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Groups}" Margin="0,0,0,30">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SettingsGroup">
-                        <Border Style="{StaticResource Card}" Padding="6,8">
-                            <VerticalStackLayout Spacing="0">
-                                <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="8,6,8,4" />
-                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="0">
-                                    <BindableLayout.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:SettingsItem">
-                                            <Grid ColumnDefinitions="*,Auto" Padding="12,10">
-                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                                    <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
-                                                    <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11"
-                                                           IsVisible="{Binding Subtitle, Converter={StaticResource NotEmptyConverter}}" />
-                                                </VerticalStackLayout>
-                                                <Grid Grid.Column="1" VerticalOptions="Center">
-                                                    <Switch IsToggled="{Binding BoolValue}" IsVisible="{Binding IsToggle}"
-                                                            Toggled="OnToggle" Scale="0.85" HorizontalOptions="End" />
-                                                    <HorizontalStackLayout IsVisible="{Binding IsToggle, Converter={StaticResource InverseBoolConverter}}"
-                                                                           Spacing="6" VerticalOptions="Center">
-                                                        <Label Text="{Binding ValueText}" Style="{StaticResource MutedLabel}" FontSize="13"
-                                                               IsVisible="{Binding ValueText, Converter={StaticResource NotEmptyConverter}}" />
-                                                        <Label Style="{StaticResource GlyphLabel}"
-                                                               Text="{x:Static fonts:FluentUI.chevron_right_24_regular}" FontSize="13"
-                                                               TextColor="{StaticResource TextSecondary}"
-                                                               IsVisible="{Binding ShowChevron}" />
-                                                    </HorizontalStackLayout>
-                                                </Grid>
-                                                <BoxView HeightRequest="0.5" Color="{StaticResource Divider}" Grid.ColumnSpan="2"
-                                                         VerticalOptions="End" Margin="12,0,0,0" />
-                                                <Grid.GestureRecognizers>
-                                                    <TapGestureRecognizer Command="{Binding ItemTappedCommand}"
-                                                                          CommandParameter="{Binding .}" />
-                                                </Grid.GestureRecognizers>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </BindableLayout.ItemTemplate>
-                                </VerticalStackLayout>
-                            </VerticalStackLayout>
-                        </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
-        </ScrollView>
+        <!-- 虚拟化列表：只创建屏幕内的十几行 -->
+        <CollectionView
+            Grid.Row="1"
+            ItemsSource="{Binding Rows}"
+            ItemTemplate="{StaticResource SettingsRowSelector}"
+            SelectionMode="None"
+            BackgroundColor="Transparent">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="28" Color="Transparent" />
+            </CollectionView.Footer>
+        </CollectionView>
     </Grid>
 </ContentPage>
