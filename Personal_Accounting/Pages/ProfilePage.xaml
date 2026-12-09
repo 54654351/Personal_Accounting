@@ -87,7 +87,7 @@
                     <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding DataRows}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="pm:ProfileRow">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="2,6">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="2,2" HeightRequest="40">
                                     <Grid.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnRowTapped" />
                                     </Grid.GestureRecognizers>
@@ -113,7 +113,7 @@
                     <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding OtherRows}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="pm:ProfileRow">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="2,6">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="2,2" HeightRequest="40">
                                     <Grid.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnRowTapped" />
                                     </Grid.GestureRecognizers>
