@@ -114,6 +114,7 @@
                         </Border.StrokeShape>
                         <VerticalStackLayout Spacing="12">
                             <Border WidthRequest="64" HeightRequest="64" HorizontalOptions="Center"
+                                    Scale="{Binding MicScale}"
                                     BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
                                 <Border.StrokeShape>
                                     <RoundRectangle CornerRadius="32" />
@@ -124,6 +125,10 @@
                             </Border>
                             <Label Text="正在聆听，请说话…" FontSize="16" FontAttributes="Bold" HorizontalTextAlignment="Center"
                                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            <Label Text="{Binding PartialVoiceText}" FontSize="13" HorizontalTextAlignment="Center"
+                                   MaxLines="2" LineBreakMode="TailTruncation"
+                                   TextColor="{StaticResource Primary}"
+                                   IsVisible="{Binding HasPartialText}" />
                             <Label Text="例如：午餐二十五元、打车十五元" FontSize="12" HorizontalTextAlignment="Center"
                                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
                         </VerticalStackLayout>
@@ -210,6 +215,8 @@
             IsGrouped="True"
             SelectionMode="Single"
             SelectionChanged="OnTransactionSelected"
+            RemainingItemsThreshold="3"
+            RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}"
             BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}">
 
             <CollectionView.Header>
@@ -294,7 +301,7 @@
                         <Border.Behaviors>
                             <toolkit:TouchBehavior
                                 BindingContext="{Binding BindingContext, Source={x:Reference HomeRoot}, x:DataType=ContentPage}"
-                                Command="{Binding QuickAddCommand}"
+                                Command="{Binding AddRecordCommand}"
                                 LongPressCommand="{Binding VoiceQuickAddCommand}"
                                 LongPressDuration="600"
                                 PressedScale="0.98"
@@ -307,7 +314,7 @@
                                 FontSize="18"
                                 TextColor="White" />
                             <Label
-                                Text="添加一条新记账"
+                                Text="手动记账"
                                 FontSize="15"
                                 FontAttributes="Bold"
                                 VerticalTextAlignment="Center"
@@ -386,7 +393,7 @@
                 <VerticalStackLayout Padding="24,40" Spacing="10" HorizontalOptions="Center">
                     <Label Text="📝" FontSize="46" HorizontalTextAlignment="Center" />
                     <Label
-                        Text="这个月还没有记账"
+                        Text="还没有记账"
                         FontSize="14"
                         HorizontalTextAlignment="Center"
                         TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />

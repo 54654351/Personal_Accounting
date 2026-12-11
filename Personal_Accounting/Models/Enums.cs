@@ -18,7 +18,9 @@ public enum AccountKind
     Investment = 4,
     Debt = 5,
     Reimbursement = 6,
-    Other = 7
+    Other = 7,
+    CreditCard = 8,
+    Prepaid = 9
 }
 
 public static class AccountKindInfo
@@ -32,29 +34,38 @@ public static class AccountKindInfo
         AccountKind.Investment => "理财",
         AccountKind.Debt => "债务",
         AccountKind.Reimbursement => "报销",
+        AccountKind.CreditCard => "信用卡",
+        AccountKind.Prepaid => "充值卡",
         _ => "其他"
     };
 
     public static string Icon(AccountKind kind) => kind switch
     {
         AccountKind.Cash => "💵",
-        AccountKind.BankCard => "💳",
+        AccountKind.BankCard => "🏦",
         AccountKind.Alipay => "🔷",
         AccountKind.WeChat => "💬",
         AccountKind.Investment => "📈",
         AccountKind.Debt => "📉",
         AccountKind.Reimbursement => "🧾",
+        AccountKind.CreditCard => "💳",
+        AccountKind.Prepaid => "🎫",
         _ => "🪙"
     };
 
-    /// <summary>是否计入总资产（报销、债务不计入）</summary>
+    /// <summary>信贷账户：余额表示欠款，计入负资产</summary>
+    public static bool IsCredit(AccountKind kind) => kind == AccountKind.CreditCard;
+
+    /// <summary>是否属于正资产（信用卡、债务、报销另算）</summary>
     public static bool CountsAsAsset(AccountKind kind) =>
         kind is AccountKind.Cash or AccountKind.BankCard or AccountKind.Alipay
-             or AccountKind.WeChat or AccountKind.Investment or AccountKind.Other;
+             or AccountKind.WeChat or AccountKind.Investment or AccountKind.Prepaid
+             or AccountKind.Other;
 
     public static AccountKind[] All => new[]
     {
         AccountKind.Cash, AccountKind.BankCard, AccountKind.Alipay, AccountKind.WeChat,
+        AccountKind.Prepaid, AccountKind.CreditCard,
         AccountKind.Investment, AccountKind.Debt, AccountKind.Reimbursement, AccountKind.Other
     };
 }

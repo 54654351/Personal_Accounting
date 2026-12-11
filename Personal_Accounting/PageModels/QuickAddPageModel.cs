@@ -40,13 +40,21 @@ public partial class QuickAddPageModel : ObservableObject
         _initialized = true;
 
         var ledgerId = await _ledger.EnsureValidAsync();
-        _accountCache = await _accounts.GetAllAsync(ledgerId);
+        // 快速记账账户选择只展示未隐藏的账户
+        _accountCache = await _accounts.GetVisibleAsync(ledgerId);
 
-        if (_accountCache.Count == 0)
+        if (_accountCache.Count == 0 && (await _accounts.GetAllAsync(ledgerId)).Count == 0)
         {
             var cash = new Account { LedgerId = ledgerId, Name = "现金", Kind = AccountKind.Cash, Icon = "💵" };
             cash.Id = await _accounts.AddAsync(cash);
             _accountCache.Add(cash);
+        }
+
+        if (_accountCache.Count == 0)
+        {
+            // 所有账户都被隐藏时没有可选账户
+            AccountText = "无可用账户";
+            return;
         }
 
         _selectedAccountId = _accountCache[0].Id;

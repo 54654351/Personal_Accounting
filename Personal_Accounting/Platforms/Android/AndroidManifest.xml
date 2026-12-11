@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 	<!-- 财务数据不参与系统云备份/adb backup，避免被导出到未加密位置。 -->
-	<application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:label="@string/app_name" android:supportsRtl="true"></application>
+	<application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:label="@string/app_name" android:supportsRtl="true">
+		<!-- HMS Core 鉴权：非 Gradle(AGCP) 工程需手工声明 appid 与 api_key，值取自 agconnect-services.json -->
+		<meta-data android:name="com.huawei.hms.client.appid" android:value="appid=120208999" />
+		<meta-data android:name="com.huawei.hms.client.api_key" android:value="DgEDAMJuGnivcVQf+UzQEgUktDf6q1PgxU5fn2IeAHaiNXvcTJBbGZAIoTkTXNxHMMihRG8vIoCvAB+9tjXF7AdqFqogVAYLy9zQLw==" />
+		<meta-data android:name="com.huawei.hms.version" android:value="6.11.0.302" />
+	</application>
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<uses-permission android:name="android.permission.INTERNET" />
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 	<queries>
 		<intent>
 			<action android:name="android.speech.RecognitionService" />

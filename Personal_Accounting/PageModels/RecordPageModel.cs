@@ -19,6 +19,8 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
 
     private List<Category> _allCategories = new();
     private long _editingId;
+    /// <summary>编辑已有账单时保留原时分：记账页只有 DatePicker，保存时不能被清零。</summary>
+    private TimeSpan _editedTime;
     private long _selectedParentId;
     private long _selectedCategoryId;
     private long _selectedAccountId;
@@ -110,6 +112,7 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
                 AmountText = (tx.Amount / 100m).ToString("0.##", CultureInfo.InvariantCulture);
                 Note = tx.Note;
                 SelectedDate = tx.OccurredAt.Date;
+                _editedTime = tx.OccurredAt.TimeOfDay;
                 _selectedCategoryId = tx.CategoryId;
                 var category = _allCategories.FirstOrDefault(c => c.Id == tx.CategoryId);
                 _selectedParentId = category == null ? 0 : category.ParentId == 0 ? category.Id : category.ParentId;
@@ -351,13 +354,14 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
             return;
         }
 
-        var text = await _voice.ListenAsync();
-        if (string.IsNullOrWhiteSpace(text))
+        var result = await _voice.ListenAsync();
+        if (!result.Succeeded || string.IsNullOrWhiteSpace(result.Text))
         {
             await Shell.Current.DisplayAlert("语音记账", "没有识别到内容，可能当前手机不支持系统语音识别，请直接使用键盘输入。", "好");
             return;
         }
 
+        var text = result.Text!;
         Note = text;
         var amount = VoiceInput.ExtractAmount(text);
         if (amount > 0)
@@ -408,7 +412,7 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
             tx.CategoryId = SelectedType == TxType.Transfer ? 0 : _selectedCategoryId;
             tx.AccountId = _selectedAccountId;
             tx.ToAccountId = SelectedType == TxType.Transfer ? _selectedToAccountId : 0;
-            tx.OccurredAt = SelectedDate.Date;
+            tx.OccurredAt = _editingId > 0 ? SelectedDate.Date + _editedTime : SelectedDate.Date;
             tx.Note = Note?.Trim() ?? "";
 
             if (tx.Id > 0) await _transactions.UpdateAsync(tx);
@@ -447,9 +451,10 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     public async Task LoadAccountsAsync()
     {
         var ledgerId = await _ledger.EnsureValidAsync();
-        _allAccountCache = await _accounts.GetAllAsync(ledgerId);
+        // 记账账户选择只展示未隐藏的账户
+        _allAccountCache = await _accounts.GetVisibleAsync(ledgerId);
 
-        if (_allAccountCache.Count == 0)
+        if (_allAccountCache.Count == 0 && (await _accounts.GetAllAsync(ledgerId)).Count == 0)
         {
             var cash = new Account
             {
@@ -460,6 +465,13 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
             };
             cash.Id = await _accounts.AddAsync(cash);
             _allAccountCache.Add(cash);
+        }
+
+        if (_allAccountCache.Count == 0)
+        {
+            // 所有账户都被隐藏：不自动创建新账户，留空即可
+            RebuildAccounts();
+            return;
         }
 
         if (_selectedAccountId == 0 || _allAccountCache.All(a => a.Id != _selectedAccountId))

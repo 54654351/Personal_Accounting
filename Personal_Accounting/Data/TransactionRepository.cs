@@ -31,6 +31,20 @@ public class TransactionRepository
     public async Task<List<Transaction>> GetByDateAsync(long ledgerId, DateTime date)
         => await GetRangeAsync(ledgerId, date.Date, date.Date.AddDays(1));
 
+    /// <summary>分页取某账本记录（按时间倒序），用于首页列表懒加载</summary>
+    public async Task<List<Transaction>> GetPageAsync(long ledgerId, int offset, int limit)
+    {
+        await using var conn = await _db.OpenAsync();
+        var list = await conn.QueryAsync("""
+            SELECT * FROM TxRecord
+            WHERE LedgerId=@l
+            ORDER BY OccurredAt DESC, Id DESC
+            LIMIT @take OFFSET @skip
+            """, Map, ("@l", ledgerId), ("@take", limit), ("@skip", offset));
+        await LoadTagsAsync(conn, list);
+        return list;
+    }
+
     /// <summary>取某账本全部记录</summary>
     public async Task<List<Transaction>> GetAllAsync(long ledgerId)
     {
@@ -40,6 +54,20 @@ public class TransactionRepository
             WHERE LedgerId=@l
             ORDER BY OccurredAt DESC, Id DESC
             """, Map, ("@l", ledgerId));
+        await LoadTagsAsync(conn, list);
+        return list;
+    }
+
+    /// <summary>某账户相关的最近若干笔流水（含转入/转出）</summary>
+    public async Task<List<Transaction>> GetByAccountAsync(long accountId, int limit = 20)
+    {
+        await using var conn = await _db.OpenAsync();
+        var list = await conn.QueryAsync("""
+            SELECT * FROM TxRecord
+            WHERE AccountId=@id OR ToAccountId=@id
+            ORDER BY OccurredAt DESC, Id DESC
+            LIMIT @lim
+            """, Map, ("@id", accountId), ("@lim", Math.Clamp(limit, 1, 500)));
         await LoadTagsAsync(conn, list);
         return list;
     }
@@ -186,8 +214,8 @@ public class TransactionRepository
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = trans;
         cmd.CommandText = """
-            INSERT INTO TxRecord(LedgerId, Type, Amount, CategoryId, AccountId, ToAccountId, OccurredAt, Note, CreatedAt, UpdatedAt)
-            VALUES(@l, @t, @a, @c, @ac, @to, @d, @note, @cr, @up)
+            INSERT INTO TxRecord(LedgerId, Type, Amount, CategoryId, AccountId, ToAccountId, OccurredAt, Note, CreatedAt, UpdatedAt, ExcludeFromIncome, ExcludeFromBudget)
+            VALUES(@l, @t, @a, @c, @ac, @to, @d, @note, @cr, @up, @exi, @exb)
             """;
         Bind(cmd, tx);
         await cmd.ExecuteNonQueryAsync();
@@ -211,7 +239,8 @@ public class TransactionRepository
         cmd.Transaction = trans;
         cmd.CommandText = """
             UPDATE TxRecord SET Type=@t, Amount=@a, CategoryId=@c, AccountId=@ac, ToAccountId=@to,
-                OccurredAt=@d, Note=@note, UpdatedAt=@up
+                OccurredAt=@d, Note=@note, UpdatedAt=@up,
+                ExcludeFromIncome=@exi, ExcludeFromBudget=@exb
             WHERE Id=@id
             """;
         Bind(cmd, tx);
@@ -239,7 +268,7 @@ public class TransactionRepository
         BumpDataVersion();
     }
 
-    /// <summary>区间收入/支出合计（分）</summary>
+    /// <summary>区间收入/支出合计（分）。「不计入收支」的账单不参与统计。</summary>
     public async Task<(long Income, long Expense)> GetTotalsAsync(long ledgerId, DateTime start, DateTime endExclusive)
     {
         await using var conn = await _db.OpenAsync();
@@ -249,6 +278,7 @@ public class TransactionRepository
                 COALESCE(SUM(CASE WHEN Type=0 THEN Amount ELSE 0 END), 0)
             FROM TxRecord
             WHERE LedgerId=@l AND OccurredAt>=@s AND OccurredAt<@e
+              AND COALESCE(ExcludeFromIncome,0)=0
             """, r => (Income: r.GetInt64(0), Expense: r.GetInt64(1)),
             ("@l", ledgerId), ("@s", start.ToDbDate()), ("@e", endExclusive.ToDbDate()));
         return rows.Count > 0 ? rows[0] : (0, 0);
@@ -264,6 +294,7 @@ public class TransactionRepository
                 COALESCE(SUM(CASE WHEN Type=0 THEN Amount ELSE 0 END), 0)
             FROM TxRecord
             WHERE LedgerId=@l AND OccurredAt>=@s AND OccurredAt<@e
+              AND COALESCE(ExcludeFromIncome,0)=0
             GROUP BY OccurredAt
             """, r => (Date: DbDate.ParseDate(r.GetString(0)), Income: r.GetInt64(1), Expense: r.GetInt64(2)),
             ("@l", ledgerId), ("@s", start.ToDbDate()), ("@e", endExclusive.ToDbDate()));
@@ -289,6 +320,7 @@ public class TransactionRepository
               JOIN Category c ON c.Id = t.CategoryId
               LEFT JOIN Category pc ON pc.Id = c.ParentId
               WHERE t.LedgerId=@l AND t.Type=@type AND t.OccurredAt>=@s AND t.OccurredAt<@e
+                AND COALESCE(t.ExcludeFromIncome,0)=0
               GROUP BY Cid ORDER BY Total DESC
               """
             : """
@@ -300,6 +332,7 @@ public class TransactionRepository
               JOIN Category c ON c.Id = t.CategoryId
               LEFT JOIN Category pc ON pc.Id = c.ParentId
               WHERE t.LedgerId=@l AND t.Type=@type AND t.OccurredAt>=@s AND t.OccurredAt<@e
+                AND COALESCE(t.ExcludeFromIncome,0)=0
               GROUP BY c.Id ORDER BY Total DESC
               """;
 
@@ -366,7 +399,22 @@ public class TransactionRepository
         Note = r.GetStringOrEmpty("Note"),
         CreatedAt = DbDate.ParseTime(r.GetStringOrEmpty("CreatedAt")),
         UpdatedAt = DbDate.ParseTime(r.GetStringOrEmpty("UpdatedAt")),
+        ExcludeFromIncome = GetBool(r, "ExcludeFromIncome"),
+        ExcludeFromBudget = GetBool(r, "ExcludeFromBudget"),
     };
+
+    /// <summary>
+    /// 安全读取新增列：从旧备份恢复后、初始化补列完成前的窗口内，SELECT * 可能仍没有这两列。
+    /// </summary>
+    private static bool GetBool(SqliteDataReader r, string column)
+    {
+        for (var i = 0; i < r.FieldCount; i++)
+        {
+            if (string.Equals(r.GetName(i), column, StringComparison.OrdinalIgnoreCase))
+                return !r.IsDBNull(i) && r.GetInt64(i) != 0;
+        }
+        return false;
+    }
 
     private static void Bind(SqliteCommand cmd, Transaction tx)
     {
@@ -380,6 +428,8 @@ public class TransactionRepository
         cmd.Parameters.AddWithValue("@note", tx.Note ?? "");
         cmd.Parameters.AddWithValue("@cr", tx.CreatedAt.ToDbTime());
         cmd.Parameters.AddWithValue("@up", tx.UpdatedAt.ToDbTime());
+        cmd.Parameters.AddWithValue("@exi", tx.ExcludeFromIncome ? 1 : 0);
+        cmd.Parameters.AddWithValue("@exb", tx.ExcludeFromBudget ? 1 : 0);
     }
 
     private static async Task<Transaction?> GetRawAsync(SqliteConnection conn, SqliteTransaction trans, long id)
@@ -424,23 +474,50 @@ public class TransactionRepository
     /// <summary>sign=1 应用余额变化，sign=-1 回滚余额变化</summary>
     private static async Task ApplyBalanceAsync(SqliteConnection conn, SqliteTransaction trans, Transaction tx, int sign)
     {
+        // 信用卡的 Balance 表示欠款（正数），支出增加欠款、还款减少欠款，方向与普通账户相反。
+        var fromCredit = await IsCreditAccountAsync(conn, trans, tx.AccountId);
+        var toCredit = tx.ToAccountId > 0 && await IsCreditAccountAsync(conn, trans, tx.ToAccountId);
+
         switch (tx.Type)
         {
             case TxType.Expense:
-                await conn.ExecuteAsync(trans, "UPDATE Account SET Balance=Balance-@a WHERE Id=@id",
+                await conn.ExecuteAsync(trans,
+                    fromCredit
+                        ? "UPDATE Account SET Balance=Balance+@a WHERE Id=@id"
+                        : "UPDATE Account SET Balance=Balance-@a WHERE Id=@id",
                     ("@a", tx.Amount * sign), ("@id", tx.AccountId));
                 break;
             case TxType.Income:
-                await conn.ExecuteAsync(trans, "UPDATE Account SET Balance=Balance+@a WHERE Id=@id",
+                await conn.ExecuteAsync(trans,
+                    fromCredit
+                        ? "UPDATE Account SET Balance=Balance-@a WHERE Id=@id"
+                        : "UPDATE Account SET Balance=Balance+@a WHERE Id=@id",
                     ("@a", tx.Amount * sign), ("@id", tx.AccountId));
                 break;
             case TxType.Transfer:
-                await conn.ExecuteAsync(trans, "UPDATE Account SET Balance=Balance-@a WHERE Id=@id",
+                await conn.ExecuteAsync(trans,
+                    fromCredit
+                        ? "UPDATE Account SET Balance=Balance+@a WHERE Id=@id"
+                        : "UPDATE Account SET Balance=Balance-@a WHERE Id=@id",
                     ("@a", tx.Amount * sign), ("@id", tx.AccountId));
                 if (tx.ToAccountId > 0)
-                    await conn.ExecuteAsync(trans, "UPDATE Account SET Balance=Balance+@a WHERE Id=@id",
+                    await conn.ExecuteAsync(trans,
+                        toCredit
+                            ? "UPDATE Account SET Balance=Balance-@a WHERE Id=@id"
+                            : "UPDATE Account SET Balance=Balance+@a WHERE Id=@id",
                         ("@a", tx.Amount * sign), ("@id", tx.ToAccountId));
                 break;
         }
+    }
+
+    private static async Task<bool> IsCreditAccountAsync(SqliteConnection conn, SqliteTransaction trans, long accountId)
+    {
+        if (accountId <= 0) return false;
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = trans;
+        cmd.CommandText = "SELECT Kind FROM Account WHERE Id=@id";
+        cmd.Parameters.AddWithValue("@id", accountId);
+        var value = await cmd.ExecuteScalarAsync();
+        return value is long kind && kind == (long)AccountKind.CreditCard;
     }
 }

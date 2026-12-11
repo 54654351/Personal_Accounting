@@ -148,6 +148,9 @@ public class RecurringBillService
         OccurredAt = occurredAt,
         Note = bill.Note ?? "",
         TagIds = ParseTags(bill.TagIds),
+        // 周期规则上的两个开关必须落到生成的账单上，否则只是「看起来能开」的死设置
+        ExcludeFromIncome = bill.ExcludeFromIncome,
+        ExcludeFromBudget = bill.ExcludeFromBudget,
     };
 
     private static List<long> ParseTags(string s)

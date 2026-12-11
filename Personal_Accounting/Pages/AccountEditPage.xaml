@@ -36,6 +36,12 @@
                     <VerticalStackLayout Spacing="8">
                         <Label Text="账户名称" Style="{StaticResource MutedLabel}" />
                         <Entry Text="{Binding Name}" Placeholder="如：招商银行卡" Style="{StaticResource FormEntry}" />
+
+                        <Label Text="简称（选填）" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding ShortName}" Placeholder="列表里优先显示简称" Style="{StaticResource FormEntry}" />
+
+                        <Label Text="卡号后四位（选填）" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding CardNo}" Placeholder="如：8888" Keyboard="Numeric" MaxLength="4" Style="{StaticResource FormEntry}" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -68,9 +74,76 @@
                 </Border>
 
                 <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                            <Label Text="账户图标" Style="{StaticResource MutedLabel}" VerticalTextAlignment="Center" />
+                            <Label Grid.Column="1" Text="{Binding IconPreview}" FontSize="20" VerticalTextAlignment="Center" />
+                            <Label Grid.Column="2" Text="选择图标" FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                                   VerticalTextAlignment="Center">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ToggleIconPickerCommand}" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+
+                        <FlexLayout
+                            Wrap="Wrap"
+                            JustifyContent="Start"
+                            IsVisible="{Binding ShowIconPicker}"
+                            BindableLayout.ItemsSource="{Binding IconList}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border
+                                        WidthRequest="40"
+                                        HeightRequest="40"
+                                        Margin="0,0,8,8"
+                                        StrokeThickness="0"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="12" />
+                                        </Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnIconTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="{Binding .}" FontSize="18" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="所属分组" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Picker
+                                ItemsSource="{Binding Groups}"
+                                SelectedItem="{Binding SelectedGroup}"
+                                TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                TitleColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                BackgroundColor="Transparent" />
+                            <Label Grid.Column="1" Text="新建分组" FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                                   VerticalTextAlignment="Center">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding CreateGroupCommand}" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="{Binding BalanceTitle}" Style="{StaticResource MutedLabel}" />
                         <Entry Text="{Binding BalanceText}" Keyboard="Numeric" Style="{StaticResource FormEntry}" />
+
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding IsCreditCard}">
+                            <Label Text="总额度" Style="{StaticResource MutedLabel}" />
+                            <Entry Text="{Binding CreditLimitText}" Keyboard="Numeric" Style="{StaticResource FormEntry}" />
+                        </VerticalStackLayout>
 
                         <VerticalStackLayout Spacing="8" IsVisible="{Binding IsInvestment}">
                             <Label Text="本金（用于计算盈亏）" Style="{StaticResource MutedLabel}" />
@@ -147,6 +220,13 @@
                                 </Border>
                             </Grid>
                         </VerticalStackLayout>
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                            <Label Text="计入总资产" FontSize="14"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}"
+                                   VerticalTextAlignment="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding IncludeInNetAssets}" HorizontalOptions="End" />
+                        </Grid>
 
                         <Label Text="备注" Style="{StaticResource MutedLabel}" Margin="0,4,0,0" />
                         <Entry Text="{Binding Note}" Placeholder="选填" Style="{StaticResource FormEntry}" />

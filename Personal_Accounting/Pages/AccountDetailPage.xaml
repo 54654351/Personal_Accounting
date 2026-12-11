@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.AccountDetailPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:models="clr-namespace:Personal_Accounting.Models"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:AccountDetailPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- 顶部栏 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="16,12">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding BackCommand}" />
+                </Border.GestureRecognizers>
+                <Label Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" Style="{StaticResource GlyphLabel}" FontSize="18" />
+            </Border>
+            <Label Grid.Column="1" Text="{Binding Title}" Style="{StaticResource SectionTitle}"
+                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" LineBreakMode="TailTruncation" />
+            <Border Grid.Column="2" Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding EditCommand}" />
+                </Border.GestureRecognizers>
+                <Label Text="{x:Static fonts:FluentUI.edit_24_regular}" Style="{StaticResource GlyphLabel}" FontSize="16" />
+            </Border>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,0,16,16" Spacing="12">
+
+                <!-- 余额卡 -->
+                <Border Style="{StaticResource Card}"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource SummaryCardBg}, Dark={StaticResource SummaryCardBgDark}}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Border WidthRequest="46" HeightRequest="46" BackgroundColor="#22FFFFFF" StrokeThickness="0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="16" />
+                            </Border.StrokeShape>
+                            <Label Text="{Binding Icon}" FontSize="22" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                            <Label Text="{Binding BalanceTitle}" FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
+                            <Label Text="{Binding BalanceText, StringFormat='¥{0}'}" FontSize="26" FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- 信息 -->
+                <Border Style="{StaticResource Card}" Padding="4,0">
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                            <Label Text="账户类型" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding KindText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                            <Label Text="所属分组" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding GroupText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                            <Label Text="卡号" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding CardNoText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                            <Label Text="资产统计" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding IncludeText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
+                        </Grid>
+                        <VerticalStackLayout IsVisible="{Binding ShowCreditInfo}">
+                            <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                            <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                                <Label Text="总额度" Style="{StaticResource RowLabel}" />
+                                <Label Grid.Column="1" Text="{Binding CreditTotalText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
+                            </Grid>
+                            <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                            <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                                <Label Text="可用额度" Style="{StaticResource RowLabel}" />
+                                <Label Grid.Column="1" Text="{Binding CreditAvailableText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
+                            </Grid>
+                        </VerticalStackLayout>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                            <Label Text="备注" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding NoteText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" LineBreakMode="TailTruncation" MaxLines="2" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 最近流水 -->
+                <Label Text="最近流水" Style="{StaticResource SectionTitle}" Margin="4,4,0,0" />
+
+                <Border Style="{StaticResource Card}" Padding="4,0">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Transactions}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:AccountTxItem">
+                                <VerticalStackLayout>
+                                    <Grid ColumnDefinitions="*,Auto" Padding="12,13">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding Title}" FontSize="14" LineBreakMode="TailTruncation"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                            <Label Text="{Binding DateText}" FontSize="11"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding AmountText}" FontSize="15" FontAttributes="Bold" VerticalTextAlignment="Center">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsIncome}" Value="True">
+                                                    <Setter Property="TextColor" Value="{StaticResource IncomeColor}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsIncome}" Value="False">
+                                                    <Setter Property="TextColor" Value="{StaticResource ExpenseColor}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Grid>
+                                    <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="暂无流水" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center"
+                       IsVisible="{Binding HasTransactions, Converter={StaticResource InverseBoolConverter}}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- 底部按钮 -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="12" Padding="16,10"
+              BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+            <Button Text="{Binding HideActionText}" Style="{StaticResource SoftButton}" Command="{Binding ToggleHideCommand}" />
+            <Button Grid.Column="1" Text="删除账户" Style="{StaticResource PrimaryButton}"
+                    BackgroundColor="{StaticResource ExpenseColor}" Command="{Binding DeleteCommand}" />
+        </Grid>
+    </Grid>
+</ContentPage>

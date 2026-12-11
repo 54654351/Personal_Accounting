@@ -96,6 +96,9 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     private bool _loadedOnlyLedger;
     private long _loadedLedgerId = -1;
 
+    /// <summary>「仅显示当前账本分类」开关的持久化键</summary>
+    private const string OnlyLedgerPrefKey = "manage_only_ledger";
+
     public ManageListPageModel(CategoryRepository categories, TagRepository tags,
         LedgerRepository ledgers, LedgerContext ledger, AppSettings settings)
     {
@@ -104,6 +107,9 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         _ledgers = ledgers;
         _ledger = ledger;
         _settings = settings;
+
+        // 直接写 backing field，避免初始化时触发 OnOnlyThisLedgerChanged 造成多余加载
+        onlyThisLedger = Preferences.Default.Get(OnlyLedgerPrefKey, false);
     }
 
     [ObservableProperty] private string title = "分类管理";
@@ -288,17 +294,19 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
     {
         if (id <= 0) return;
 
-        var usage = await _categories.GetUsageAsync(id);
-        if (usage > 0)
+        var recurring = await _categories.GetRecurringUsageAsync(id);
+        var tip = recurring > 0
+            ? $"\n\n注意：有 {recurring} 条周期记账规则引用了该分类，删除后这些规则将被停用。"
+            : "";
+        var confirm = await Shell.Current.DisplayAlert("删除确认", $"确定删除「{name}」吗？{tip}", "删除", "取消");
+        if (!confirm) return;
+
+        // 仓储层会再做一次引用校验，防止并发或被其他入口绕过
+        if (!await _categories.DeleteAsync(id))
         {
             await Shell.Current.DisplayAlert("无法删除", "该分类下还有记账记录，请先修改或删除这些账单。", "好");
             return;
         }
-
-        var confirm = await Shell.Current.DisplayAlert("删除确认", $"确定删除「{name}」吗？", "删除", "取消");
-        if (!confirm) return;
-
-        await _categories.DeleteAsync(id);
         await LoadCategoriesAsync();
     }
 
@@ -351,22 +359,27 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
         if (!confirm) return;
 
         var all = await _categories.GetAllAsync();
-        var otherExpense = all.FirstOrDefault(c => c.IsPreset && c.Type == TxType.Expense && c.Name.Contains("其他"));
-        var otherIncome = all.FirstOrDefault(c => c.IsPreset && c.Type == TxType.Income && c.Name.Contains("其他"));
+        // 兜底分类按 IsFallback 标记识别，用户改名也不会失效
+        var fallbackExpense = all.FirstOrDefault(c => c.IsFallback && c.Type == TxType.Expense);
+        var fallbackIncome = all.FirstOrDefault(c => c.IsFallback && c.Type == TxType.Income);
+        if (fallbackExpense == null || fallbackIncome == null)
+        {
+            await Shell.Current.DisplayAlert("无法继续",
+                "未找到兜底分类（其他支出 / 其他收入），请先点「恢复系统分类」补回后再试。", "好");
+            return;
+        }
 
         var toDelete = all.Where(c => c.IsPreset && c.ParentId == 0).ToList();
-        int moved = 0;
+        int moved = 0, deleted = 0;
         foreach (var parent in toDelete)
         {
-            var target = parent.Type == TxType.Expense ? otherExpense : otherIncome;
-            if (target != null && parent.Id != target.Id)
-            {
-                moved += await _categories.MoveUsageAsync(parent.Id, target.Id);
-                await _categories.DeleteAsync(parent.Id);
-            }
+            var target = parent.Type == TxType.Expense ? fallbackExpense : fallbackIncome;
+            if (parent.Id == target.Id) continue;
+            moved += await _categories.MoveUsageAsync(parent.Id, target.Id);
+            if (await _categories.DeleteAsync(parent.Id)) deleted++;
         }
         await LoadCategoriesAsync();
-        await Shell.Current.DisplayAlert("完成", $"已移动 {moved} 条账单，删除预设分类 {toDelete.Count} 个。", "好");
+        await Shell.Current.DisplayAlert("完成", $"已移动 {moved} 条账单，删除预设分类 {deleted} 个。", "好");
     }
 
     [RelayCommand]
@@ -469,7 +482,12 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
 
     // 属性变更后按当前模式重新加载，避免跨线程修改集合
     partial void OnCurrentTabChanged(TxType value) => _ = ReloadSafeAsync();
-    partial void OnOnlyThisLedgerChanged(bool value) => _ = ReloadSafeAsync();
+
+    partial void OnOnlyThisLedgerChanged(bool value)
+    {
+        Preferences.Default.Set(OnlyLedgerPrefKey, value);
+        _ = ReloadSafeAsync();
+    }
 
     private async Task ReloadSafeAsync()
     {

@@ -146,13 +146,14 @@ public partial class SearchPageModel : ObservableObject
                 .Select(t => RecordMapper.ToItem(t, categories, accounts))
                 .ToList();
 
-            var income = day.Where(t => t.Type == TxType.Income).Sum(t => t.Amount);
-            var expense = day.Where(t => t.Type == TxType.Expense).Sum(t => t.Amount);
+            // 汇总按「不计入收支」口径剔除，明细条目仍全部展示
+            var income = day.Where(t => t.Type == TxType.Income && !t.ExcludeFromIncome).Sum(t => t.Amount);
+            var expense = day.Where(t => t.Type == TxType.Expense && !t.ExcludeFromIncome).Sum(t => t.Amount);
             Groups.Add(new DayGroup(day.Key, items, income, expense));
         }
 
-        var totalIncome = list.Where(t => t.Type == TxType.Income).Sum(t => t.Amount);
-        var totalExpense = list.Where(t => t.Type == TxType.Expense).Sum(t => t.Amount);
+        var totalIncome = list.Where(t => t.Type == TxType.Income && !t.ExcludeFromIncome).Sum(t => t.Amount);
+        var totalExpense = list.Where(t => t.Type == TxType.Expense && !t.ExcludeFromIncome).Sum(t => t.Amount);
         CountText = $"{list.Count}条记录";
         SummaryIncomeText = "收 " + Money.Format(totalIncome);
         SummaryExpenseText = "支 " + Money.Format(totalExpense);

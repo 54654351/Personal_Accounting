@@ -44,7 +44,29 @@ public partial class HomePageModel : ObservableObject
         _parser = parser;
         _voice = voice;
         _settings = settings;
+
+        _voice.PhaseChanged += OnVoicePhaseChanged;
+        _voice.RmsChanged += OnVoiceRmsChanged;
+        _voice.PartialResult += OnVoicePartialResult;
     }
+
+    private void OnVoicePhaseChanged(object? sender, VoicePhase phase)
+        => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            // 仅无界面识别分支显示遮罩；系统识别界面会盖住 App，不显示 App 遮罩
+            IsVoiceListening = phase == VoicePhase.ListeningNoUi;
+            if (phase != VoicePhase.ListeningNoUi)
+            {
+                PartialVoiceText = "";
+                MicLevel = 0;
+            }
+        });
+
+    private void OnVoiceRmsChanged(object? sender, float level)
+        => MainThread.BeginInvokeOnMainThread(() => MicLevel = level);
+
+    private void OnVoicePartialResult(object? sender, string text)
+        => MainThread.BeginInvokeOnMainThread(() => PartialVoiceText = text);
 
     [ObservableProperty] private string ledgerName = "日常账本";
     [ObservableProperty] private string monthTitle = "";
@@ -60,6 +82,22 @@ public partial class HomePageModel : ObservableObject
     [ObservableProperty] private bool isMoreMenuOpen;
     [ObservableProperty] private bool isCompactView;
     [ObservableProperty] private bool isVoiceListening;
+
+    /// <summary>无界面语音识别时的麦克风音量（0~1），驱动遮罩 mic 图标缩放。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MicScale))]
+    private double micLevel;
+
+    /// <summary>无界面语音识别时的实时（部分）识别文本。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPartialText))]
+    private string partialVoiceText = "";
+
+    /// <summary>mic 图标缩放：0.85 ~ 1.4。</summary>
+    public double MicScale => 0.85 + MicLevel * 0.55;
+
+    /// <summary>是否有实时识别文本可显示。</summary>
+    public bool HasPartialText => !string.IsNullOrEmpty(PartialVoiceText);
 
     public bool ShowBudgetCard => HasBudget && _settings.HomeBudgetShow;
     public bool ShowQuickAddButton => _settings.QuickRecordButton;
@@ -89,12 +127,21 @@ public partial class HomePageModel : ObservableObject
             var end = start.AddMonths(1);
 
             // 明细一次取回，收支合计在本地累加，省掉一次 GetTotalsAsync 数据库往返。
+            // 两个口径分开算：「不计入收支」只从收支/结余剔除（账单仍在列表里显示），
+            // 「不计入预算」只从预算占用剔除（仍计入收支）。两个都开则都不计入。
             var list = await _transactions.GetRangeAsync(ledgerId, start, end);
-            long income = 0, expense = 0;
+            long income = 0, expense = 0, budgetExpense = 0;
             foreach (var t in list)
             {
-                if (t.Type == TxType.Income) income += t.Amount;
-                else if (t.Type == TxType.Expense) expense += t.Amount;
+                if (t.Type == TxType.Income)
+                {
+                    if (!t.ExcludeFromIncome) income += t.Amount;
+                }
+                else if (t.Type == TxType.Expense)
+                {
+                    if (!t.ExcludeFromIncome) expense += t.Amount;
+                    if (!t.ExcludeFromBudget) budgetExpense += t.Amount;
+                }
             }
             StartupTrace.Mark("LoadAsync: range+totals");
 
@@ -111,9 +158,9 @@ public partial class HomePageModel : ObservableObject
             if (budget > 0)
             {
                 HasBudget = true;
-                var remain = budget - expense;
+                var remain = budget - budgetExpense;
                 BudgetRemainText = (remain < 0 ? "超支 " : "") + Money.Format(Math.Abs(remain));
-                BudgetProgress = Math.Clamp((double)expense / budget, 0, 1);
+                BudgetProgress = Math.Clamp((double)budgetExpense / budget, 0, 1);
             }
             else
             {
@@ -126,7 +173,7 @@ public partial class HomePageModel : ObservableObject
             if (_settings.BudgetTipEnabled && !_budgetTipShown)
             {
                 _budgetTipShown = true;
-                var remain = budget - expense;
+                var remain = budget - budgetExpense;
                 var tip = budget > 0
                     ? $"本月预算 {Money.Format(budget)} 元，{(remain < 0 ? "已超支 " : "剩余 ")}{Money.Format(Math.Abs(remain))} 元"
                     : "本月尚未设置预算，可在首页预算卡设置";
@@ -134,27 +181,17 @@ public partial class HomePageModel : ObservableObject
                     await CommunityToolkit.Maui.Alerts.Toast.Make(tip).Show());
             }
 
-            // 内容未变化时跳过列表重建，避免从其他 Tab 返回时滚动位置被重置到顶部
-            var signature = BuildSignature(list, categories, accounts);
+            // 内容未变化时跳过列表重建，避免从其他 Tab 返回时滚动位置被重置到顶部。
+            // 用轻量版本号判断（账目/分类/界面设置/账本/跨天），不再每次拼全量字符串。
+            var signature = $"{TransactionRepository.DataVersion}|{CategoryRepository.DataVersion}|" +
+                            $"{AppSettings.UiVersion}|{ledgerId}|{today:yyyyMMdd}";
             if (signature != _lastSignature)
             {
                 _lastSignature = signature;
+                _pageOffset = 0;
+                _hasMore = true;
                 Groups.Clear();
-                foreach (var group in list.GroupBy(t => t.OccurredAt.Date).OrderByDescending(g => g.Key))
-                {
-                    var items = group.Select(t =>
-                    {
-                        var item = RecordMapper.ToItem(t, categories, accounts);
-                        // 简洁模式不显示副行；备注优先 / 字号已由 RecordMapper 统一处理
-                        if (IsCompactView) item.ShowNote = false;
-                        return item;
-                    }).ToList();
-                    var dayIncome = group.Where(t => t.Type == TxType.Income).Sum(t => t.Amount);
-                    var dayExpense = group.Where(t => t.Type == TxType.Expense).Sum(t => t.Amount);
-                    Groups.Add(new DayGroup(group.Key, items, dayIncome, dayExpense));
-                }
-
-                HasRecords = Groups.Count > 0;
+                await AppendPageAsync(ledgerId, categories, accounts);
             }
             StartupTrace.Mark("LoadAsync: groups");
 
@@ -180,28 +217,78 @@ public partial class HomePageModel : ObservableObject
         }
     }
 
-    /// <summary>生成列表内容指纹：账目/分类/账户/紧凑模式任一变化都会改变指纹</summary>
-    private string BuildSignature(IEnumerable<Transaction> list,
-        IEnumerable<Category> categories, IEnumerable<Account> accounts)
+    /// <summary>首页列表每页条数</summary>
+    private const int PageSize = 20;
+    private int _pageOffset;
+    private bool _hasMore = true;
+    private bool _loadingMore;
+
+    /// <summary>列表触底时追加下一页（每次 20 条，直到加载完全部历史）</summary>
+    [RelayCommand]
+    public async Task LoadMoreAsync()
     {
-        var sb = new System.Text.StringBuilder(256);
-        // 界面类设置（字号 / 备注优先 / 金额颜色 / 分类排列等）变化后，列表必须重建
-        sb.Append(AppSettings.UiVersion).Append('/');
-        sb.Append(IsCompactView ? '1' : '0');
-        foreach (var c in categories)
-            sb.Append('|').Append(c.Id).Append(',').Append(c.Name).Append(',').Append(c.Icon).Append(',').Append(c.Color);
-        foreach (var a in accounts)
-            sb.Append('|').Append(a.Id).Append(',').Append(a.Name);
-        foreach (var t in list)
-            sb.Append('|').Append(t.Id).Append(',').Append(t.Amount).Append(',').Append((int)t.Type)
-              .Append(',').Append(t.OccurredAt.Ticks).Append(',').Append(t.CategoryId)
-              .Append(',').Append(t.AccountId).Append(',').Append(t.Note)
-              .Append(',').Append(t.UpdatedAt.Ticks);
-        return sb.ToString();
+        if (_loadingMore || !_hasMore) return;
+        var ledgerId = await _ledger.EnsureValidAsync();
+        var categories = await _categories.GetAllAsync();
+        var accounts = await _accounts.GetAllAsync(ledgerId);
+        await AppendPageAsync(ledgerId, categories, accounts);
+    }
+
+    /// <summary>取一页账单并合并进按天分组；跨页同一天会与最后一组合并</summary>
+    private async Task AppendPageAsync(long ledgerId, List<Category> categories, List<Account> accounts)
+    {
+        if (_loadingMore || !_hasMore) return;
+        _loadingMore = true;
+        try
+        {
+            var page = await _transactions.GetPageAsync(ledgerId, _pageOffset, PageSize);
+            if (page.Count == 0)
+            {
+                _hasMore = false;
+                return;
+            }
+            _pageOffset += page.Count;
+            if (page.Count < PageSize) _hasMore = false;
+
+            foreach (var group in page.GroupBy(t => t.OccurredAt.Date).OrderByDescending(g => g.Key))
+            {
+                var items = group.Select(t =>
+                {
+                    var item = RecordMapper.ToItem(t, categories, accounts);
+                    // 简洁模式不显示副行；备注优先 / 字号已由 RecordMapper 统一处理
+                    if (IsCompactView) item.ShowNote = false;
+                    return item;
+                }).ToList();
+                // 日汇总按「不计入收支」口径剔除，但明细条目仍然全部展示
+                var dayIncome = group.Where(t => t.Type == TxType.Income && !t.ExcludeFromIncome).Sum(t => t.Amount);
+                var dayExpense = group.Where(t => t.Type == TxType.Expense && !t.ExcludeFromIncome).Sum(t => t.Amount);
+
+                // 跨页同一天：替换最后一组（合并条目与合计），避免出现重复日期头
+                var lastIndex = Groups.Count - 1;
+                if (lastIndex >= 0 && Groups[lastIndex].Date == group.Key)
+                {
+                    var last = Groups[lastIndex];
+                    Groups[lastIndex] = new DayGroup(group.Key,
+                        last.Concat(items), last.Income + dayIncome, last.Expense + dayExpense);
+                }
+                else
+                {
+                    Groups.Add(new DayGroup(group.Key, items, dayIncome, dayExpense));
+                }
+            }
+
+            HasRecords = Groups.Count > 0;
+        }
+        finally
+        {
+            _loadingMore = false;
+        }
     }
 
     [RelayCommand]
-    private static Task AddRecordAsync() => Shell.Current.GoToAsync("record");    /// <summary>单击悬浮按钮：打开智能输入</summary>
+    private static Task AddRecordAsync() => Shell.Current.GoToAsync("record");
+
+    /// <summary>单击悬浮按钮：打开智能输入</summary>
     [RelayCommand]
     private async Task QuickAddAsync()
     {
@@ -225,24 +312,43 @@ public partial class HomePageModel : ObservableObject
             return;
         }
 
-        IsVoiceListening = true;
-        string? text;
+        // 遮罩由 VoiceInput.PhaseChanged 事件驱动（仅无界面识别分支显示），这里不再提前打开。
+        VoiceResult result;
         try
         {
-            text = await _voice.ListenAsync();
+            result = await _voice.ListenAsync();
         }
         finally
         {
+            // 兜底：确保遮罩与实时反馈最终复位，即使事件漏触发
             IsVoiceListening = false;
+            PartialVoiceText = "";
+            MicLevel = 0;
         }
 
-        if (string.IsNullOrWhiteSpace(text))
+        if (!result.Succeeded)
         {
+            var msg = result.FailReason switch
+            {
+                "permission_denied" => "没有麦克风权限，无法语音记账。请在系统设置中允许录音权限。",
+                "system_ui_timeout" => "语音识别超时，请重试。",
+                "system_ui_launch_failed" => "无法调起系统语音识别，请重试或使用手动记账。",
+                "recognizer_unavailable" => "当前设备不支持语音识别，请使用手动记账。",
+                "recognizer_not_ready" => "当前设备的语音识别服务不可用，请使用手动记账。",
+                "huawei_timeout" => "没有识别到内容，请长按悬浮按钮后说话。",
+                "huawei_error" => "语音识别失败，请重试或使用手动记账。",
+                "timeout" => "没有识别到内容，请长按悬浮按钮后说话。",
+                "recognizer_error" => "语音识别出错，请重试。",
+                "no_result" => "没有识别到内容，请长按悬浮按钮后说话。",
+                "no_activity" or "no_context" => "语音识别启动失败，请重试。",
+                _ => "没有识别到内容，请长按悬浮按钮后说话。",
+            };
             await MainThread.InvokeOnMainThreadAsync(async () =>
-                await CommunityToolkit.Maui.Alerts.Toast.Make("没有识别到内容，请长按悬浮按钮后说话").Show());
+                await CommunityToolkit.Maui.Alerts.Toast.Make(msg).Show());
             return;
         }
 
+        var text = result.Text!;
         try
         {
             var record = await _parser.ParseAsync(text);

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.AssetHidePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:models="clr-namespace:Personal_Accounting.Models"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:AssetHidePageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="16,12">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding BackCommand}" />
+                </Border.GestureRecognizers>
+                <Label Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" Style="{StaticResource GlyphLabel}" FontSize="18" />
+            </Border>
+            <Label Grid.Column="1" Text="资产隐藏" Style="{StaticResource SectionTitle}"
+                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+            <Border Grid.Column="2" WidthRequest="36" HeightRequest="36" BackgroundColor="Transparent" StrokeThickness="0" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,0,16,24" Spacing="12">
+                <Label Text="点击账户可切换隐藏状态。隐藏后的账户不会出现在资产页，也不会出现在记账时的账户选择里。"
+                       Style="{StaticResource MutedLabel}" Margin="4,0" />
+
+                <Border Style="{StaticResource Card}" Padding="4,0" IsVisible="{Binding HasAccounts}">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Accounts}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:AccountListItem">
+                                <VerticalStackLayout>
+                                    <Grid>
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Padding="12,12">
+                                        <Border WidthRequest="36" HeightRequest="36"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                                StrokeThickness="0">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="12" />
+                                            </Border.StrokeShape>
+                                            <Label Text="{Binding Icon}" FontSize="17" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontSize="14"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                            <Label Text="{Binding KindText}" FontSize="11"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="{Binding StatusText}" FontSize="12" VerticalTextAlignment="Center">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsHidden}" Value="True">
+                                                    <Setter Property="TextColor" Value="{StaticResource ExpenseColor}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsHidden}" Value="False">
+                                                    <Setter Property="TextColor" Value="{StaticResource IncomeColor}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <Label Grid.Column="3" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}" FontFamily="FluentUI" FontSize="13"
+                                               VerticalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                    </Grid>
+                                    <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" Clicked="OnAccountClicked" />
+                                    </Grid>
+                                    <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="还没有账户" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center"
+                       IsVisible="{Binding HasAccounts, Converter={StaticResource InverseBoolConverter}}" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

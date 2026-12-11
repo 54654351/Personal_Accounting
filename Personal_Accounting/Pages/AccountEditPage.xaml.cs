@@ -34,6 +34,12 @@ public partial class AccountEditPage : ContentPage
             _model.SelectKind(option.Kind);
     }
 
+    private void OnIconTapped(object sender, TappedEventArgs e)
+    {
+        if (sender is TapGestureRecognizer { BindingContext: string icon })
+            _model.SelectIcon(icon);
+    }
+
     private void OnPayableTapped(object sender, TappedEventArgs e) => _model.SelectPayable(true);
 
     private void OnReceivableTapped(object sender, TappedEventArgs e) => _model.SelectPayable(false);

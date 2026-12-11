@@ -71,6 +71,9 @@ namespace Personal_Accounting
             builder.Services.AddTransientWithShellRoute<BillDetailPage, BillDetailPageModel>("detail");
             builder.Services.AddTransientWithShellRoute<QuickAddPage, QuickAddPageModel>("quickadd");
             builder.Services.AddTransientWithShellRoute<AccountEditPage, AccountEditPageModel>("account");
+            builder.Services.AddTransientWithShellRoute<AccountDetailPage, AccountDetailPageModel>("assetdetail");
+            builder.Services.AddTransientWithShellRoute<AssetHidePage, AssetHidePageModel>("assethide");
+            builder.Services.AddTransientWithShellRoute<AssetListPage, AssetListPageModel>("assetlist");
             builder.Services.AddTransientWithShellRoute<CategoryEditPage, CategoryEditPageModel>("categoryedit");
             builder.Services.AddTransientWithShellRoute<SmartKeywordListPage, SmartKeywordListPageModel>("keywords");
             builder.Services.AddTransientWithShellRoute<SmartKeywordEditPage, SmartKeywordEditPageModel>("keywordedit");

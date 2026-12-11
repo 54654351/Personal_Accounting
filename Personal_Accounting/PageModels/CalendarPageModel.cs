@@ -186,8 +186,12 @@ public partial class CalendarPageModel : ObservableObject
         var items = new List<TransactionItem>(list.Count);
         foreach (var tx in list)
         {
-            if (tx.Type == TxType.Income) income += tx.Amount;
-            else if (tx.Type == TxType.Expense) expense += tx.Amount;
+            // 当天汇总按「不计入收支」口径剔除，明细条目仍完整展示
+            if (!tx.ExcludeFromIncome)
+            {
+                if (tx.Type == TxType.Income) income += tx.Amount;
+                else if (tx.Type == TxType.Expense) expense += tx.Amount;
+            }
 
             // 字号 / 备注优先 / 副行显隐由 RecordMapper 统一按显示偏好处理
             items.Add(RecordMapper.ToItem(tx, categories, accounts));

@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+             xmlns:controls="clr-namespace:Personal_Accounting.Controls"
              xmlns:fonts="clr-namespace:Fonts"
              x:Class="Personal_Accounting.Pages.BillDetailPage"
              x:DataType="vm:BillDetailPageModel"
@@ -33,11 +34,14 @@
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Padding="16" Spacing="12">
 
-                <!-- 汇总卡 -->
+                <!-- 汇总卡：点击整卡跳转手动记账页编辑（修正智能记账识别错的分类/金额/类型） -->
                 <Border Style="{StaticResource Card}"
                         BackgroundColor="{AppThemeBinding Light={StaticResource SummaryCardBg}, Dark={StaticResource SummaryCardBgDark}}"
                         Padding="16">
-                    <Grid ColumnDefinitions="Auto,*,Auto" VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding EditCommand}" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" VerticalOptions="Center">
                         <Border WidthRequest="42" HeightRequest="42" BackgroundColor="{Binding CategoryColor}" StrokeThickness="0">
                             <Border.StrokeShape>
                                 <RoundRectangle CornerRadius="21" />
@@ -49,10 +53,29 @@
                             <Label Text="{Binding CategoryFullName}" FontSize="16" FontAttributes="Bold"
                                    TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}"
                                    LineBreakMode="TailTruncation" />
+                            <!-- 排除标记：开关开启后在分类标题下显示绿色胶囊小标签 -->
+                            <HorizontalStackLayout Spacing="6" Margin="0,2,0,0"
+                                                   IsVisible="{Binding HasAnyExclusionTag}">
+                                <Border IsVisible="{Binding HasExcludeIncomeTag}" Padding="8,2" StrokeThickness="0"
+                                        BackgroundColor="{AppThemeBinding Light=#E1F2EB, Dark=#24473C}">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9" /></Border.StrokeShape>
+                                    <Label Text="不计入收支" FontSize="11"
+                                           TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}" />
+                                </Border>
+                                <Border IsVisible="{Binding HasExcludeBudgetTag}" Padding="8,2" StrokeThickness="0"
+                                        BackgroundColor="{AppThemeBinding Light=#E1F2EB, Dark=#24473C}">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9" /></Border.StrokeShape>
+                                    <Label Text="不计入预算" FontSize="11"
+                                           TextColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}" />
+                                </Border>
+                            </HorizontalStackLayout>
                         </VerticalStackLayout>
                         <Label Grid.Column="2" Text="{Binding AmountText}" FontSize="24" FontAttributes="Bold"
                                TextColor="{Binding AmountColor}" VerticalTextAlignment="Center"
                                HorizontalTextAlignment="End" />
+                        <Label Grid.Column="3" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}" FontFamily="FluentUI"
+                               FontSize="16" Margin="10,0,0,0" VerticalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
                     </Grid>
                 </Border>
 
@@ -60,8 +83,11 @@
                 <Border Style="{StaticResource Card}" Padding="4,0">
                     <VerticalStackLayout>
 
-                        <!-- 账单日期 -->
+                        <!-- 账单日期：整行可点，弹出日历修改日期与时分 -->
                         <Grid ColumnDefinitions="*,Auto" Padding="12,14">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnDateRowTapped" />
+                            </Grid.GestureRecognizers>
                             <Label Text="账单日期" Style="{StaticResource RowLabel}" />
                             <Label Grid.Column="1" Text="{Binding DateText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
                         </Grid>
@@ -104,14 +130,20 @@
                         <!-- 不计入收支 -->
                         <Grid ColumnDefinitions="*,Auto" Padding="12,14">
                             <Label Text="不计入收支" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" IsToggled="False" IsEnabled="False" HorizontalOptions="End" />
+                            <Switch Grid.Column="1" IsToggled="{Binding ExcludeFromIncome}" HorizontalOptions="End"
+                                    OnColor="{AppThemeBinding Light=#BFE3D5, Dark=#2F5B4B}"
+                                    ThumbColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                                    Scale="0.9" />
                         </Grid>
                         <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
 
                         <!-- 不计入预算 -->
                         <Grid ColumnDefinitions="*,Auto" Padding="12,14">
                             <Label Text="不计入预算" Style="{StaticResource RowLabel}" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" IsToggled="False" IsEnabled="False" HorizontalOptions="End" />
+                            <Switch Grid.Column="1" IsToggled="{Binding ExcludeFromBudget}" HorizontalOptions="End"
+                                    OnColor="{AppThemeBinding Light=#BFE3D5, Dark=#2F5B4B}"
+                                    ThumbColor="{AppThemeBinding Light={StaticResource IncomeColor}, Dark={StaticResource IncomeColorDark}}"
+                                    Scale="0.9" />
                         </Grid>
                         <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
 
@@ -182,6 +214,114 @@
               BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
             <Button Text="退款" Style="{StaticResource SoftButton}" Command="{Binding RefundCommand}" />
             <Button Grid.Column="1" Text="编辑" Style="{StaticResource PrimaryButton}" Command="{Binding EditCommand}" />
+        </Grid>
+
+        <!-- ===== 账单日期日历弹层：点「账单日期」整行弹出，可改日期与时分 ===== -->
+        <Grid x:Name="DatePickerLayer" Grid.RowSpan="3" IsVisible="False">
+            <BoxView Color="#7A000000">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnDatePickerDismiss" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+
+            <Border HorizontalOptions="Center" VerticalOptions="Center"
+                    WidthRequest="330" Padding="20,22" StrokeThickness="0"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="18" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="0">
+
+                    <!-- 月份 / 年份（右侧两个淡箭头用于翻月） -->
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2" Margin="4,0,0,12">
+                        <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
+                            <Label x:Name="PickerMonthLabel" Text="12月" FontSize="30" FontAttributes="Bold"
+                                   VerticalTextAlignment="Center"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            <Label x:Name="PickerYearLabel" Text="2026" FontSize="12" VerticalOptions="Start" Margin="0,6,0,0"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        </HorizontalStackLayout>
+                        <Border Grid.Column="1" WidthRequest="28" HeightRequest="28" BackgroundColor="Transparent" StrokeThickness="0">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnPickerPrevMonth" />
+                            </Border.GestureRecognizers>
+                            <Label Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" FontFamily="FluentUI" FontSize="14"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        </Border>
+                        <Border Grid.Column="2" WidthRequest="28" HeightRequest="28" BackgroundColor="Transparent" StrokeThickness="0">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnPickerNextMonth" />
+                            </Border.GestureRecognizers>
+                            <Label Text="{x:Static fonts:FluentUI.chevron_right_24_regular}" FontFamily="FluentUI" FontSize="14"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- 星期表头（周日起） -->
+                    <Grid ColumnDefinitions="*,*,*,*,*,*,*" Margin="0,0,0,6">
+                        <Label Text="日" FontSize="13" HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="1" Text="一" FontSize="13" HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="2" Text="二" FontSize="13" HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="3" Text="三" FontSize="13" HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="4" Text="四" FontSize="13" HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="5" Text="五" FontSize="13" HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                        <Label Grid.Column="6" Text="六" FontSize="13" HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </Grid>
+
+                    <!-- 42 个日期格子：只在首次弹层打开时创建，翻月/选中只改属性 -->
+                    <Grid x:Name="PickerDaysGrid"
+                          ColumnDefinitions="*,*,*,*,*,*,*"
+                          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+                          RowSpacing="2" ColumnSpacing="0" />
+
+                    <!-- 设置时间：点击可收起/展开时:分滚轮 -->
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="0,12,0,2">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnToggleTimeRow" />
+                        </Grid.GestureRecognizers>
+                        <Border WidthRequest="26" HeightRequest="26" StrokeThickness="0"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="13" />
+                            </Border.StrokeShape>
+                            <Label Text="{x:Static fonts:FluentUI.clock_24_regular}" FontFamily="FluentUI" FontSize="15"
+                                   TextColor="White" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                        <Label Grid.Column="1" Text="设置时间" FontSize="15" VerticalOptions="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <Label x:Name="PickerTimeArrow" Grid.Column="2"
+                               Text="{x:Static fonts:FluentUI.chevron_down_24_regular}" FontFamily="FluentUI" FontSize="14"
+                               VerticalOptions="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                    </Grid>
+
+                    <!-- 时:分滚轮 -->
+                    <Grid x:Name="PickerTimeRow" ColumnDefinitions="*,Auto,*" ColumnSpacing="0" Margin="0,2,0,0">
+                        <controls:WheelPicker x:Name="HourWheel" Grid.Column="0" />
+                        <Label Grid.Column="1" Text=":" FontSize="22" FontAttributes="Bold" VerticalOptions="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                        <controls:WheelPicker x:Name="MinuteWheel" Grid.Column="2" />
+                    </Grid>
+
+                    <!-- 取消 / 确定 -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Padding="0,6,0,0">
+                        <Button Text="取消" BackgroundColor="Transparent" FontSize="15"
+                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                Clicked="OnDatePickerCancel" />
+                        <Button Grid.Column="1" Text="确定" BackgroundColor="Transparent" FontSize="15" FontAttributes="Bold"
+                                TextColor="{StaticResource Primary}" Clicked="OnDatePickerConfirm" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
         </Grid>
     </Grid>
 </ContentPage>

@@ -52,6 +52,7 @@ public class TagRepository
             JOIN Tag t ON t.Id=tt.TagId
             JOIN TxRecord r ON r.Id=tt.TxId
             WHERE r.LedgerId=@l AND r.OccurredAt>=@s AND r.OccurredAt<@e
+              AND COALESCE(r.ExcludeFromIncome,0)=0
             GROUP BY t.Id, t.Name
             ORDER BY Exp DESC, Inc DESC
             """,

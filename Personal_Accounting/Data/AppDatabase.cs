@@ -40,6 +40,8 @@ public sealed class AppDatabase
             await conn.ExecuteAsync("PRAGMA journal_mode=WAL;");
             await CreateSchemaAsync(conn);
             await SeedAsync(conn);
+            await BackfillChildIconsAsync(conn);
+            await MigrateAccountGroupsAsync(conn);
             _ready = true;
         }
         finally
@@ -128,17 +130,29 @@ public sealed class AppDatabase
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 LedgerId INTEGER NOT NULL,
                 Name TEXT NOT NULL,
+                ShortName TEXT,
                 Kind INTEGER NOT NULL,
                 SubType TEXT,
                 Balance INTEGER NOT NULL DEFAULT 0,
                 Principal INTEGER NOT NULL DEFAULT 0,
                 SettledAmount INTEGER NOT NULL DEFAULT 0,
                 Icon TEXT,
+                DarkIcon TEXT,
+                CardNo TEXT,
+                GroupId INTEGER NOT NULL DEFAULT 0,
+                CreditLimit INTEGER NOT NULL DEFAULT 0,
                 Note TEXT,
                 SortOrder INTEGER NOT NULL DEFAULT 0,
                 IncludeInNetAssets INTEGER NOT NULL DEFAULT 1,
                 IsHidden INTEGER NOT NULL DEFAULT 0,
                 CreatedAt TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS AccountGroup(
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                LedgerId INTEGER NOT NULL,
+                Name TEXT NOT NULL,
+                SortOrder INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS Category(
@@ -151,7 +165,8 @@ public sealed class AppDatabase
                 Type INTEGER NOT NULL,
                 SortOrder INTEGER NOT NULL DEFAULT 0,
                 IsPreset INTEGER NOT NULL DEFAULT 1,
-                OnlyLedgerId INTEGER NOT NULL DEFAULT 0
+                OnlyLedgerId INTEGER NOT NULL DEFAULT 0,
+                IsFallback INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS Tag(
@@ -179,7 +194,9 @@ public sealed class AppDatabase
                 OccurredAt TEXT NOT NULL,
                 Note TEXT,
                 CreatedAt TEXT NOT NULL,
-                UpdatedAt TEXT NOT NULL
+                UpdatedAt TEXT NOT NULL,
+                ExcludeFromIncome INTEGER NOT NULL DEFAULT 0,
+                ExcludeFromBudget INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS TxTag(
@@ -234,9 +251,25 @@ public sealed class AppDatabase
             """);
 
         // 兼容迁移：旧库缺少的新列在此补齐
+        await EnsureColumnAsync(conn, "Account", "ShortName", "TEXT", "''");
+        await EnsureColumnAsync(conn, "Account", "DarkIcon", "TEXT", "''");
+        await EnsureColumnAsync(conn, "Account", "CardNo", "TEXT", "''");
+        await EnsureColumnAsync(conn, "Account", "GroupId", "INTEGER NOT NULL", "0");
+        await EnsureColumnAsync(conn, "Account", "CreditLimit", "INTEGER NOT NULL", "0");
         await EnsureColumnAsync(conn, "Category", "DarkIcon", "TEXT", "''");
         await EnsureColumnAsync(conn, "Category", "OnlyLedgerId", "INTEGER NOT NULL", "0");
+        await EnsureColumnAsync(conn, "Category", "IsFallback", "INTEGER NOT NULL", "0");
         await EnsureColumnAsync(conn, "Tag", "Type", "INTEGER NOT NULL", "0");
+        // 1.7.5：账单级「不计入收支 / 不计入预算」标记，旧库补列后默认 0（全部计入）
+        await EnsureColumnAsync(conn, "TxRecord", "ExcludeFromIncome", "INTEGER NOT NULL", "0");
+        await EnsureColumnAsync(conn, "TxRecord", "ExcludeFromBudget", "INTEGER NOT NULL", "0");
+
+        // 旧库回填兜底分类标记：「其他支出 / 其他收入」（仅在尚未标记时执行一次）
+        await conn.ExecuteAsync("""
+            UPDATE Category SET IsFallback=1
+            WHERE IsPreset=1 AND ParentId=0 AND Name LIKE '%其他%'
+              AND NOT EXISTS (SELECT 1 FROM Category WHERE IsFallback=1 AND Type=Category.Type)
+            """);
     }
 
     private static async Task EnsureColumnAsync(SqliteConnection conn, string table, string column, string type, string def)
@@ -273,7 +306,7 @@ public sealed class AppDatabase
             var parentId = await InsertCategoryAsync(conn, tx, name, 0, icon, color, TxType.Expense, order++);
             var childOrder = 0;
             foreach (var child in children)
-                await InsertCategoryAsync(conn, tx, child, parentId, icon, color, TxType.Expense, childOrder++);
+                await InsertCategoryAsync(conn, tx, child.Name, parentId, child.Icon, color, TxType.Expense, childOrder++);
         }
 
         order = 0;
@@ -282,7 +315,7 @@ public sealed class AppDatabase
             var parentId = await InsertCategoryAsync(conn, tx, name, 0, icon, color, TxType.Income, order++);
             var childOrder = 0;
             foreach (var child in children)
-                await InsertCategoryAsync(conn, tx, child, parentId, icon, color, TxType.Income, childOrder++);
+                await InsertCategoryAsync(conn, tx, child.Name, parentId, child.Icon, color, TxType.Income, childOrder++);
         }
 
         var accountSeed = new (string Name, AccountKind Kind, string Icon)[]
@@ -304,14 +337,108 @@ public sealed class AppDatabase
         await tx.CommitAsync();
     }
 
+    private const string ChildIconMigratedKey = "seed_child_icon_v2";
+
+    /// <summary>
+    /// 一次性回填子分类专属默认图标：仅当预设子分类当前图标仍与其父分类相同时才替换，
+    /// 用户手动改过图标的子分类不会被覆盖。执行后写标记，后续启动不再重复。
+    /// </summary>
+    private static async Task BackfillChildIconsAsync(SqliteConnection conn)
+    {
+        if (Preferences.Default.Get(ChildIconMigratedKey, false)) return;
+
+        using var tx = conn.BeginTransaction();
+        await BackfillSeedIconsAsync(conn, tx, ExpenseSeed, TxType.Expense);
+        await BackfillSeedIconsAsync(conn, tx, IncomeSeed, TxType.Income);
+        await tx.CommitAsync();
+        Preferences.Default.Set(ChildIconMigratedKey, true);
+    }
+
+    private static async Task BackfillSeedIconsAsync(SqliteConnection conn, SqliteTransaction tx,
+        (string Name, string Icon, string Color, (string Name, string Icon)[] Children)[] seed, TxType type)
+    {
+        foreach (var (name, icon, _, children) in seed)
+        {
+            foreach (var child in children)
+            {
+                await conn.ExecuteAsync(tx, """
+                    UPDATE Category SET Icon=@newIcon
+                    WHERE IsPreset=1 AND Type=@t AND Name=@cn AND Icon=@parentIcon
+                      AND ParentId=(SELECT Id FROM Category
+                                    WHERE IsPreset=1 AND Type=@t AND ParentId=0 AND Name=@pn LIMIT 1)
+                    """,
+                    ("@newIcon", child.Icon), ("@t", (int)type),
+                    ("@cn", child.Name), ("@pn", name), ("@parentIcon", icon));
+            }
+        }
+    }
+
+    private const string AccountGroupMigratedKey = "account_group_v1";
+
+    /// <summary>
+    /// 一次性初始化账户分组：为每个账本补齐默认分组，并按账户类型回填分组。
+    /// 旧版本 Account.IncludeInNetAssets 均为按类型自动置 0（没有用户开关），这里统一置 1，
+    /// 实际是否计入由类型口径决定。
+    /// </summary>
+    private static async Task MigrateAccountGroupsAsync(SqliteConnection conn)
+    {
+        if (Preferences.Default.Get(AccountGroupMigratedKey, false)) return;
+
+        using var tx = conn.BeginTransaction();
+
+        var ledgers = new List<long>();
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT Id FROM Ledger";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) ledgers.Add(reader.GetInt64(0));
+        }
+
+        var defaultGroups = new (string Name, int Sort)[]
+        {
+            ("资金账户", 0), ("信用账户", 1), ("投资理财", 2), ("债务", 3), ("其他", 4),
+        };
+
+        foreach (var ledgerId in ledgers)
+        {
+            var count = await conn.ScalarLongAsync(tx,
+                "SELECT COUNT(*) FROM AccountGroup WHERE LedgerId=@l", ("@l", ledgerId));
+            if (count > 0) continue;
+            foreach (var (name, sort) in defaultGroups)
+                await conn.ExecuteAsync(tx,
+                    "INSERT INTO AccountGroup(LedgerId, Name, SortOrder) VALUES(@l, @n, @o)",
+                    ("@l", ledgerId), ("@n", name), ("@o", sort));
+        }
+
+        await conn.ExecuteAsync(tx, """
+            UPDATE Account SET GroupId = (
+                SELECT g.Id FROM AccountGroup g
+                WHERE g.LedgerId = Account.LedgerId
+                  AND g.Name = CASE
+                        WHEN Account.Kind IN (8) THEN '信用账户'
+                        WHEN Account.Kind IN (4) THEN '投资理财'
+                        WHEN Account.Kind IN (5) THEN '债务'
+                        WHEN Account.Kind IN (6, 7) THEN '其他'
+                        ELSE '资金账户' END
+                LIMIT 1)
+            WHERE GroupId = 0
+            """);
+
+        await conn.ExecuteAsync(tx, "UPDATE Account SET IncludeInNetAssets=1");
+
+        await tx.CommitAsync();
+        Preferences.Default.Set(AccountGroupMigratedKey, true);
+    }
+
     private static async Task<long> InsertCategoryAsync(SqliteConnection conn, SqliteTransaction tx,
         string name, long parentId, string icon, string color, TxType type, int sortOrder)
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
-            INSERT INTO Category(Name, ParentId, Icon, DarkIcon, Color, Type, SortOrder, IsPreset, OnlyLedgerId)
-            VALUES(@n, @p, @i, '', @c, @t, @o, 1, 0)
+            INSERT INTO Category(Name, ParentId, Icon, DarkIcon, Color, Type, SortOrder, IsPreset, OnlyLedgerId, IsFallback)
+            VALUES(@n, @p, @i, '', @c, @t, @o, 1, 0, @fb)
             """;
         cmd.Parameters.AddWithValue("@n", name);
         cmd.Parameters.AddWithValue("@p", parentId);
@@ -319,54 +446,140 @@ public sealed class AppDatabase
         cmd.Parameters.AddWithValue("@c", color);
         cmd.Parameters.AddWithValue("@t", (int)type);
         cmd.Parameters.AddWithValue("@o", sortOrder);
+        cmd.Parameters.AddWithValue("@fb", name is "其他支出" or "其他收入" ? 1 : 0);
         await cmd.ExecuteNonQueryAsync();
         return await conn.ScalarLongAsync(tx, "SELECT last_insert_rowid()");
     }
 
-    /// <summary>仅播种系统预设分类（供 CategoryRepository.ResetPresetAsync 调用）</summary>
+    /// <summary>
+    /// 补回缺失的系统预设分类（供 CategoryRepository.ResetPresetAsync 调用）。
+    /// 以 (ParentId, Name) 判重，已存在的不重复插入，因此可安全地反复调用。
+    /// </summary>
     internal static async Task SeedCategoriesOnlyAsync(SqliteConnection conn, SqliteTransaction tx)
     {
+        var map = await LoadPresetIdMapAsync(conn, tx);
+
         var order = 0;
         foreach (var (name, icon, color, children) in ExpenseSeed)
         {
-            var parentId = await InsertCategoryAsync(conn, tx, name, 0, icon, color, TxType.Expense, order++);
+            long parentId;
+            if (!map.TryGetValue((0L, name), out parentId))
+            {
+                parentId = await InsertCategoryAsync(conn, tx, name, 0, icon, color, TxType.Expense, order);
+                map[(0L, name)] = parentId;
+            }
+            order++;
+
             var childOrder = 0;
             foreach (var child in children)
-                await InsertCategoryAsync(conn, tx, child, parentId, icon, color, TxType.Expense, childOrder++);
+            {
+                if (!map.ContainsKey((parentId, child.Name)))
+                    await InsertCategoryAsync(conn, tx, child.Name, parentId, child.Icon, color, TxType.Expense, childOrder);
+                childOrder++;
+            }
         }
 
         order = 0;
         foreach (var (name, icon, color, children) in IncomeSeed)
         {
-            var parentId = await InsertCategoryAsync(conn, tx, name, 0, icon, color, TxType.Income, order++);
+            long parentId;
+            if (!map.TryGetValue((0L, name), out parentId))
+            {
+                parentId = await InsertCategoryAsync(conn, tx, name, 0, icon, color, TxType.Income, order);
+                map[(0L, name)] = parentId;
+            }
+            order++;
+
             var childOrder = 0;
             foreach (var child in children)
-                await InsertCategoryAsync(conn, tx, child, parentId, icon, color, TxType.Income, childOrder++);
+            {
+                if (!map.ContainsKey((parentId, child.Name)))
+                    await InsertCategoryAsync(conn, tx, child.Name, parentId, child.Icon, color, TxType.Income, childOrder);
+                childOrder++;
+            }
         }
     }
 
-    private static readonly (string Name, string Icon, string Color, string[] Children)[] ExpenseSeed =
+    /// <summary>读取现有预设分类的 (ParentId, Name) → Id 映射</summary>
+    private static async Task<Dictionary<(long, string), long>> LoadPresetIdMapAsync(
+        SqliteConnection conn, SqliteTransaction tx)
     {
-        ("食品餐饮", "🍚", "#67B39F", new[] { "早餐", "午餐", "晚餐", "生鲜食品", "零食饮料", "外卖" }),
-        ("交通出行", "🚕", "#5B9BD5", new[] { "公交地铁", "打车", "加油", "停车费", "火车飞机" }),
-        ("购物消费", "🛍️", "#E5A45C", new[] { "日用品", "服饰鞋包", "数码电器", "美妆护肤" }),
-        ("居家生活", "🏠", "#8C7BD8", new[] { "房租房贷", "水电燃气", "物业宽带", "家居维修" }),
-        ("休闲娱乐", "🎮", "#E57C9B", new[] { "电影演出", "旅游度假", "运动健身", "游戏充值" }),
-        ("医疗健康", "💊", "#4FB3A5", new[] { "门诊", "药品", "体检", "保险" }),
-        ("学习教育", "📚", "#F0A04B", new[] { "书籍", "课程培训", "考试报名" }),
-        ("人情往来", "🎁", "#D96C6C", new[] { "红包礼金", "请客送礼", "孝敬长辈" }),
-        ("通讯网络", "📱", "#6C9BE5", new[] { "话费", "流量", "会员服务" }),
-        ("宠物", "🐱", "#C58F5C", new[] { "宠物食品", "宠物医疗" }),
-        ("其他支出", "🧾", "#9AA5A1", Array.Empty<string>()),
+        var map = new Dictionary<(long, string), long>();
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT Id, Name, ParentId FROM Category WHERE IsPreset=1";
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            map[(reader.GetInt64(2), reader.GetString(1))] = reader.GetInt64(0);
+        return map;
+    }
+
+    private static readonly (string Name, string Icon, string Color, (string Name, string Icon)[] Children)[] ExpenseSeed =
+    {
+        ("食品餐饮", "🍚", "#67B39F", new[]
+        {
+            ("早餐", "🥐"), ("午餐", "🍱"), ("晚餐", "🍲"),
+            ("生鲜食品", "🥬"), ("零食饮料", "🍬"), ("外卖", "🛵"),
+        }),
+        ("交通出行", "🚕", "#5B9BD5", new[]
+        {
+            ("公交地铁", "🚌"), ("打车", "🚖"), ("加油", "⛽"),
+            ("停车费", "🅿️"), ("火车飞机", "✈️"),
+        }),
+        ("购物消费", "🛍️", "#E5A45C", new[]
+        {
+            ("日用品", "🧺"), ("服饰鞋包", "👕"), ("数码电器", "💻"), ("美妆护肤", "💄"),
+        }),
+        ("居家生活", "🏠", "#8C7BD8", new[]
+        {
+            ("房租房贷", "🏘️"), ("水电燃气", "💡"), ("物业宽带", "🌐"), ("家居维修", "🔧"),
+        }),
+        ("休闲娱乐", "🎮", "#E57C9B", new[]
+        {
+            ("电影演出", "🎬"), ("旅游度假", "🏖️"), ("运动健身", "🏃"), ("游戏充值", "🕹️"),
+        }),
+        ("医疗健康", "🩺", "#4FB3A5", new[]
+        {
+            ("门诊", "🏥"), ("药品", "💊"), ("体检", "📋"), ("保险", "🛡️"),
+        }),
+        ("学习教育", "📚", "#F0A04B", new[]
+        {
+            ("书籍", "📖"), ("课程培训", "🎓"), ("考试报名", "📝"),
+        }),
+        ("人情往来", "🎁", "#D96C6C", new[]
+        {
+            ("红包礼金", "🧧"), ("请客送礼", "🍽️"), ("孝敬长辈", "👴"),
+        }),
+        ("通讯网络", "📱", "#6C9BE5", new[]
+        {
+            ("话费", "📞"), ("流量", "📶"), ("会员服务", "⭐"),
+        }),
+        ("宠物", "🐱", "#C58F5C", new[]
+        {
+            ("宠物食品", "🦴"), ("宠物医疗", "🩹"),
+        }),
+        ("其他支出", "🧾", "#9AA5A1", Array.Empty<(string, string)>()),
     };
 
-    private static readonly (string Name, string Icon, string Color, string[] Children)[] IncomeSeed =
+    private static readonly (string Name, string Icon, string Color, (string Name, string Icon)[] Children)[] IncomeSeed =
     {
-        ("工资收入", "💼", "#67B39F", new[] { "基本工资", "加班费", "绩效奖金" }),
-        ("奖金补贴", "🎉", "#F0A04B", new[] { "年终奖", "节日补贴" }),
-        ("理财收益", "📈", "#5B9BD5", new[] { "利息", "基金股票" }),
-        ("兼职副业", "🧾", "#8C7BD8", new[] { "兼职", "稿费" }),
-        ("红包收入", "🧧", "#D96C6C", Array.Empty<string>()),
-        ("其他收入", "💵", "#9AA5A1", Array.Empty<string>()),
+        ("工资收入", "💼", "#67B39F", new[]
+        {
+            ("基本工资", "💰"), ("加班费", "⏰"), ("绩效奖金", "🏆"),
+        }),
+        ("奖金补贴", "🎉", "#F0A04B", new[]
+        {
+            ("年终奖", "🎊"), ("节日补贴", "🧧"),
+        }),
+        ("理财收益", "📈", "#5B9BD5", new[]
+        {
+            ("利息", "🏦"), ("基金股票", "📊"),
+        }),
+        ("兼职副业", "🧾", "#8C7BD8", new[]
+        {
+            ("兼职", "🛠️"), ("稿费", "✍️"),
+        }),
+        ("红包收入", "🧧", "#D96C6C", Array.Empty<(string, string)>()),
+        ("其他收入", "💵", "#9AA5A1", Array.Empty<(string, string)>()),
     };
 }

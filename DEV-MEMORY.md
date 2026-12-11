@@ -11,14 +11,14 @@
 | 项 | 当前值 |
 | --- | --- |
 | 项目 | Personal_Accounting（.NET MAUI 记账 App） |
-| 迭代版本 | **1.4.2**（2026-12-09 14:14:14） |
-| 应用显示版本 | `1.0` / `ApplicationVersion=1`（`Personal_Accounting.csproj`，**尚未与迭代版本对齐**） |
-| 最近已提交 | `158b16d`（1.4.2 冷启动第二轮）；本次为文档状态同步提交 |
-| 工作区 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
-| 构建 | Windows / Android 双目标 **0 警告 0 错误**；AOT 手测包 `-p:RunAOTCompilation=true` **0 警告 0 错误**（14:12:25 出包，见 §6） |
-| 测试 | xUnit **21/21 通过**；`dotnet test` 一条命令直接跑通（见 §5.9 / §6） |
-| 真机 | 荣耀 PGT-AN00 已安装 **1.4.2 AOT 包**（2026-12-09 14:17:15，`pm install -r -d` Success、`lastUpdateTime` 已刷新）；冷启动稳定 **1950 / 1959 / 1972ms ≈ 1.95s**（较 2150ms **-9.3%**）；点更多菜单验证延迟浮层正常显示、logcat 无 FATAL、pid 存活；按约定**不截图**，待用户手测 |
-| 分支 | 本地 `master`/`main`，无 tag，无远端 |
+| 迭代版本 | **1.8.0**（2026-12-11） |
+| 应用显示版本 | `1.8.0` / `ApplicationVersion=10800`（`Personal_Accounting.csproj`）；应用显示名 **周家记账**（Android 读 `Platforms/Android/Resources/values*/strings.xml`，Windows 等平台用 `ApplicationTitle`） |
+| 最近已提交 | 本次改动**未提交**；上一提交 `158b16d`（1.4.2 冷启动第二轮） |
+| 工作区 | 有未提交改动：1.7.0~1.7.4（资产页重构、账单详情编辑、语音优化、应用名称、ML Kit 语音链路）；**1.8.0 账单详情**（日期日历弹窗、不计入收支/预算落库与标签、`TxRecord` 加两列、编辑页保留时分、Windows 0 警告） |
+| 构建 | Windows 目标 **0 警告 0 错误**；Android Debug / AOT Debug 均 0 错误（仅第三方 `XA0141`：华为 AAR `libml-vadenergy.so` 非 16KB 页对齐）。⚠️ **AOT 增量构建曾产出缺 `libmonosgen-2.0.so` 的坏包导致冷启动 `UnsatisfiedLinkError`**，装机前务必 `unzip -l <apk> | grep monosgen` 校验；普通 Debug 构建会覆盖同一 APK 回 JIT 版 |
+| 测试 | xUnit 21/21 通过 |
+| 真机 | 荣耀 PGT-AN00 已安装 **1.8.0 Debug 包**（`lastUpdateTime=2026-12-11 08:59:33`，保留数据升级）；冷启动 `COLD 2631ms`、pid 存活、无 FATAL、无 `no such column` → 旧库补列迁移成功；按约定不截图，功能待用户手测 |
+| 分支 | 本地 `master`/`main`，无 tag，无远端（本机未装 `git` 时，文档中的提交锚点仅作历史参照） |
 
 ---
 
@@ -34,11 +34,18 @@
 ### 功能
 - 五个主 Tab：首页、日历、资产、统计、我的（AppShell）。
 - 日历：42 格复用、选日看明细、农历 / 金额二选一、左右滑切月、年月滚轮选择、点「今」回今天。
-- 分类管理：支出 / 收入 Tab、一级卡片展开 5 列二级网格、≡ 手柄菜单（上移 / 下移 / 编辑 / 新增二级 / 删除）、新增页面包屑。
+- 分类管理（1.5.0 重做）：支出 / 收入 Tab；两层结构（父分类行 `＋` 新增子分类 / `✎` 编辑 / `🗑` 删除 / `▼` 展开，展开后子分类为独立行）；新增与编辑复用 `CategoryEditPage`（名称、主图标、夜间图标、仅当前账本）；`⋮` 菜单含显示范围切换 / 快捷删除 / 恢复系统分类；`Category` 新增 `DarkIcon` / `OnlyLedgerId` 两列。
+- 首页列表（1.6.0）：显示当前账本**全部收支**（不再只显示本月），首屏 20 条，触底自动再取 20 条直到最早一条（`GetPageAsync` + `RemainingItemsThreshold=3`）；顶部汇总卡仍只统计当前账单月，随列表滚走；日期头跨年时显示 `2025年12月25日 周四`。
+- 子分类独立默认图标（1.6.0）：种子数据子分类改为 `(Name, Icon)` 各自配图标；旧库启动时一次性回填——**仅当子分类图标仍等于父图标**才替换，用户改过的不覆盖；恢复系统分类补回时使用子分类自己的默认图标。
 - 分类关键词 / 自定义智能分类：规则表 + 列表 / 编辑页 + 分类选择弹层；一句话记账长关键词优先命中。
 - 标签管理：已支持收入 / 支出双类型（`Tag.Type`）。
 - 语音 / 一句话记账、预算、周期账单、导入导出（NPOI）、备份文件管理、搜索、设置。
+- 资产页重构（1.7.0）：总览改为「总资产＝资金类+理财+应收债务+未报销，负资产＝信用卡欠款+应付债务，净资产＝总资产−负资产」，隐藏账户一律不参与；账户按分组展示，右上角 ⋯ 支持搜索账户 / 资产隐藏 / 账户排序（↑↓ 按钮）/ 新建分组；点总资产、负资产展开金额构成；报销 / 债务 / 理财三卡可点进入按类型列表；新增账户详情页（余额、信息、最近 20 笔流水、编辑/隐藏/删除）。账户新增 `ShortName` / `CardNo` / `DarkIcon` / `GroupId` / `CreditLimit` 与 `AccountGroup` 表；新增信用卡（欠款正数，额度/可用额度）与充值卡类型；隐藏账户不再出现在记账 / 快速记账账户选择中。
+- 账单修改与手动记账入口（1.7.1）：账单详情页顶部汇总卡（分类 / 金额）整块可点击（加 chevron 提示），直接跳转手动记账页（`RecordPage`）编辑，便于修正智能记账识别错的分类 / 金额 / 收支类型；编辑保存走 `TransactionRepository.UpdateAsync`（先回滚旧余额再应用新值，含信用卡反向），返回后详情与首页列表刷新。首页通栏按钮文案由「添加一条新记账」改为「手动记账」，单击打开手动记账页（`AddRecordCommand` → `record`）；右下角悬浮按钮仍为智能记账（`QuickAdd`），长按仍为语音记账。
+- 语音记账优化（1.7.2）：遮罩改由 `VoiceInput.PhaseChanged` 事件驱动（仅无界面识别分支显示，系统 UI 分支不显示，避免与系统识别界面「打架」）；无界面分支补 `OnRmsChanged`/`OnPartialResults` 实时反馈（mic 图标随音量缩放、显示实时文本）；入口统一请求麦克风权限；`SpeechRecognizer` 改用 `Platform.CurrentActivity`；无界面超时 15s→30s 且部分结果重置计时；`SpeechRequestCode` 改高位 `0x5102`；新增启动看门狗（4s 未 `OnReadyForSpeech` 判定识别服务不可用并快速失败）；失败按原因（`permission_denied`/`recognizer_not_ready`/`system_ui_timeout`/`no_result` 等）给不同提示；各分支补 `[Voice]` 日志便于 logcat 定位分支。
 - 更多设置（1.4.0）：移除开关白名单，29 项按「能实现 / 不可实现」分类；备注优先、字号、金额颜色、分类精简、时间排序、数字键盘序列、快捷操作、自动预算、预算启动提示、账户负余额提醒、钱包显示、导航栏文字即时生效、系统设置跳转等已接真实消费端；生物 / 手势解锁、汇率、自动定位、悬浮窗、动态换图标、桌面快捷方式等改为「点击看原因」说明行，不做假开关。
+
+- 账单详情（1.8.0）：①「账单日期」整行可点，弹自定义日历弹层（大号月份 + 年份、农历/节气/常见节日、绿色实心圆选中日、翻月箭头、可收起的时:分 `WheelPicker`、取消/确定），确定后按选中日期 + 时分落库并刷新本页与首页；②「不计入收支 / 不计入预算」两个禁用假开关改为可切换并持久化——`Transaction` 实体与 `TxRecord` 表补 `ExcludeFromIncome` / `ExcludeFromBudget` 两列（含 `EnsureColumnAsync` 旧库迁移），`RecurringBillService` 生成账单时带上标记；统计口径：**不计入收支** → 从收支/结余/日历日汇总/统计/搜索汇总剔除但**仍计入预算**，**不计入预算** → 只从预算剔除（首页 `budgetExpense` 与 `expense` 分开累加）；③分类标题下按开关显示浅绿胶囊标签；④日期文案改中文 `yyyy年M月d日 HH:mm`；⑤编辑页保存不再清零原时分。详见迭代日志 [1.8.0]。
 
 ### 性能治理（贯穿多轮）
 - 通用手法：集合只建一次并整体赋值、`DataVersion` 缓存、重活挪到转场动画之后、控件虚拟化、`IReadOnlyList` 一次通知。
@@ -46,6 +53,9 @@
 - 分类管理 / 更多设置：数据缓存 + 延迟加载 + 页面实例复用（`CachedRouteFactory`，已提交并构建验证）。
 - 冷启动（1.4.1）：新增 `StartupTrace` DEBUG 分段计时（写 crash.log + stdout，`run-as` 可读）。实测瓶颈是 Debug JIT 下 `App.xaml` 资源字典（Colors/Styles/Theme 共 674 行）**632ms** + 首页 XAML（529 行）**624ms**，而不是数据库（LoadAsync 仅 **72ms**）。优化：4 个非首屏 Tab 改 `ContentTemplate` 懒加载、DB 建表/迁移移到后台线程、首页数据加载排到首帧之后、账本查询 3 次合并 1 次、收支合计本地累加、启动后台工作延后 800ms；再用 AOT 包把冷启动稳定值从 3273ms 降到 2150ms（-34%）。
 - 冷启动第二轮（1.4.2）：`Styles.xaml` 429→253 行（删 13 个未使用默认样式）；首页「更多菜单 / 语音提示」两处默认隐藏浮层改 `DataTemplate` 按需实例化；跟随系统主题时跳过 `UserAppTheme` 赋值；`StartupTrace` 改内存缓冲 + 首屏后一次性后台刷盘（关键路径零同步 I/O）；移除 DEBUG 的 `AddDebug` 日志提供程序。真机实测：资源字典 364→**300ms**、首页 XAML 256→**192ms**、DI Build 120→**80ms**、Loaded 1745→**1536ms**，冷启动稳定 2150→**1950ms（-9.3%）**。
+- 分类管理（1.5.0）：父行内嵌子项改为**扁平集合 + 增量 `Insert`/`RemoveAt`**，展开折叠不再整格重测；重建时整体替换 `ObservableCollection` 实例只发一次通知；子行缓存 `_childCache` 避免展开查库；编辑页图标网格由 585 个 `Button` 改为约 180 个轻量 `Label` + 单个 `FlexLayout`。
+- 首页（1.5.0）：`LoadAsync` 增加内容指纹 `BuildSignature`，账目/分类/账户/紧凑视图均无变化时跳过 `Groups.Clear()` 重建，从其他 Tab 返回**保持滚动位置**，同时省掉一次全量 UI 重建。
+- 首页（1.6.0）：列表改为分页懒加载，避免一次构造 1874 条账单卡片（约 1800+ 控件）导致进入卡顿；跨页同一天用 `Groups[last] = new DayGroup(...)` 替换合并，不产生重复日期头，也不触发整列表重排。
 
 ### 工程 / 安全
 - xUnit 测试项目（21 个测试）；Windows 目标 **0 警告是硬要求**（`XC0025` 编译绑定告警需清零）。
@@ -60,12 +70,23 @@
 - [x] 1.4.1 最终 AOT 包已装到荣耀 PGT-AN00（2026-12-09 13:40:37，pid 10739，无 FATAL），按约定不截图。
 - [x] 1.4.2 AOT 包已装到荣耀 PGT-AN00（2026-12-09 14:17:15，pid 存活、无 FATAL），冷启动复测稳定 1950 / 1959 / 1972ms，更多菜单延迟浮层已验证正常显示；按约定不截图。
 - [ ] 用户手测：重点回归①两处类目行高（分类管理一类卡片 ≈40dp、我的页数据管理/更多行 40dp）是否协调一致；②页面实例复用后「分类管理」「更多设置」的展开状态、Tab 状态、开关值是否残留；③**本批 1.4.0 设置项**：逐项拨动开关 / 点选值，确认返回首页、日历、资产、分类管理后效果真实生效；④**冷启动**：点图标到首页是否明显变快（1.4.2 实测约 1.95s），首次切到日历 / 资产 / 统计 / 我的 Tab 是否正常显示（懒加载后首次创建页面）；⑤**1.4.2 新增**：点首页右上角 ⋮ 更多菜单、长按悬浮/通栏按钮触发语音，确认延迟创建的浮层正常显示且无崩溃。
-- [ ] `csproj` 的 `ApplicationDisplayVersion` / `ApplicationVersion` 与迭代版本 1.4.1 对齐（发版前必做）。
+- [ ] **1.5.1 待手测**：删除被账单引用的分类应被拒绝；`⋮` 快捷删除 / 恢复系统分类 / 仅当前账本；账本与标签两种模式。
+- [x] `csproj` 的 `ApplicationDisplayVersion` / `ApplicationVersion` 已对齐 1.6.0 / 10600。
+- [x] **1.6.0 待手测**：已由用户确认「功能我测试了没问题」。
+- [x] **1.7.0 已装机（荣耀 PGT-AN00，保留数据升级）**，已验证：①旧库账户自动归入「资金账户」默认分组；②资产页分组展示；③账户详情页（余额/信息/最近流水）；④账户编辑页打开与保存；⑤右上角 ⋯ 菜单与「资产隐藏」页；⑥隐藏/取消隐藏在隐藏页即时生效。
+- [ ] **1.7.0 待手测**：①总资产/负资产金额构成展开；②↑↓ 排序后重启是否保持；③新建信用卡填额度后详情显示可用额度、消费后欠款增加；④简称/卡号/图标/分组/计入开关的实际展示；⑤隐藏账户后记账/快速记账账户选择不再出现；⑥三卡进入的按类型列表新增时预设类型。
+- [x] **1.7.1 已装机（荣耀 PGT-AN00，保留数据升级）**，已验证：①账单详情点汇总卡跳进手动记账页并正确预填原分类/金额/账户；②改分类/金额保存后返回详情、首页列表与账户余额均刷新；③首页「手动记账」按钮打开空白记账页，保存返回首页；④右下角悬浮按钮仍为智能记账、长按仍语音；启动无 FATAL。
+- [ ] **1.7.1 待手测**：①从智能记账生成的错分类账单进入详情改分类是否符合预期；②转账类型账单点汇总卡编辑时双账户是否正确预填与保存；③编辑页右上角删除按钮删除后余额是否回滚。
+- [x] **1.7.2 已装机（荣耀 PGT-AN00，保留数据升级）**，已验证：①长按 FAB 触发语音，logcat `[Voice]` 日志显示分支（`ResolveActivity=null`→fallback→`ListeningNoUi`）；②无界面分支遮罩正确显示（「正在聆听」）；③该设备识别服务 `exported=false` 不可绑定，启动看门狗 4 秒触发 `recognizer_not_ready` 快速失败（原干等 30s），遮罩关闭、回首页、无 FATAL；④构建 0 错误 0 警告。
+- [ ] **1.7.2 待手测 / 有识别服务的设备验证**：①系统 UI 分支遮罩不显示、识别结果回填记账；②无界面正常识别时 mic 缩放与实时文本、长句超时重置；③`RecordPageModel` 语音入口返回值适配。
 - [ ] `PerfTrace` 目前仅 DEBUG 生效，评估发布前是否保留（保留需确认 `crash.log` 不含敏感信息）。
 - [ ] 4 张 `_shot_*.png` 临时截图未加入 `.gitignore`，清理或补忽略规则（**不要直接删，先确认**）。
 - [ ] 年月滚轮曾观察到「滑动年列后弹层消失并跳到 2026 年 1 月」，用户后续明确「功能我测试了没问题」，暂不处理，若复现再查 `WheelPicker.cs` 的吸附锁与遮罩。
 - [ ] 「分享中心」仍提示未开放；部分设置项明确标注「未实现」。
 - [ ] 无 Git tag、无远端仓库；如需按版本发布，建议为当前版本打 tag。
+- [x] **1.8.0 已装机（荣耀 PGT-AN00，保留数据升级）**：`dotnet test` 21/21、Windows 0 警告 0 错误、Android 构建 0 错误；真机冷启动 `COLD 2631ms`、无 FATAL、无 `no such column`（旧库补列成功）。按约定不截图。
+- [ ] **1.8.0 待手测**：①点账单详情「账单日期」行弹日历，选日期 + 滚轮改时分后确定，返回首页/日历确认该笔挪到新日期、统计按新日期归属；②翻月箭头、农历/节气/节日显示、「设置时间」收起/展开、取消与点遮罩关闭；③「不计入收支」开启后首页本月支出/结余、日历日汇总、统计减少该笔金额但**剩余预算不变**，分类标题下出现绿色胶囊；④「不计入预算」开启后剩余预算增加该笔金额、本月支出不变，标签出现；⑤两个都开/都关的组合；⑥周期规则里带这两个开关生成的账单是否继承标记；⑦编辑页保存后时分不丢失。
+- [ ] AOT 增量包曾缺 `libmonosgen-2.0.so` 导致冷启动 `UnsatisfiedLinkError`；出包后固定 `unzip -l <apk> | grep monosgen` 校验，必要时改走完整 `--no-incremental` 构建。
 
 ---
 
@@ -107,8 +128,9 @@ Personal_Accounting/                     仓库根
 │  ├─ Pages/           每个页面一对 XAML + xaml.cs
 │  ├─ Controls/        CategoryPickerSheet / Charts / WheelPicker
 │  ├─ Utilities/       AmountColors / ChineseNumber / Converters / LunarHelper /
-│  │                  PeriodRules / RecordMapper / RecurringDateRules
-│  └─ Resources/       Styles / Theme / Fonts / Images / EmojiLibrary
+│  │                  PeriodRules / RecordMapper / RecurringDateRules /
+│  │                  CategoryRowTemplateSelector（分类列表父行/子行模板）
+│  └─ Resources/       Styles / Theme / Fonts / Images / EmojiLibrary（分类图标库）
 ├─ Tests/Personal_Accounting.Tests/      xUnit
 └─ .workbuddy/memory/                    Agent 内部工作记忆（系统维护）
 ```
@@ -121,7 +143,7 @@ Pages(XAML) ─绑定→ PageModels ─调用→ Repositories ─→ AppDatabase
                  DI 注入            DataVersion 静态版本号（写操作后自增，驱动缓存失效）
 ```
 
-- 导航：`Shell` 路由名见 `MauiProgram.cs`（`manage` / `settings` / `keywords` / `keywordedit` / `detail` / `quickadd` 等）。
+- 导航：`Shell` 路由名见 `MauiProgram.cs`（`manage` / `categoryedit` / `settings` / `keywords` / `keywordedit` / `detail` / `quickadd` 等）。
 - 二级页面统一 `Shell.TabBarIsVisible="False"`；5 个主 Tab 页不加，返回时自动显示底栏。
 - 数据库加列必须**同时**写 `CREATE TABLE` 与 `EnsureColumnAsync` 迁移；`RestoreFromFileAsync` 会置 `_ready=false`，下次初始化自动补列。
 
@@ -138,7 +160,19 @@ Pages(XAML) ─绑定→ PageModels ─调用→ Repositories ─→ AppDatabase
 7. **Windows 目标 0 警告是硬要求**，编译绑定 `XC0025` 需靠 `x:DataType` / `x:Reference` 清零；提交前跑 `dotnet test`。
 8. **Debug 构建也内嵌程序集**（`EmbedAssembliesIntoApk`），产物才能直接 `adb install`。
 9. **本机 `dotnet test` 会拦截 apphost `testhost.exe`**（宿主进程退出码 5 / ACCESS_DENIED，测试在启动阶段就中止）。测试项目已加 `RemoveTestHostAppHost` target，在构建后删掉该 exe，VSTest 自动回退到 `dotnet exec testhost.dll`；非 Windows 平台本就没有这个 exe。验证运行时本身是否正常可用 `dotnet exec --runtimeconfig ... testhost.dll`。
-10. **界面类设置改动后必须 `AppSettings.BumpUiVersion()`**：`DisplayPreferences`（按 UiVersion 缓存）、首页列表指纹、日历 `_loadedUiVersion`、分类管理缓存、设置页 `Load()` 都依赖它重建；漏调会出现「设置改了但列表还是旧字号 / 旧配色」。`Switch` 初次绑定会触发伪 `Toggled`，用 `SettingsItem.LastSavedBoolValue` 过滤。
+10. **界面类设置改动后必须 `AppSettings.BumpUiVersion()`**：`DisplayPreferences`（按 UiVersion 缓存）、首页列表指纹、日历 `_loadedUiVersion`、设置页 `Load()` 都依赖它重建；漏调会出现「设置改了但列表还是旧字号 / 旧配色」。`Switch` 初次绑定会触发伪 `Toggled`，用 `SettingsItem.LastSavedBoolValue` 过滤。
+11. **`StaticResource` 里的 `Card` / `MutedLabel` 是 `Style` 不是 `Color`**：拿去做 `BackgroundColor` / `TextColor` 会抛 `XamlParseException` 直接崩页。颜色用 `CardBg/CardBgDark`、`CardSunkenBg/CardSunkenBgDark`、`TextPrimary/TextPrimaryDark`、`TextSecondary/TextSecondaryDark`，并配 `AppThemeBinding`；标题别用 `TextPrimaryDark`，浅色主题下会看不见。
+12. **DataTemplate 内不要用 `RelativeSource AncestorType={x:Type vm:XxxModel}`**（AncestorType 只认 `VisualElement`），也不要用 `x:Reference` 指向模板外的元素（模板有独立命名域）。行内按钮统一 `Clicked` 事件 + `sender.BindingContext` 取行数据。
+13. **Shell 路由页用构造函数注入 VM 并显式 `BindingContext = model`**：只靠 `AddTransientWithShellRoute` 时 `OnAppearing` 可能早于 `BindingContext` 赋值，`(XxxModel)BindingContext` 得到 null 直接 NRE。
+14. **SQLite 加列语句必须写在 `ExecuteAsync("""…""")` 之外**：写进 SQL 字符串会被当 SQL 执行并抛 `unrecognized token`，导致 `ALTER TABLE` 静默失效、后续读取新列时崩溃。
+15. **长列表展开性能**：父行内嵌子项（`BindableLayout`）展开会整格重测；改扁平集合 + 局部 `Insert`/`RemoveAt`，重建时整体替换 `ObservableCollection` 实例（只发一次通知）。回到列表页要保持滚动位置，就让 `LoadAsync` 做内容指纹比对、无变化时跳过重建。图标网格这类大量重复小控件用 `Label` + `TapGestureRecognizer` + `FlexLayout`，不要用上百个 `Button`。
+16. **种子数据回填必须「只补不覆盖」**：`AppDatabase` 里的一次性数据修正要带幂等标记（如 `Preferences` 键 `seed_child_icon_v2`），且 `UPDATE` 条件限定「仍是系统默认值」（子分类回填用 `Icon=父图标`）。否则每次启动都会冲掉用户手工修改。
+17. **首页列表分页与统计解耦**：顶部汇总卡只认当前账单月（`GetRangeAsync`），列表走 `GetPageAsync`；分页状态（`_pageOffset`）只在内容指纹变化时归零，滚动加载不参与指纹，否则从其他 Tab 返回会被重置回首屏。
+18. **账户分组一次性迁移**：`AppDatabase.MigrateAccountGroupsAsync` 用 `Preferences` 键 `account_group_v1` 做幂等；按账本补默认分组，再按 `Kind` 回填 `GroupId`（8→信用账户、4→投资理财、5→债务、6/7→其他、其余→资金账户），并把旧库 `IncludeInNetAssets` 统一置 1（旧版按类型自动置 0、无用户开关）。新增列必须同时写进 `CREATE TABLE` 与 `EnsureColumnAsync`。
+19. **信用卡余额语义**：`Account.Balance` 表示**欠款正数**；`TransactionRepository.ApplyBalanceAsync` 对信用卡反向处理（支出加欠款、收入/还款减欠款），转入信用卡视为还款、从信用卡转出视为增加欠款。可用额度 = `CreditLimit − Balance`。信用卡资产页展示为负数、计入负资产。
+20. **资产页总览口径**：只统计 `IsHidden=0 && IncludeInNetAssets=1` 的账户；总资产＝资金类（现金/银行卡/支付宝/微信/充值卡/其他）+理财+应收债务+未报销；负资产＝信用卡欠款+应付债务；净资产＝总资产−负资产。`AssetsPageModel` 里用 `ParseCents` 按构成项名称重算，避免金额隐藏时反解析 `****`。
+21. **资产页排序用 code-behind 事件**：分组/账户的 ↑↓ 按钮在 `DataTemplate` 内，统一 `Clicked` 事件 + `sender.BindingContext` 取行数据，不在模板里写 `x:Reference` / `RelativeSource`（见 §5.12）；排序模式由 `AccountGroupView.IsSortMode` / `AccountListItem.IsSortMode` 控制显隐。
+22. **嵌套 `BindableLayout` 里 `TapGestureRecognizer.BindingContext` 为 null**（真机实测：事件会触发但 BC 为空，`Parent` 也取不到行数据）。单层 `BindableLayout` 正常。解法：嵌套列表的行点击改用**透明 `Button` 覆盖层**（Button 是可视元素，能正确继承 `BindingContext`），`Clicked` 里 `sender.BindingContext` 取行数据；需要行内按钮（如排序 ↑↓）时同样用 `Button`，避免依赖手势的 BindingContext。资产页的账户行、资产隐藏页、按类型列表页均已按此改造。
 
 ---
 
@@ -193,6 +227,7 @@ MSYS_NO_PATHCONV=1 "$ADB" shell am start -n com.sherry.accounting/crc64a336a13a5
 - 用户习惯一次给多个**编号优化点**，按编号逐项落地，最后统一构建安装即可。
 - 视觉细节（图标大小、间距、颜色）用户很敏感，改动要小步、对齐参考图。
 - 用户确认过「刚才我功能我测试了没问题」后再进入下一批需求，不反复追问验证结果。
+- **每次修改 / 优化都必须同步更新 `DEV-MEMORY.md` 与 `docs/DEV-MEMORY-迭代日志.md`**（用户 2026-12-09 明确要求），不能只改代码。
 
 ---
 
@@ -230,5 +265,12 @@ MSYS_NO_PATHCONV=1 "$ADB" shell am start -n com.sherry.accounting/crc64a336a13a5
 | 1.4.0 | 2026-12-09 | 「更多设置」可实现功能全部接真实消费端；不可实现项改为说明行；UiVersion 显示偏好缓存 | `522a62f`（紧随 `6e82059`） |
 | 1.4.1 | 2026-12-09 | 冷启动优化：Tab 懒加载 + DB 后台初始化 + 首帧后加载 + AOT 包；启动分段计时；3.3s → 2.15s | `58cd3ab`（紧随 `d197431`） |
 | 1.4.2 | 2026-12-09 | 冷启动第二轮：样式表瘦身 + 隐藏浮层延迟实例化 + 打点零 I/O；2.15s → 1.95s（-9.3%） | `158b16d`（紧随 `58cd3ab`） |
+| 1.5.0 | 2026-12-09 | 分类管理两层结构重做 + 扁平化性能治理 + 首页滚动位置记忆 | 未提交（本机无 `git`） |
+| 1.5.1 | 2026-12-09 | 分类数据安全修复：IsFallback 迁移、恢复预设补回、删除引用校验、重名校验、首页指纹轻量化、版本对齐 | 未提交（本机无 `git`） |
+| 1.6.0 | 2026-12-09 | 首页全账本分页列表（20 条/页触底追加、跨年日期头）+ 子分类独立默认图标与一次性回填 | 未提交（本机无 `git`） |
+| 1.7.0 | 2026-12-09 | 资产页重构：账户分组 + 总览口径修正 + ⋯ 菜单/搜索/排序/隐藏 + 金额构成；信用卡/充值卡；账户详情、资产隐藏、按类型列表三页；隐藏账户不出现在记账选择 | 未提交（本机无 `git`） |
+| 1.7.1 | 2026-12-10 | 账单修改入口（详情汇总卡可点进手动记账编辑）+ 首页「手动记账」入口（通栏按钮改名并指向 RecordPage） | 未提交（本机无 `git`） |
+| 1.7.2 | 2026-12-10 | 语音记账优化：遮罩事件驱动与系统 UI 解耦、无界面实时反馈（音量缩放/实时文本）、入口统一麦克风权限、CurrentActivity context、30s 超时+部分结果重置、启动看门狗快速失败、按失败原因分别提示、SpeechRequestCode 改高位、[Voice] 日志定位分支 | 未提交（本机无 `git`） |
+| 1.7.3 | 2026-12-10 | 应用名称改为「周家记账」：四个语言 `strings.xml`（默认/zh-CN 周家记账、zh-TW 与 ja 周家記帳）+ csproj `ApplicationTitle` | 未提交（本机无 `git`） |
 
 完整记录见 `docs/DEV-MEMORY-迭代日志.md`。

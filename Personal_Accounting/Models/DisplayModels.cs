@@ -49,6 +49,8 @@ public class DayGroup : List<TransactionItem>
         if (date.Date == today) return $"今天 周{week}";
         if (date.Date == today.AddDays(-1)) return $"昨天 周{week}";
         if (date.Date == today.AddDays(-2)) return $"前天 周{week}";
+        // 跨年份时补上年份，避免往年记录与今年混淆
+        if (date.Year != today.Year) return $"{date:yyyy年MM月dd日} 周{week}";
         return $"{date:MM月dd日} 周{week}";
     }
 }
@@ -90,6 +92,39 @@ public class AccountListItem
     public string KindText { get; set; } = "";
     public string BalanceText { get; set; } = "";
     public bool IsNegative { get; set; }
+    public long GroupId { get; set; }
+    /// <summary>排序模式下显示上下移动按钮</summary>
+    public bool IsSortMode { get; set; }
+    /// <summary>是否已隐藏（资产隐藏页）</summary>
+    public bool IsHidden { get; set; }
+    /// <summary>隐藏状态文案</summary>
+    public string StatusText { get; set; } = "";
+}
+
+/// <summary>资产页里的账户分组</summary>
+public class AccountGroupView
+{
+    public long GroupId { get; set; }
+    public string Name { get; set; } = "";
+    public string TotalText { get; set; } = "";
+    public bool IsSortMode { get; set; }
+    public System.Collections.ObjectModel.ObservableCollection<AccountListItem> Accounts { get; } = new();
+}
+
+/// <summary>总资产 / 负资产的金额构成条目</summary>
+public class BreakdownItem
+{
+    public string Name { get; set; } = "";
+    public string AmountText { get; set; } = "";
+}
+
+/// <summary>账户详情里的最近流水行</summary>
+public class AccountTxItem
+{
+    public string Title { get; set; } = "";
+    public string DateText { get; set; } = "";
+    public string AmountText { get; set; } = "";
+    public bool IsIncome { get; set; }
 }
 
 /// <summary>选择用的分类项</summary>

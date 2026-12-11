@@ -101,6 +101,17 @@ public partial class CategoryEditPageModel : ObservableObject, IQueryAttributabl
         }
         Name = Name.Trim();
 
+        // 同级（同一父分类下）不允许重名，编辑时排除自身
+        var allCategories = await _categories.GetAllAsync();
+        long sameLevelParent = _parentId;
+        if (_editId > 0)
+            sameLevelParent = allCategories.FirstOrDefault(c => c.Id == _editId)?.ParentId ?? _parentId;
+        if (allCategories.Any(c => c.Id != _editId && c.ParentId == sameLevelParent && c.Name == Name))
+        {
+            await Shell.Current.DisplayAlert("提示", "同级已存在同名分类，请换一个名称", "好");
+            return;
+        }
+
         long ledgerId = 0;
         try { ledgerId = await _ledger.EnsureValidAsync(); } catch { }
 
@@ -118,15 +129,14 @@ public partial class CategoryEditPageModel : ObservableObject, IQueryAttributabl
         }
         else
         {
-            var parentSort = 0;
             long actualParent = _parentId;
             if (actualParent > 0)
             {
                 var parent = await _categories.GetByIdAsync(actualParent);
                 if (parent != null) Type = parent.Type;
-                var siblings = await _categories.GetByTypeAsync(Type);
-                parentSort = siblings.Count;
             }
+            // SortOrder 取同级兄弟数（同一父分类 + 同一收支类型），而不是该类型全部分类数
+            var parentSort = allCategories.Count(c => c.ParentId == actualParent && c.Type == Type);
 
             await _categories.AddAsync(new Category
             {

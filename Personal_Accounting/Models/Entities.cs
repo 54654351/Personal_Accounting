@@ -13,6 +13,8 @@ public class Account
     public long Id { get; set; }
     public long LedgerId { get; set; }
     public string Name { get; set; } = "";
+    /// <summary>简称（可选），列表与详情里优先展示</summary>
+    public string ShortName { get; set; } = "";
     public AccountKind Kind { get; set; }
     /// <summary>债务的「应付/应收」</summary>
     public string SubType { get; set; } = "";
@@ -23,11 +25,28 @@ public class Account
     /// <summary>报销的已报金额（分）</summary>
     public long SettledAmount { get; set; }
     public string Icon { get; set; } = "";
+    /// <summary>深色主题下的替代图标（为空时使用 Icon）</summary>
+    public string DarkIcon { get; set; } = "";
+    /// <summary>卡号后四位（可选）</summary>
+    public string CardNo { get; set; } = "";
+    /// <summary>所属分组，0 表示未分组</summary>
+    public long GroupId { get; set; }
+    /// <summary>信用卡总额度（分）</summary>
+    public long CreditLimit { get; set; }
     public string Note { get; set; } = "";
     public int SortOrder { get; set; }
     public bool IncludeInNetAssets { get; set; } = true;
     public bool IsHidden { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>账户分组：按账本隔离，用于资产页分组展示</summary>
+public class AccountGroup
+{
+    public long Id { get; set; }
+    public long LedgerId { get; set; }
+    public string Name { get; set; } = "";
+    public int SortOrder { get; set; }
 }
 
 public class Category
@@ -44,6 +63,8 @@ public class Category
     public bool IsPreset { get; set; } = true;
     /// <summary>若大于 0，则分类仅在该账本显示</summary>
     public long OnlyLedgerId { get; set; }
+    /// <summary>兜底分类（删除/恢复预设分类时账单迁移的目标），每个类型最多一个</summary>
+    public bool IsFallback { get; set; }
 
     public bool IsParent => ParentId == 0;
 }
@@ -93,6 +114,10 @@ public class Transaction
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public List<long> TagIds { get; set; } = new();
+    /// <summary>不计入收支：账单仍在列表显示，但不进入收入/支出/结余与各类统计，仍计入预算。</summary>
+    public bool ExcludeFromIncome { get; set; }
+    /// <summary>不计入预算：账单仍在列表与收支统计显示，但不占用当月预算。</summary>
+    public bool ExcludeFromBudget { get; set; }
 }
 
 public class Budget

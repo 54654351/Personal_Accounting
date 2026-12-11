@@ -11,13 +11,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 软件当前版本 | **[1.4.2]** |
-| 日期时间 | 2026-12-09 14:21:26 |
-| 本批次一句话 | 冷启动第二轮：样式表瘦身 + 首页隐藏浮层延迟实例化 + 启动打点零 I/O；2.15s → 1.95s |
-| 提交锚点 | `158b16d`（1.4.2，紧随 `58cd3ab`） |
-| 工作区状态 | 干净（仅 4 张未跟踪的 `_shot_*.png` 临时截图） |
-| 验证状态 | 双目标 0 警告 0 错误、AOT 构建 0 警告 0 错误；xUnit **21/21 通过**；真机已装 1.4.2 AOT 包（14:17:15），冷启动稳定 **1950 / 1959 / 1972ms ≈ 1.95s（-9.3%）**，更多菜单延迟浮层正常显示、无 FATAL |
-| 回滚底线 | `58cd3ab`（可整体退回 1.4.1） |
+| 软件当前版本 | **[1.8.0]** |
+| 日期时间 | 2026-12-11 08:59 |
+| 本批次一句话 | 账单详情页点日期行弹日历可改日期/时分；「不计入收支 / 不计入预算」两个开关真正落库并影响统计，分类标题下加绿色胶囊标签 |
+| 提交锚点 | 本次改动**未提交**；上一锚点 `158b16d`（1.4.2） |
+| 工作区状态 | 1.7.0~1.7.4 未提交改动 + 本批 1.8.0（含 `TxRecord` 两列加列迁移），一并待提交 |
+| 验证状态 | `dotnet test` **21/21**；Windows **0 警告 0 错误**；Android Debug / AOT Debug 均 0 错误（仅第三方 `XA0141`）；荣耀 PGT-AN00 已装 `08:59:33` 包，冷启动 `COLD 2631ms`、无 FATAL、旧库补列通过 |
+| 回滚底线 | `158b16d`（可整体退回 1.4.2） |
 
 ---
 
@@ -466,6 +466,245 @@
 
 ---
 
+## [1.5.0] - 2026-12-09 14:32:49 — 分类管理重做 + 分类页性能治理 + 首页滚动位置记忆
+
+软件当前版本：[1.5.0] - 日期时间：2026-12-09 14:32:49
+
+### 新增了什么内容？
+- **分类管理重做为两层结构**（参考用户提供的效果图）：
+  - 父分类行：拖拽手柄、图标、名称、`＋`（新增子分类）、`✎`（编辑）、`🗑`（删除）、`▼/▲`（展开 / 折叠）。
+  - 展开后子分类以**独立行**显示（缩进 + 浅底色），每行带 `✎` / `🗑`。
+  - 顶部「支出 / 收入」双 Tab；底部「新增分类」按钮新增父分类。
+  - 右上角 `⋮` 菜单：显示全部 / 仅当前账本的分类、快捷删除分类、恢复系统分类。
+- **新增分类编辑页** `Pages/CategoryEditPage`（新增与编辑复用同一页，路由 `categoryedit`）：
+  - 字段：分类名称、主图标、夜间模式图标（留空回退主图标）、仅在当前账本显示开关。
+  - 图标选择器按 12 组展示：餐饮 / 购物 / 交通 / 居家 / 娱乐 / 医疗 / 学习 / 人情 / 通讯 / 宠物 / 旅行 / 其他。
+- `Category` 模型与表新增两列：`DarkIcon`（夜间模式图标）、`OnlyLedgerId`（>0 时仅在该账本显示）。
+- `CategoryRepository` 补全：`GetByIdAsync` / `UpdateAsync` / `GetByLedgerAsync` / `UpdateSortOrderAsync` / `ResetPresetAsync` / `MoveUsageAsync`。
+- 新增 `Utilities/CategoryRowTemplateSelector.cs`（父行 / 子行模板选择器）、`Resources/EmojiLibrary.cs`（图标库）。
+- **首页滚动位置记忆**：从其他 Tab 返回首页时保持上次浏览位置。
+
+### 优化了什么内容？
+- 分类列表由「父行内嵌 `BindableLayout`」改为**扁平列表 + 双模板**：展开 / 折叠只对集合做局部 `Insert` / `RemoveAt`，RecyclerView 增量更新，不再整格重测。
+- 列表重建改为整体替换 `ObservableCollection` 实例（只发一次通知），并缓存子分类行（`_childCache`），展开时不再查库。
+- 编辑页图标网格由约 585 个 `Button` 改为约 180 个 `Label` + `TapGestureRecognizer`，用单个 `FlexLayout` 自动换行，降低页面打开耗时。
+- 切 Tab / 切「仅当前账本」的刷新从 `Task.Run` 后台改集合改为 UI 线程 `async`，并消除一次重复加载。
+- 首页 `HomePageModel.LoadAsync` 增加内容指纹 `BuildSignature`（账目 / 分类 / 账户 / 紧凑视图均无变化时跳过 `Groups.Clear()` 重建），既保住滚动位置，也省掉一次全量 UI 重建。
+
+### 修复了什么内容？
+- **分类表迁移失效**：`EnsureColumnAsync` 两行调用曾被误写进 `ExecuteAsync` 的 SQL 原始字符串，导致 `DarkIcon` / `OnlyLedgerId` 从未建列，分类页读取时抛异常并卡死页面。已移到字符串外正常调用。
+- **`StaticResource` 键类型错误**：`Card` / `MutedLabel` 是 `Style` 而非 `Color`，用于 `BackgroundColor` / `TextColor` 会抛 `XamlParseException` 直接崩页；统一改为 `CardBg/CardBgDark`、`TextSecondary` 等颜色键并配 `AppThemeBinding`。
+- 标题使用深色主题色（`TextPrimaryDark`）在浅色主题下几乎不可见，改为 `AppThemeBinding`。
+- **DataTemplate 内命令绑定失效**：`RelativeSource AncestorType={x:Type vm:...}`（VM 类型不是 VisualElement）与 `x:Reference`（模板独立命名域）都解析不到；统一改为 code-behind `Clicked` 事件 + `sender.BindingContext` 取行数据。
+- 分类管理页 `BindingContext` 在 `OnAppearing` 时尚未赋值导致 NRE；改为构造函数注入 `_model` 并显式 `BindingContext = model`（与项目其他页面一致）。
+- `ManageListPage` / `CategoryEditPage` 补 `Shell.NavBarIsVisible="False"`（消除双标题栏）与返回按钮。
+- Debug APK 走 Fast Deployment 导致 `adb install` 后缺程序集崩溃；`csproj` 增加 Debug 配置 `EmbedAssembliesIntoApk=true`。
+
+### 影响范围
+- 源码：`Models/Entities.cs`、`Data/AppDatabase.cs`、`Data/CategoryRepository.cs`、`PageModels/ManageListPageModel.cs`、`PageModels/CategoryEditPageModel.cs`（新增）、`PageModels/HomePageModel.cs`、`Pages/ManageListPage.xaml(.cs)`、`Pages/CategoryEditPage.xaml(.cs)`（新增）、`Utilities/Converters.cs`、`Utilities/CategoryRowTemplateSelector.cs`（新增）、`Resources/EmojiLibrary.cs`（重写）、`Resources/Styles/Theme.xaml`、`App.xaml`、`MauiProgram.cs`、`Personal_Accounting.csproj`、`Directory.Build.props`。
+- 数据库：`Category` 表新增 `DarkIcon TEXT`、`OnlyLedgerId INTEGER NOT NULL DEFAULT 0`；`CREATE TABLE` 与 `PRAGMA table_info` + `ALTER TABLE` 兼容迁移同步更新，旧库启动自动补列，降级安全。
+- 行为差异：分类仅支持两层（三级及以下不支持）；「恢复系统分类」会删除全部自定义分类并重新播种预设分类；「快捷删除分类」先把引用账单转移到「其他支出 / 其他收入」再删除预设父分类。
+- 验证：Android Debug 构建 0 错误；真机（荣耀 PGT-AN00）手测通过：进入分类管理、展开 / 折叠、新增子分类（保存后即时出现）、编辑回填与换图标保存、`⋮` 三项目菜单、支出 / 收入 Tab 切换、首页滑动后切日历再返回位置不变。
+- 未验证：删除确认与「已被账单引用时拒绝删除」、「快捷删除分类」、「恢复系统分类」、「仅显示当前账本」、账本 / 标签两种模式。
+- 提交锚点：本次改动**尚未提交**（当前环境无可用 `git` 命令）；上一锚点 `158b16d`。
+- 回滚方式：`git checkout -- <文件>` 撤销未提交改动，或提交后 `git revert <本次提交>`；数据库新增两列为兼容迁移，回滚代码后旧版本会忽略这两列。
+
+---
+
+## [1.5.1] - 2026-12-09 15:18:38 — 分类数据安全修复 + 首页指纹轻量化 + 版本对齐
+
+软件当前版本：[1.5.1] - 日期时间：2026-12-09 15:18:38
+
+### 新增了什么内容？
+- `Category` 新增 `IsFallback` 列：标记「其他支出 / 其他收入」为兜底分类，账单迁移的目标**不再依赖名称匹配**，用户改名后依然有效。
+- `CategoryRepository.GetRecurringUsageAsync(id)`：查询引用该分类（或其子分类）的周期规则数量，用于删除前提示。
+
+### 优化了什么内容？
+- 首页列表指纹由「逐条拼接全量账目字符串」改为轻量版本号组合：`TransactionRepository.DataVersion + CategoryRepository.DataVersion + AppSettings.UiVersion + ledgerId + 日期`；删除 `BuildSignature`。
+- 「仅显示当前账本」开关持久化到 `Preferences`（键 `manage_only_ledger`），初始化直接写 backing field，避免触发多余加载。
+- 新增分类的 `SortOrder` 改为同级兄弟数（同一父分类 + 同收支类型），不再是该类型全部分类数。
+
+### 修复了什么内容？
+- **「恢复系统分类」在预设被删过之后失效**：原逻辑 `if (presetCount == 0)` 才重新播种，用户用「快捷删除分类」删掉预设父分类后再恢复，只删自定义分类、不补回预设。现改为 `SeedCategoriesOnlyAsync` 按 `(ParentId, Name)` 判重逐条补插，可反复调用。
+- **账单迁移目标靠名称模糊匹配**：`Name.Contains("其他")` 在用户把「其他支出」改名后失效，导致跳过迁移、随后删分类产生悬空 `CategoryId`。现改用 `IsFallback` 标记；找不到兜底分类时中止并提示。
+- **`DeleteAsync` 不校验引用**：引用校验从界面层下沉到仓储层，签名改为 `Task<bool>`；界面层补「有 N 条周期规则引用，删除后将停用」提示。快捷删除与恢复预设也走该校验。
+- **无重名校验**：保存前查同级同名（编辑时排除自身），冲突直接提示并中止。
+- **应用显示版本未对齐**：`ApplicationDisplayVersion` 1.0 → 1.5.0，`ApplicationVersion` 1 → 10500。
+- 顺带修正 `HomePageModel.AddRecordAsync` 与其 XML 注释被挤到同一行的格式问题。
+
+### 影响范围
+- 源码：`Models/Entities.cs`、`Data/AppDatabase.cs`、`Data/CategoryRepository.cs`、`PageModels/ManageListPageModel.cs`、`PageModels/CategoryEditPageModel.cs`、`PageModels/HomePageModel.cs`、`Personal_Accounting.csproj`。
+- 数据库：`Category` 新增 `IsFallback INTEGER NOT NULL DEFAULT 0`；`EnsureColumnAsync` 补列 + 一次性回填（`IsPreset=1 AND ParentId=0 AND Name LIKE '%其他%'`）；种子 `InsertCategoryAsync` 对「其他支出 / 其他收入」自动置 1。
+- 行为差异：删除被周期规则引用的分类时，规则会被停用（`CategoryId=0`）并提前告知用户；恢复预设不再清空并重建全部预设，而是补缺失项，已有预设的 Id 保持不变。
+- 验证：Android Debug 构建 0 错误；真机旧库验证通过 —— 启动无异常、快捷删除（移动 1874 条账单 / 删 15 个预设）、恢复系统分类后 15 个预设父分类全部补回、新增分类保存成功、测试分类已清理。
+- 未验证：「删除被账单引用分类」的拒绝提示、重名拦截的实际弹窗（中文/英文输入法自动化输入不稳定）、账本与标签两种模式。
+- 提交锚点：本次改动**尚未提交**（当前环境无可用 `git` 命令）；上一锚点 `158b16d`。
+
+---
+
+## [1.6.0] - 2026-12-09 15:55:00 — 首页全账本分页列表 + 子分类独立默认图标
+
+软件当前版本：[1.6.0] - 日期时间：2026-12-09 15:55:00
+
+### 新增了什么内容？
+- 首页账单列表改为显示**当前账本全部收支**：首屏 20 条，用户滑到底部自动追加 20 条，不设总量上限，可一直滑到第一条记录。
+- 子分类拥有**独立默认图标**：种子数据 `ExpenseSeed` / `IncomeSeed` 的子项由 `string[]` 改为 `(Name, Icon)[]`，如 早餐🥐 / 午餐🍱 / 晚餐🍲 / 生鲜食品🥬、公交地铁🚌 / 打车🚖 / 加油⛽ 等。
+- 日期分组头跨年份时补年份：非今年记录显示 `2025年12月25日 周四`，今年仍为 `12月25日 周四`，今天/昨天/前天保持原样。
+
+### 优化了什么内容？
+- 避免一次性构建 1874 条账单卡片（1800+ 控件）造成的进入卡顿：`TransactionRepository` 新增 `GetPageAsync(ledgerId, offset, limit)`，`HomePageModel` 用 `PageSize=20` + `_pageOffset/_hasMore/_loadingMore` 分页追加。
+- 分页状态与顶部统计解耦：顶部「本月收入 / 结余 / 本月支出 / 预算」仍只统计当前账单月，滚动时随列表一起滚走；列表内容指纹变化时才重置分页，单纯滚动加载不参与指纹。
+- 跨页同一天用 `Groups[lastIndex] = new DayGroup(合并项)` 原地替换合并，不出现重复日期头，也不触发整列表重排。
+
+### 修复了什么内容？
+- 修复「子分类图标与父分类完全一致」的问题（1.5.0 种子数据子分类复用父图标）。
+- 旧库一次性回填子分类图标：仅当 `IsPreset=1` 且子分类当前 `Icon` 仍等于父图标时才更新为专属默认图标，用户手动改过的图标不会被覆盖；执行后写 `Preferences` 标记 `seed_child_icon_v2`，后续启动不再重复。
+- 「恢复系统分类」补回缺失子分类时，使用子分类自己的默认图标，而不是父分类图标。
+
+### 影响范围
+- 源码：`Data/TransactionRepository.cs`、`PageModels/HomePageModel.cs`、`Pages/HomePage.xaml`（`RemainingItemsThreshold=3` + `LoadMoreCommand`、空态文案改「还没有记账」）、`Models/DisplayModels.cs`、`Data/AppDatabase.cs`、`Personal_Accounting.csproj`（显示版本 1.6.0 / 10600）。
+- 数据库：无表结构变更；新增一次性数据回填（`Category.Icon`，带 `Preferences` 幂等标记，降级安全）。
+- 不兼容变更：无（旧库可直接升级）。
+- 验证：Android Debug 构建 0 错误；真机旧库（1874 条）验证——首屏 20 条、连续上滑跨月跨年加载至 2025 年最早记录、跨年日期头带年份、食品餐饮展开后子分类图标各异。
+- 未验证：用户手改子分类图标后重启是否保持（自动化无法稳定输入，留待手测）；下拉刷新后分页重置的视觉效果。
+- 提交锚点：本次改动**尚未提交**（当前环境无可用 `git` 命令）；上一锚点 `158b16d`。
+- 回滚方式：代码回退到 `158b16d`；已回填的图标属于正常展示数据，无需回滚。
+
+---
+
+## [1.7.0] - 2026-12-09 — 资产页重构（账户分组 / 总览口径 / 信用卡充值卡 / 详情与隐藏）
+
+软件当前版本：[1.7.0] - 日期时间：2026-12-09
+
+### 新增了什么内容？
+- 资产页账户按**分组**展示：新增 `AccountGroup` 表（Id / LedgerId / Name / SortOrder）与 `Account.GroupId`；默认分组为 资金账户 / 信用账户 / 投资理财 / 债务 / 其他。
+- 资产页右上角 `⋯` 菜单：搜索账户（名称/简称/卡号/备注）、资产隐藏、账户排序、新建分组；排序模式下分组与账户均可用 ↑↓ 按钮调整顺序并持久化。
+- 点击总资产 / 负资产展开**金额构成面板**；下拉净资产卡或菜单可进入资产隐藏页。
+- 报销 / 债务 / 理财三张卡片可点击，进入按类型账户列表页，右下角 `+` 新增时预设该类型。
+- 新增**账户详情页**：余额卡、账户信息（类型/分组/卡号/资产统计/额度与可用额度/备注）、最近 20 笔流水（含转入转出）、编辑 / 隐藏 / 删除。
+- 新增账户字段：简称 `ShortName`、卡号后四位 `CardNo`、深色图标 `DarkIcon`、分组 `GroupId`、信用卡总额度 `CreditLimit`。
+- 账户类型扩充：信用卡 `CreditCard=8`（余额为欠款正数，展示总额度与可用额度）、充值卡 `Prepaid=9`。
+- 账户编辑页扩充：简称、卡号、图标选择（Emoji 网格）、分组下拉 + 新建分组、计入总资产开关、信用卡总额度。
+
+### 优化了什么内容？
+- 总览口径修正：总资产 = 资金类（现金/银行卡/支付宝/微信/充值卡/其他，且计入总资产）+ 理财 + 应收债务 + 未报销；负资产 = 信用卡欠款 + 应付债务；净资产 = 总资产 − 负资产；隐藏账户一律不参与任何统计。
+- 资产页账户项优先显示简称，卡号以「尾号 xxxx」补充；信用卡/应付债务以负号展示并标红。
+- 记账页与快速记账页的账户选择改用 `GetVisibleAsync`，隐藏账户不再出现；若全部账户被隐藏，不再自动创建「现金」，避免意外新增。
+
+### 修复了什么内容？
+- 信用卡余额方向：`TransactionRepository.ApplyBalanceAsync` 识别信用卡账户，支出增加欠款、收入/还款减少欠款；转账转入信用卡视为还款、从信用卡转出视为增加欠款。
+- 旧库一次性初始分组迁移（`Preferences` 键 `account_group_v1`）：为每个账本补默认分组、按类型回填 `GroupId`、把旧版按类型自动置 0 的 `IncludeInNetAssets` 统一置 1（旧版该值无用户开关）。
+- 真机发现并修复：**嵌套 `BindableLayout` 内 `TapGestureRecognizer.BindingContext` 为 null**（事件触发但取不到行数据，资产页账户点不进详情）。改为透明 `Button` 覆盖层 + `Clicked` 取 `sender.BindingContext`，资产页账户行、资产隐藏页、按类型列表页统一改造；排序 ↑↓ 也改用 `Button`。
+
+### 影响范围
+- 源码：`Models/Enums.cs`、`Models/Entities.cs`、`Models/DisplayModels.cs`、`Data/AppDatabase.cs`、`Data/AccountRepository.cs`、`Data/TransactionRepository.cs`、`PageModels/AssetsPageModel.cs`、`PageModels/AccountEditPageModel.cs`、`PageModels/RecordPageModel.cs`、`PageModels/QuickAddPageModel.cs`、新增 `PageModels/AccountDetailPageModel.cs` / `AssetHidePageModel.cs` / `AssetListPageModel.cs` 与对应 Page、`MauiProgram.cs`、`Personal_Accounting.csproj`（1.7.0 / 10700）。
+- 数据库：`Account` 加列（ShortName / DarkIcon / CardNo / GroupId / CreditLimit），新增 `AccountGroup` 表；一次性迁移带幂等标记，降级安全（旧代码忽略新列/表）。
+- 不兼容变更：无（旧库可直接升级）。
+- 验证：Android Debug 构建 0 错误 0 警告；已装荣耀 PGT-AN00（保留数据升级），实测通过：旧库账户自动归入「资金账户」、资产页分组展示、账户详情页、账户编辑打开与保存、⋯ 菜单、资产隐藏页隐藏/恢复切换；启动无 FATAL、crash.log 无 exception。待手测：金额构成展开、排序持久化、信用卡额度/消费、隐藏后记账账户选择、三卡新增预设类型。
+- 提交锚点：本次改动**尚未提交**（当前环境无可用 `git` 命令）；上一锚点 `158b16d`。
+- 回滚方式：代码回退到 `158b16d`；已完成的账户分组属于正常展示数据，无需回滚。
+
+---
+
+## [1.7.1] - 2026-12-10 — 账单修改入口 + 首页手动记账入口
+
+软件当前版本：[1.7.1] - 日期时间：2026-12-10
+
+### 背景
+用户反馈两点：①智能记账识别错分类 / 收支类型后，账单详情页没有明显入口去修改（底部「编辑」按钮不易发现）；②首页通栏按钮写着「添加一条新记账」，但点进去是智能记账（QuickAdd），与「手动记账」语义不符。参照一木记账文档（bill/ai.html 智能记账、bill/normal.html 手动记账）调整。
+
+### 新增了什么内容？
+- 账单详情页顶部汇总卡（分类图标 + 分类名 + 金额）整块可点击，加右侧 chevron 提示，点击直接跳转手动记账页（`RecordPage`）并带入原账单编辑（`record?id=`）。
+
+### 优化了什么内容？
+- 首页通栏按钮文案「添加一条新记账」→「手动记账」，单击命令由 `QuickAddCommand`（智能记账）改为 `AddRecordCommand`（打开 `RecordPage` 空白记账页）；右下角悬浮按钮仍为智能记账、长按仍语音，保持不变。
+- 编辑已有账单的入口更直观：详情汇总卡 = 编辑，与底部「编辑」按钮等价（复用 `BillDetailPageModel.EditCommand`）。
+
+### 修复了什么内容？
+- 无数据层修复（`TransactionRepository.UpdateAsync` 已正确实现「回滚旧余额 → 应用新余额」，含信用卡反向；编辑保存后 `DataVersion` 自增驱动首页列表刷新）。
+
+### 影响范围
+- 源码：`Pages/BillDetailPage.xaml`（汇总卡加 `TapGestureRecognizer` + chevron 列）、`Pages/HomePage.xaml`（通栏按钮文案 + 命令）、`Personal_Accounting.csproj`（1.7.1 / 10710）。
+- 数据库：无变更。
+- 不兼容变更：无。
+- 验证：Android Debug 构建 0 错误 0 警告；已装荣耀 PGT-AN00（保留数据升级），实测通过：详情点汇总卡 → 手动记账页正确预填分类/金额/账户；改分类保存 → 返回详情与首页列表刷新、账户余额正确变化；首页「手动记账」按钮 → 空白记账页，保存返回首页；右下角悬浮按钮仍为智能记账、长按仍语音；启动无 FATAL、crash.log 无 exception。
+- 未验证（留待手测）：智能记账生成的错分类账单改分类的完整链路；转账类型账单编辑双账户预填与保存；编辑页删除按钮删除后的余额回滚。
+- 提交锚点：本次改动**尚未提交**（当前环境无可用 `git` 命令）；上一锚点 `158b16d`。
+- 回滚方式：代码回退到 `158b16d`；无数据变更。
+
+---
+
+## [1.7.2] - 2026-12-10 — 语音记账优化（遮罩分支解耦 / 实时反馈 / 快速失败 / 权限与 ROM 兼容）
+
+软件当前版本：[1.7.2] - 日期时间：2026-12-10
+
+### 背景
+用户提交了一份按 P0/P1/P2 分级的语音记账问题清单：长按 FAB 语音识别时，App 遮罩与系统识别 UI「打架」（P0-3）、无界面识别无反馈呈「假死」（P0-2）、入口未统一请求麦克风权限（P1-1）、`Application.Context` 创建 `SpeechRecognizer` 在部分 ROM 无回调（P1-2）、15s 超时偏短（P1-3）、`SpeechRequestCode` 与 MAUI 内部冲突风险（P2-1）、失败原因不可区分（P2-3）。同时要求加 `[Voice]` 日志定位走了哪个分支。
+
+### 新增了什么内容？
+- `Services/VoiceInput.cs` 引入 `VoicePhase { Idle, LaunchingSystemUi, ListeningNoUi }` 与 `VoiceResult(Text, FailReason)`（含 `Succeeded` / `Ok` / `Fail`），监听方法从 `static` 改为实例方法以触发实例事件。
+- 三个实例事件：`PhaseChanged`（驱动遮罩显隐）、`RmsChanged`（0~1 归一化音量，驱动 mic 图标缩放）、`PartialResult`（实时识别文本）。
+- **启动看门狗**：`StartListening` 后 4 秒内未收到 `OnReadyForSpeech` 且无结果，判定识别服务不可用，提前返回 `Fail("recognizer_not_ready")`，避免用户干等 30 秒。
+- `PageModels/HomePageModel.cs` 新增可观察属性 `MicLevel` / `PartialVoiceText` 与计算属性 `MicScale` / `HasPartialText`，订阅上述三事件；`Pages/HomePage.xaml` 遮罩模板加 mic 图标 `Scale` 绑定与实时文本 Label。
+- `HomePageModel.VoiceQuickAddAsync` 按 `FailReason` 分支给不同 Toast（`permission_denied` / `recognizer_unavailable` / `recognizer_not_ready` / `system_ui_timeout` / `no_result` 等）。
+
+### 优化了什么内容？
+- **P0-3 遮罩与系统 UI 解耦**：遮罩完全由 `PhaseChanged` 事件驱动，仅 `ListeningNoUi`（无界面回退）显示；系统识别界面分支（`LaunchingSystemUi`）不显示 App 遮罩。`VoiceQuickAddAsync` 不再提前置 `IsVoiceListening=true`，`finally` 兜底复位。
+- **P0-2 实时反馈**：`SpeechListener` 补 `OnRmsChanged` / `OnPartialResults` 回调，遮罩内 mic 图标随音量缩放、显示实时识别文本，消除「无反馈假死」。
+- **P1-1 入口统一权限**：`ListenAndroidAsync` 两个分支共用前先 `Permissions.RequestAsync<Permissions.Microphone>()`，被拒返回 `Fail("permission_denied")`。
+- **P1-2 context**：`SpeechRecognizer` 改用 `Platform.CurrentActivity ?? Android.App.Application.Context`。
+- **P1-3 超时**：无界面识别超时 15s → 30s，且 `OnPartialResults` 收到内容后 `cts.CancelAfter(30s)` 重置计时，避免长句被打断。
+- **P2-1 requestCode**：`MainActivity.SpeechRequestCode` 由 4102 改为高位值 `0x5102`，避开 MAUI 内部占用。
+- **P2-3 失败原因**：系统 UI 60s 超时返回 `system_ui_timeout`、启动失败返回 `system_ui_launch_failed`、无结果返回 `no_result`；无界面分支区分 `recognizer_not_ready` / `timeout` / `recognizer_error`，VM 按原因给不同提示。
+- 各分支补 `Debug.WriteLine("[Voice] ...")` 日志（`ResolveActivity` 结果、`fallback`、各阶段回调），logcat 可定位走了哪个分支。
+
+### 修复了什么内容？
+- 「系统 UI 没起来时 App 遮罩成唯一可见 UI、一直显示到超时」的假象：遮罩改事件驱动后超时即关；无界面分支也有实时反馈。
+- 「识别服务不可用时干等 30 秒」：启动看门狗 4 秒快速失败并提示「当前设备的语音识别服务不可用，请使用手动记账」。
+
+### 影响范围
+- 源码：`Services/VoiceInput.cs`（重写）、`Platforms/Android/MainActivity.cs`（`SpeechRequestCode`）、`PageModels/HomePageModel.cs`（事件订阅 + 新属性 + 失败提示分支）、`PageModels/RecordPageModel.cs`（适配 `VoiceResult` 返回值取 `.Text`）、`Pages/HomePage.xaml`（遮罩模板增强）、`Personal_Accounting.csproj`（1.7.2 / 10720）。
+- 数据库：无变更。
+- 不兼容变更：`VoiceInput.ListenAsync` 返回类型由 `Task<string?>` 改为 `Task<VoiceResult>`，调用点（HomePageModel / RecordPageModel）已同步适配。
+- 验证：Android Debug 构建 **0 错误 0 警告**；已装荣耀 PGT-AN00（保留数据升级）。真机 logcat 实测：该设备 `query-activities RECOGNIZE_SPEECH` 返回空（无系统识别界面）→ 走无界面回退；荣耀 `MagicVoiceRecognitionService` 为 `exported=false`、需 `BIND_VOICE_INTERACTION`，第三方 `SpeechRecognizer` 绑定不上（系统日志 `RemoteSpeechRecognitionService: Connection to speech recognition service lost`），`OnReadyForSpeech` 永不回调 → 启动看门狗 4 秒触发 `recognizer_not_ready`，遮罩正确显示后关闭、界面干净回首页、无 FATAL。**注意：此为设备/ROM 限制，非代码缺陷**——在有可用识别服务的设备上（系统 UI 或可绑定的 RecognitionService），走对应分支可正常识别。
+- 未验证（留待手测 / 有识别服务的设备）：①系统 UI 分支（有 `RECOGNIZE_SPEECH` Activity 的设备）遮罩不显示、识别结果回填；②无界面分支正常识别时 mic 缩放与实时文本效果、长句超时重置；③`RecordPageModel` 语音入口的返回值适配。
+- 提交锚点：本次改动**尚未提交**（当前环境无可用 `git` 命令）；上一锚点 `158b16d`。
+- 回滚方式：代码回退到 `158b16d`；无数据变更。
+
+---
+
+## [1.7.3] - 2026-12-10 — 应用名称改为「周家记账」
+
+软件当前版本：[1.7.3] - 日期时间：2026-12-10
+
+### 背景
+用户要求把应用名称从「家庭记账 / Family Ledger」改为「周家记账」，用于个人家庭使用。
+
+### 新增了什么内容？
+- 无。
+
+### 优化了什么内容？
+- 应用显示名统一为「周家记账」：
+  - `Platforms/Android/Resources/values/strings.xml`：`Family Ledger` → `周家记账`（默认语言兜底）。
+  - `Platforms/Android/Resources/values-zh-rCN/strings.xml`：`家庭记账` → `周家记账`。
+  - `Platforms/Android/Resources/values-zh-rTW/strings.xml`：`家庭記帳` → `周家記帳`（繁体对应写法）。
+  - `Platforms/Android/Resources/values-ja/strings.xml`：`家計簿` → `周家記帳`（统一品牌）。
+  - `Personal_Accounting.csproj`：`ApplicationTitle` `Family Ledger` → `周家记账`（Windows 等平台默认显示名，`Package.appxmanifest` 的 `$placeholder$` 由此填充）。
+
+### 修复了什么内容？
+- 无。
+
+### 影响范围
+- 源码：`Platforms/Android/Resources/values/strings.xml`、`values-zh-rCN/strings.xml`、`values-zh-rTW/strings.xml`、`values-ja/strings.xml`、`Personal_Accounting.csproj`（含版本 1.7.3 / 10730）。
+- 数据库：无变更，包名 `com.sherry.accounting` 不变（保留数据升级）。
+- 不兼容变更：无。
+- 验证：Android Debug 构建 0 错误 0 警告；已装荣耀 PGT-AN00（保留数据升级，`versionName=1.7.3`）；`aapt dump badging` 确认 `application-label:'周家记账'`、`zh-CN`「周家记账」、`zh-TW/zh-HK` 与 `ja`「周家記帳」；启动正常、数据完整、无 FATAL。
+- 说明：荣耀桌面图标名称需等桌面重新加载（重启桌面或重装后生效），`pm install -r` 覆盖安装后桌面快捷方式名称一般即时更新。
+- 提交锚点：本次改动**尚未提交**（当前环境无可用 `git` 命令）；上一锚点 `158b16d`。
+- 回滚方式：代码回退到 `158b16d`；无数据变更。
+
+---
+
 ## 附：文档类提交（不占版本号）
 
 | 提交 | 时间 | 说明 |
@@ -491,3 +730,84 @@ git stash push -u -m "WIP: 描述"
 ```
 
 > 注意：任何涉及数据库表结构变更的迭代，回滚代码**不会**自动回滚本地 SQLite 数据文件。目前所有变更均为「加列 / 加表」型兼容迁移，降级后旧代码会忽略新增列／表，可安全运行；若后续出现删列或改语义的迁移，必须在此处补充数据回滚方案。
+
+---
+
+## [1.7.4] - 2026-12-10 15:44 — 华为 ML Kit 语音识别链路修复（未提交）
+
+软件当前版本：[1.7.4] - 日期时间：2026-12-10
+
+### 新增了什么内容？
+- `Platforms/Android/HuaweiAsrHelper.cs`（新增、未跟踪）：华为 ML Kit 实时语音识别封装（`MLAsrRecognizer` + `IMLAsrListener`）。
+- `Platforms/Android/agconnect-services.json`（新增、未跟踪）：AGC 客户端配置，作为 `assets/agconnect-services.json` 打包；根目录留一份副本。
+- `Personal_Accounting.csproj`：ML Kit ASR 及完整 POM 依赖树（`AndroidMavenLibrary`，仅 `ml-computer-voice-asr` 主包 `Bind=true`）、AGC 配置 `AndroidAsset`、AOT 可选开关。
+
+### 修复了什么？（按真机日志逐层收敛）
+1. **长按直接闪退**：`AsrListener` 继承 `Java.Lang.Object` 却缺 `(IntPtr, JniHandleOwnership)` 激活构造函数，SDK 回调 `onStartListening` 时抛 `NotSupportedException: Unable to activate instance`（主线程 FATAL）。补激活构造函数 + 静态 `_activeListener` 强引用防 GC + `_tcs?` 空值兜底。
+2. **拿不到最终结果**：Intent 未设 `FEATURE`，华为默认 `FEATURE_WORDFLUX`（只走 `OnRecognizingResults`），而封装仅从 `OnResults` 取结果 → 超时。显式 `PutExtra("FEATURE", FEATURE_ALLINONE=12)`。
+3. **`please set your app apiKey`**：AGC 自动读取链路未生效，反射 `MLApplication.getInstance().setApiKey()`，从 assets 读 `client/api_key` 显式注入。
+4. **`appId is invalid` / 11203(subError 3002)**：非 Gradle(AGCP) 工程 AGC SDK 不会自动读 `assets/agconnect-services.json`，`client/app_id` 为 null、SDK 退化上报包名 `com.sherry.accounting`。反射 `AGConnectServicesConfig.fromContext(context).overlayWith(InputStream)` 把配置灌进默认实例（`Interlocked` 进程内幂等）。方法签名从 `agconnect-core-1.9.1.301.aar` 的 class 常量池核对。
+
+### 后台侧配合（用户操作）
+- AGC「我的项目 → API 管理」开启**机器学习服务**（另开近距离通信 / 音频编辑与 ASR 无关）。
+- 「项目设置 → 常规」登记 debug 签名 SHA-256 指纹 `E8173B97A0C58D0A00930B2923F913696B14731262509ECAA14A4A0C3E3ECCCD`。
+- 修改数据处理位置策略后**重新下载** `agconnect-services.json`：新版 3101B（md5 `b0ee2824…`），新增 `region:"CN"`、`agcgw`、`service.ml.mlservice_url` 等；旧版 1515B 无这些字段。
+- 「项目管理 → 认证凭证 / API 客户端」属 **Server SDK** 凭据，与本客户端无关，**无需创建**。
+
+### 影响范围
+- 仅 Android 语音识别链路（`HuaweiAsrHelper.cs` + `agconnect-services.json`）；**未动** `VoiceInput` 回退逻辑、权限、错误码透传。
+- 数据库无变更。
+
+### 验证
+- `dotnet test` 21/21；Android AOT Debug 构建 0 错误（仅第三方 `XA0141` 华为 AAR 页对齐警告）。
+- 真机荣耀 PGT-AN00，`lastUpdateTime=15:44:49`；长按后 WebSocket `onOpen` 成功、连续上传音频帧、收到 `onMessage`、`onResult retCode:8 isFinal:true feature:12`、`[HuaweiASR] OnResults` 触发、`phase -> Idle`、无 FATAL。`appId is invalid` / `11203` / `3002` 全部消失。空文本因 adb 模拟长按未真人说话（`onNoSound duration 3035`），待手测。
+- 遗留小问题：静音 / 空结果时 `OnResults` 返回空文本，`VoiceInput` 报 `Huawei ASR failed (0: )`，可优化为「未识别到内容」；不阻塞主流程。
+
+### 回滚方式
+- 语音相关均为未跟踪新文件：删除 `HuaweiAsrHelper.cs`、`agconnect-services.json`，从 csproj 移除 ML Kit `AndroidMavenLibrary` / `AndroidAsset`，即回到原系统识别链路；无数据库变更，无需数据回滚。
+
+---
+
+## [1.8.0] - 2026-12-11 — 账单详情：日期日历弹窗 + 不计入收支/预算真正生效（未提交）
+
+软件当前版本：[1.8.0] - 日期时间：2026-12-11
+
+### 新增了什么内容？
+1. **账单日期可改**（参考 1.jpg / 2.jpg）：账单详情页「账单日期」整行可点，弹出白色圆角日历弹层——大号「12月」+ 年份、周日为首的星期表头、42 格日期（数字 + 农历/节气/常见公历节日）、选中日绿色实心圆、右侧两个淡箭头翻月、「设置时间」行可收起/展开时:分滚轮（复用 `WheelPicker`）、底部「取消 / 确定」。确定后按 `选中日期 + 滚轮时分` 组装 `DateTime` 立即落库并刷新本页日期；明细列表与首页统计随 `DataVersion` 自动刷新。
+2. **不计入收支 / 不计入预算两个开关真正生效**（参考 5-8.jpg）：详情页两个 `Switch` 从禁用假开关改为可切换并持久化；开启后在分类标题下方显示浅绿底绿字胶囊小标签（哪个开显示哪个，都开显示两个）；首页、日历、搜索、统计的汇总按新口径重算。
+3. 日期文案改为中文格式 `2026年12月10日 15:17`（原为 `2026-12-10 周四 15:17`），「记录时间」同步。
+
+### 两个标记的完整口径（与参考图首页数字差额 7.60 一致）
+| 标记 | 明细列表 | 收支 / 结余 / 日历日汇总 / 统计 / 搜索汇总 | 预算占用（剩余预算 / 进度） |
+| --- | --- | --- | --- |
+| 不计入收支 | 仍显示 | **剔除** | 仍计入 |
+| 不计入预算 | 仍显示 | 仍计入 | **剔除** |
+| 两个都开 | 仍显示 | 剔除 | 剔除 |
+
+### 修复了什么？
+- `Transaction` 实体与 `TxRecord` 表**原本没有这两个字段**：只有 `RecurringBill` 上有，且 `RecurringBillService.BuildTransaction` 生成账单时没有带过去，所以周期规则里的开关是「死设置」。本批在实体、建表、`EnsureColumnAsync` 迁移、`Map` / `Bind` / `INSERT` / `UPDATE`、`GetTotalsAsync` / `GetDailyTotalsAsync` / `GetCategoryTotalsAsync` / `TagRepository.GetTotalsAsync` 全链路补齐；`Map` 用列名探测容错，兼容旧备份恢复后补列完成前的窗口。
+- 首页 `budgetExpense` 与 `expense` 分开累加（原来 `remain = budget - expense` 会把「不计入预算」也算进去）；日历 / 搜索的日汇总与总计同样过滤。
+- `RecordPageModel` 编辑已有账单时只有 `DatePicker`，`OccurredAt = SelectedDate.Date` 会把时分清零；改为加载时缓存 `TimeOfDay`、保存时拼回，避免刚用日历改的时间被编辑页抹掉。
+- `Services/VoiceInput.cs`：给 `RmsChanged` / `PartialResult` 加 `#pragma warning disable CS0067` 注释说明（仅 Android 华为 ASR 分支触发），Windows 目标恢复 **0 警告**（项目硬要求）。
+- 顺带清理 AOT 增量包缺 `libmonosgen-2.0.so` 导致冷启动 `UnsatisfiedLinkError` 的安装事故：最终以完整构建的 Debug 包交付，详见「验证」。
+
+### 影响范围
+- `Models/Entities.cs`、`Data/AppDatabase.cs`、`Data/TransactionRepository.cs`、`Data/TagRepository.cs`、`Services/RecurringBillService.cs`、`PageModels/HomePageModel.cs`、`PageModels/CalendarPageModel.cs`、`PageModels/SearchPageModel.cs`、`PageModels/RecordPageModel.cs`、`PageModels/BillDetailPageModel.cs`、`Pages/BillDetailPage.xaml(.cs)`、`Services/VoiceInput.cs`、`Personal_Accounting.csproj`（版本号 → 1.8.0 / 10800）。
+- `Styles/Theme.xaml` 未新增资源（胶囊颜色用 XAML `AppThemeBinding` 内联色值）。
+- 数据库：`TxRecord` **加两列**（`INTEGER NOT NULL DEFAULT 0`），属兼容迁移；`RestoreFromFileAsync` 会把 `_ready=false`，下次初始化自动补列。
+
+### 验证
+- `dotnet test` **21/21**；Windows 目标 **0 警告 0 错误**；Android Debug / AOT Debug 均 0 错误（仅第三方 `XA0141` 华为 AAR 页对齐警告）。
+- 真机荣耀 PGT-AN00：安装 `lastUpdateTime=2026-12-11 08:59:33`（保留数据升级），冷启动 `COLD 2631ms`、pid 存活、**无 FATAL、无 `no such column`** → 旧库补列迁移成功。
+- 按用户约定「不逐项截图核对」，日历弹窗 / 开关 / 标签 / 统计口径留给用户手测。
+
+### 已知限制 / 遗留
+- 导出 CSV 未包含两个排除标记列，导出再导入后标记会丢失（本批未动导入导出格式）。
+- 参考图 5 中「不计入收支」开启却显示「不计入预算」胶囊标签、图 7「不计入预算」开启反而无标签，判断为参考 App 的文案/刷新不一致；本批按**语义自洽**实现（哪个开显示哪个），若需严格照抄该文案再调整。
+- 参考图日历里的「平安夜 / 圣诞节」等公历节日已在弹层内补了常见节日表；农历/节气沿用 `LunarHelper`。
+- 语音相关 `HuaweiAsrHelper.cs` / `agconnect-services.json` 与 1.7.0~1.7.4 改动**仍未提交**（连同本批一并待提交）。
+
+### 回滚方式
+- 代码：`git reset --hard 158b16d` 可整体退回 1.4.2；本批未提交，可用 `git stash push -u -m "WIP: 1.8.0"` 保存现场后逐文件还原。
+- 数据：仅「加列」型迁移，降级后旧代码 `SELECT *` 会多读两列但不依赖，`INSERT` 不写这两列走默认值 0，**无需回滚本地 SQLite 数据文件**。
+- 统计口径回退：把 `HomePageModel` / `CalendarPageModel` / `SearchPageModel` 的 `!ExcludeFromIncome` 条件去掉、Repository 统计 SQL 的 `COALESCE(...)=0` 条件去掉即可。

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.AssetListPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:models="clr-namespace:Personal_Accounting.Models"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:AssetListPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="16,12">
+            <Border Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding BackCommand}" />
+                </Border.GestureRecognizers>
+                <Label Text="{x:Static fonts:FluentUI.chevron_left_24_regular}" Style="{StaticResource GlyphLabel}" FontSize="18" />
+            </Border>
+            <Label Grid.Column="1" Text="{Binding Title}" Style="{StaticResource SectionTitle}"
+                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+            <Border Grid.Column="2" WidthRequest="36" HeightRequest="36" BackgroundColor="Transparent" StrokeThickness="0" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,0,16,100" Spacing="12">
+                <Label Text="{Binding SummaryText}" Style="{StaticResource MutedLabel}" Margin="4,0" />
+
+                <Border Style="{StaticResource Card}" Padding="4,0" IsVisible="{Binding HasAccounts}">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Accounts}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:AccountListItem">
+                                <VerticalStackLayout>
+                                    <Grid>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="12,12">
+                                        <Border WidthRequest="38" HeightRequest="38"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                                StrokeThickness="0">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="12" />
+                                            </Border.StrokeShape>
+                                            <Label Text="{Binding Icon}" FontSize="18" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontSize="14"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                            <Label Text="{Binding KindText}" FontSize="11"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="{Binding BalanceText}" FontSize="15" FontAttributes="Bold"
+                                               VerticalTextAlignment="Center"
+                                               TextColor="{Binding IsNegative, Converter={StaticResource AmountColorConverter}}" />
+                                    </Grid>
+                                    <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" Clicked="OnAccountClicked" />
+                                    </Grid>
+                                    <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="暂无账户，点击右下角按钮添加" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center"
+                       IsVisible="{Binding HasAccounts, Converter={StaticResource InverseBoolConverter}}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Border
+            Grid.Row="1"
+            WidthRequest="58"
+            HeightRequest="58"
+            HorizontalOptions="End"
+            VerticalOptions="End"
+            Margin="0,0,18,22"
+            BackgroundColor="{StaticResource Primary}"
+            StrokeThickness="0">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="29" />
+            </Border.StrokeShape>
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer Command="{Binding AddCommand}" />
+            </Border.GestureRecognizers>
+            <Label Text="+" FontSize="30" TextColor="White" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+        </Border>
+    </Grid>
+</ContentPage>

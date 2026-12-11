@@ -26,9 +26,34 @@ public partial class AssetsPage : ContentPage
         }
     }
 
-    private async void OnAccountTapped(object sender, TappedEventArgs e)
+    private async void OnAccountClicked(object sender, EventArgs e)
     {
-        if (sender is TapGestureRecognizer { BindingContext: AccountListItem item })
+        if (_model.IsSortMode) return;
+        if (sender is Button { BindingContext: AccountListItem item })
             await _model.EditAccountAsync(item);
+    }
+
+    private async void OnMoveAccountUp(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: AccountListItem item })
+            await _model.MoveAccountUpAsync(item);
+    }
+
+    private async void OnMoveAccountDown(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: AccountListItem item })
+            await _model.MoveAccountDownAsync(item);
+    }
+
+    private async void OnMoveGroupUp(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: AccountGroupView group })
+            await _model.MoveGroupUpAsync(group);
+    }
+
+    private async void OnMoveGroupDown(object sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: AccountGroupView group })
+            await _model.MoveGroupDownAsync(group);
     }
 }

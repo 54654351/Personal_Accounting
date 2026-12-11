@@ -11,9 +11,34 @@
     BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
     Shell.NavBarIsVisible="False">
 
-    <Grid>
-        <ScrollView>
-            <VerticalStackLayout Padding="16,12,16,100" Spacing="12">
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- 顶部栏 -->
+        <Grid Grid.Row="0" Padding="16,10,16,4" ColumnDefinitions="*,Auto">
+            <Label Text="资产" Style="{StaticResource PageTitle}" VerticalTextAlignment="Center" />
+            <Border Grid.Column="1" Style="{StaticResource IconButton}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ShowMenuCommand}" />
+                </Border.GestureRecognizers>
+                <Label Style="{StaticResource GlyphLabel}" FontSize="18" Text="{x:Static fonts:FluentUI.more_horizontal_24_regular}" />
+            </Border>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,4,16,100" Spacing="12">
+
+                <!-- 搜索框 -->
+                <Border IsVisible="{Binding IsSearching}" Style="{StaticResource Card}" Padding="12,2">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding SearchText}" Placeholder="搜索账户名称 / 卡号 / 备注" Style="{StaticResource FormEntry}" />
+                        <Border Grid.Column="1" Style="{StaticResource IconButton}" WidthRequest="30" HeightRequest="30">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding StopSearchCommand}" />
+                            </Border.GestureRecognizers>
+                            <Label Style="{StaticResource GlyphLabel}" FontSize="13" Text="{x:Static fonts:FluentUI.dismiss_24_regular}" />
+                        </Border>
+                    </Grid>
+                </Border>
 
                 <!-- 提示条 -->
                 <Border
@@ -57,7 +82,7 @@
                         </LinearGradientBrush>
                     </Border.Background>
                     <Border.GestureRecognizers>
-                        <SwipeGestureRecognizer Direction="Down" Command="{Binding ToggleHideCommand}" />
+                        <SwipeGestureRecognizer Direction="Down" Command="{Binding GoToHideCommand}" />
                     </Border.GestureRecognizers>
                     <Grid>
                         <controls:PlantDecorationView />
@@ -93,11 +118,17 @@
 
                             <Grid ColumnDefinitions="*,*" Margin="0,8,0,0">
                                 <VerticalStackLayout Spacing="3">
-                                    <Label Text="总资产" FontSize="11" TextColor="#DDF0E9" />
+                                    <VerticalStackLayout.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ToggleTotalBreakdownCommand}" />
+                                    </VerticalStackLayout.GestureRecognizers>
+                                    <Label Text="总资产  ›" FontSize="11" TextColor="#DDF0E9" />
                                     <Label Text="{Binding TotalAssetText}" FontSize="15" FontAttributes="Bold" TextColor="White" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="3">
-                                    <Label Text="负资产" FontSize="11" TextColor="#DDF0E9" />
+                                    <VerticalStackLayout.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ToggleDebtBreakdownCommand}" />
+                                    </VerticalStackLayout.GestureRecognizers>
+                                    <Label Text="负资产  ›" FontSize="11" TextColor="#DDF0E9" />
                                     <Label Text="{Binding DebtText}" FontSize="15" FontAttributes="Bold" TextColor="White" />
                                 </VerticalStackLayout>
                             </Grid>
@@ -105,9 +136,50 @@
                     </Grid>
                 </Border>
 
+                <!-- 总资产构成 -->
+                <Border IsVisible="{Binding ShowTotalBreakdown}" Style="{StaticResource Card}" Padding="14,10">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="总资产构成" Style="{StaticResource MutedLabel}" />
+                        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding TotalBreakdown}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:BreakdownItem">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Name}" FontSize="13"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        <Label Grid.Column="1" Text="{Binding AmountText}" FontSize="13" FontAttributes="Bold"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 负资产构成 -->
+                <Border IsVisible="{Binding ShowDebtBreakdown}" Style="{StaticResource Card}" Padding="14,10">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="负资产构成" Style="{StaticResource MutedLabel}" />
+                        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding DebtBreakdown}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:BreakdownItem">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Name}" FontSize="13"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        <Label Grid.Column="1" Text="{Binding AmountText}" FontSize="13" FontAttributes="Bold"
+                                               TextColor="{StaticResource ExpenseColor}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- 报销 / 债务 / 理财 -->
                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                     <Border Style="{StaticResource Card}" Padding="12">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding GoToKindCommand}" CommandParameter="Reimbursement" />
+                        </Border.GestureRecognizers>
                         <VerticalStackLayout Spacing="5">
                             <Label Text="报销" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
                             <Label Text="{Binding ReimburseAvailableText, StringFormat='可报 {0}'}" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
@@ -115,6 +187,9 @@
                         </VerticalStackLayout>
                     </Border>
                     <Border Grid.Column="1" Style="{StaticResource Card}" Padding="12">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding GoToKindCommand}" CommandParameter="Debt" />
+                        </Border.GestureRecognizers>
                         <VerticalStackLayout Spacing="5">
                             <Label Text="债务" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
                             <Label Text="{Binding DebtPayableText, StringFormat='应付 {0}'}" FontSize="11" TextColor="{StaticResource ExpenseColor}" />
@@ -122,6 +197,9 @@
                         </VerticalStackLayout>
                     </Border>
                     <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding GoToKindCommand}" CommandParameter="Investment" />
+                        </Border.GestureRecognizers>
                         <VerticalStackLayout Spacing="5">
                             <Label Text="理财" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
                             <Label Text="{Binding InvestTotalText, StringFormat='总额 {0}'}" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
@@ -151,43 +229,95 @@
                         <Label Text="我的账户" Style="{StaticResource SectionTitle}" />
                         <Label
                             Grid.Column="1"
-                            Text="点击编辑"
+                            Text="点击查看详情"
                             Style="{StaticResource MutedLabel}"
                             VerticalTextAlignment="Center" />
                     </Grid>
 
-                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Accounts}"
-                                         IsVisible="{Binding HasAccounts}">
+                    <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding Groups}">
                         <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="models:AccountListItem">
-                                <Border Style="{StaticResource Card}" Padding="12,10">
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="OnAccountTapped" />
-                                    </Border.GestureRecognizers>
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                        <Border
-                                            WidthRequest="38"
-                                            HeightRequest="38"
-                                            BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
-                                            StrokeThickness="0">
-                                            <Border.StrokeShape>
-                                                <RoundRectangle CornerRadius="12" />
-                                            </Border.StrokeShape>
-                                            <Label Text="{Binding Icon}" FontSize="18" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
-                                        </Border>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                            <Label Text="{Binding Name}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                                            <Label Text="{Binding KindText}" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
-                                        </VerticalStackLayout>
-                                        <Label
-                                            Grid.Column="2"
-                                            Text="{Binding BalanceText}"
-                                            FontSize="15"
-                                            FontAttributes="Bold"
-                                            VerticalTextAlignment="Center"
-                                            TextColor="{Binding IsNegative, Converter={StaticResource AmountColorConverter}}" />
+                            <DataTemplate x:DataType="models:AccountGroupView">
+                                <VerticalStackLayout Spacing="8">
+
+                                    <!-- 分组头 -->
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold"
+                                               VerticalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        <Label Grid.Column="1" Text="{Binding TotalText}" FontSize="12"
+                                               VerticalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                        <HorizontalStackLayout Grid.Column="2" Spacing="6" IsVisible="{Binding IsSortMode}">
+                                            <Button WidthRequest="26" HeightRequest="26" MinimumWidthRequest="26" MinimumHeightRequest="26"
+                                                    Padding="0" CornerRadius="13"
+                                                    BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                                    FontFamily="FluentUI" FontSize="11"
+                                                    Text="{x:Static fonts:FluentUI.arrow_up_24_regular}"
+                                                    Clicked="OnMoveGroupUp" />
+                                            <Button WidthRequest="26" HeightRequest="26" MinimumWidthRequest="26" MinimumHeightRequest="26"
+                                                    Padding="0" CornerRadius="13"
+                                                    BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                                    FontFamily="FluentUI" FontSize="11"
+                                                    Text="{x:Static fonts:FluentUI.arrow_down_24_regular}"
+                                                    Clicked="OnMoveGroupDown" />
+                                        </HorizontalStackLayout>
                                     </Grid>
-                                </Border>
+
+                                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Accounts}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="models:AccountListItem">
+                                                <Border Style="{StaticResource Card}" Padding="0">
+                                                    <Grid>
+                                                        <Grid Padding="12,10" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                                                            <Border
+                                                                WidthRequest="38"
+                                                                HeightRequest="38"
+                                                                BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                                                StrokeThickness="0">
+                                                                <Border.StrokeShape>
+                                                                    <RoundRectangle CornerRadius="12" />
+                                                                </Border.StrokeShape>
+                                                                <Label Text="{Binding Icon}" FontSize="18" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                                            </Border>
+                                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                                <Label Text="{Binding Name}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                                                <Label Text="{Binding KindText}" FontSize="11" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
+                                                            </VerticalStackLayout>
+                                                            <Label
+                                                                Grid.Column="2"
+                                                                Text="{Binding BalanceText}"
+                                                                FontSize="15"
+                                                                FontAttributes="Bold"
+                                                                VerticalTextAlignment="Center"
+                                                                TextColor="{Binding IsNegative, Converter={StaticResource AmountColorConverter}}" />
+                                                            <HorizontalStackLayout Grid.Column="3" Spacing="6" VerticalOptions="Center" IsVisible="{Binding IsSortMode}">
+                                                                <Button WidthRequest="26" HeightRequest="26" MinimumWidthRequest="26" MinimumHeightRequest="26"
+                                                                        Padding="0" CornerRadius="13"
+                                                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                                                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                                                        FontFamily="FluentUI" FontSize="11"
+                                                                        Text="{x:Static fonts:FluentUI.arrow_up_24_regular}"
+                                                                        Clicked="OnMoveAccountUp" />
+                                                                <Button WidthRequest="26" HeightRequest="26" MinimumWidthRequest="26" MinimumHeightRequest="26"
+                                                                        Padding="0" CornerRadius="13"
+                                                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}"
+                                                                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}"
+                                                                        FontFamily="FluentUI" FontSize="11"
+                                                                        Text="{x:Static fonts:FluentUI.arrow_down_24_regular}"
+                                                                        Clicked="OnMoveAccountDown" />
+                                                            </HorizontalStackLayout>
+                                                        </Grid>
+                                                        <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                                                IsVisible="{Binding IsSortMode, Converter={StaticResource InverseBoolConverter}}"
+                                                                Clicked="OnAccountClicked" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
@@ -205,6 +335,7 @@
         </ScrollView>
 
         <Border
+            Grid.Row="1"
             WidthRequest="58"
             HeightRequest="58"
             HorizontalOptions="End"

@@ -13,14 +13,14 @@
 		<MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 
 		<!-- Display name（Android 端按系统语言读取 strings.xml，此处作为其它平台的默认名称） -->
-		<ApplicationTitle>Family Ledger</ApplicationTitle>
+		<ApplicationTitle>周家记账</ApplicationTitle>
 
 		<!-- App Identifier -->
 		<ApplicationId>com.sherry.accounting</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-		<ApplicationVersion>1</ApplicationVersion>
+		<ApplicationDisplayVersion>1.8.0</ApplicationDisplayVersion>
+		<ApplicationVersion>10800</ApplicationVersion>
 
 		<WindowsPackageType>None</WindowsPackageType>
 
@@ -42,6 +42,44 @@
 	<PropertyGroup Condition="'$(RunAOTCompilation)'=='true'">
 		<AndroidUseInterpreter>false</AndroidUseInterpreter>
 	</PropertyGroup>
+
+	<!-- HMS Core / ML Kit 语音识别（仅 Android） -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<!-- AGC 配置文件：必须打包到 assets 根目录（SDK 固定读取 assets/agconnect-services.json），用于应用鉴权 -->
+		<AndroidAsset Include="Platforms\Android\agconnect-services.json" Link="agconnect-services.json" />
+		<!-- ML Kit 实时语音识别及其完整 POM 依赖树（华为 Maven 仓库；仅 asr 主包生成 C# 绑定，其余仅打包） -->
+		<AndroidMavenLibrary Include="com.huawei.agconnect:agconnect-core" Version="1.9.1.301" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.android.hms:security-base" Version="1.2.0.307" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.android.hms:security-encrypt" Version="1.2.0.307" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.android.hms:security-intent" Version="1.2.0.306" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.android.hms:security-ssl" Version="1.2.0.309" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hmf:tasks" Version="1.5.2.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:availableupdate" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:base" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:baselegacyapi" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:device" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:dynamic-api" Version="1.0.24.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:hatool" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:log" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ml-computer-agc-inner" Version="3.13.1.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ml-computer-commonutils-inner" Version="3.13.1.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ml-computer-grs-inner" Version="3.13.1.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ml-computer-ha-inner" Version="3.13.1.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ml-computer-net" Version="3.13.1.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ml-computer-voice-asr" Version="3.15.1.301" Repository="https://developer.huawei.com/repo/" Bind="true" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ml-computer-voice-asr-sdk" Version="3.15.1.301" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:network-api" Version="6.0.11.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:network-base" Version="6.0.11.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:network-common" Version="6.0.11.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:network-embedded" Version="6.0.11.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:network-framework-compat" Version="6.0.11.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:network-grs" Version="6.0.11.300" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:stats" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<AndroidMavenLibrary Include="com.huawei.hms:ui" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
+		<PackageReference Include="GoogleGson" Version="2.13.0.1" />
+		<!-- network-ai 6.0.11.300 已被华为仓库清理（仅存 8.x），属可选网络加速组件，忽略该依赖校验 -->
+		<AndroidIgnoredJavaDependency Include="com.huawei.hms:network-ai:6.0.11.300" />
+	</ItemGroup>
 
 	<ItemGroup>
 		<!-- App Icon -->
