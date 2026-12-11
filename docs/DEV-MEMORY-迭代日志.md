@@ -11,12 +11,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 软件当前版本 | **[1.8.0]** |
-| 日期时间 | 2026-12-11 08:59 |
-| 本批次一句话 | 账单详情页点日期行弹日历可改日期/时分；「不计入收支 / 不计入预算」两个开关真正落库并影响统计，分类标题下加绿色胶囊标签 |
+| 软件当前版本 | **[1.9.0]** |
+| 日期时间 | 2026-12-11 |
+| 本批次一句话 | 首页汇总卡四个位置的数据项可自定义（数据设置页：首行三个 + 次行一个，26 个指标任选），点卡片即可进入编辑 |
 | 提交锚点 | 本次改动**未提交**；上一锚点 `158b16d`（1.4.2） |
-| 工作区状态 | 1.7.0~1.7.4 未提交改动 + 本批 1.8.0（含 `TxRecord` 两列加列迁移），一并待提交 |
-| 验证状态 | `dotnet test` **21/21**；Windows **0 警告 0 错误**；Android Debug / AOT Debug 均 0 错误（仅第三方 `XA0141`）；荣耀 PGT-AN00 已装 `08:59:33` 包，冷启动 `COLD 2631ms`、无 FATAL、旧库补列通过 |
+| 工作区状态 | 1.7.0~1.7.4 未提交改动 + 1.8.0 + 本批 1.9.0，一并待提交 |
+| 验证状态 | `dotnet test` **21/21**；Windows **0 警告 0 错误** |
 | 回滚底线 | `158b16d`（可整体退回 1.4.2） |
 
 ---
@@ -811,3 +811,82 @@ git stash push -u -m "WIP: 描述"
 - 代码：`git reset --hard 158b16d` 可整体退回 1.4.2；本批未提交，可用 `git stash push -u -m "WIP: 1.8.0"` 保存现场后逐文件还原。
 - 数据：仅「加列」型迁移，降级后旧代码 `SELECT *` 会多读两列但不依赖，`INSERT` 不写这两列走默认值 0，**无需回滚本地 SQLite 数据文件**。
 - 统计口径回退：把 `HomePageModel` / `CalendarPageModel` / `SearchPageModel` 的 `!ExcludeFromIncome` 条件去掉、Repository 统计 SQL 的 `COALESCE(...)=0` 条件去掉即可。
+
+---
+
+## [1.9.0] - 2026-12-11 — 首页汇总卡四项数据可自定义（数据设置页）（未提交）
+
+软件当前版本：[1.9.0] - 日期时间：2026-12-11
+
+### 新增了什么内容？
+1. **首页汇总卡可配置**（参考 01.jpg / 04.jpg / 05.jpg）：点首页「本月收入 / 本月结余 / 剩余预算 / 本月支出」整块汇总卡，进入新的「数据设置」页；页内上方是与首页一致的汇总卡实时预览，下方四行「首行第一个 / 首行第二个 / 首行第三个 / 次行第一个」，点任一行从右侧滑出全高白色列表，26 个指标任选，右上角「保存」写入 `Preferences`（`home_stat_slot1~4`），返回首页即生效。
+2. **26 个可选指标**：本月支出 / 本月收入 / 本月结余 / 剩余预算 / 预算支出 / 剩余日预算 / 预算日消费 / 日均消费 / 日均收入 / 总资产 / 负债资产 / 净资产 / 本年支出 / 本年收入 / 本年结余 / 今日收入 / 今日支出 / 今日结余 / 本周收入 / 本周支出 / 本周结余 / 总收入 / 总支出 / 总结余 / 待报销 / 已报销。同一指标可重复放在多个位置。
+3. 新增 `Services/HomeStatsService.cs`：集中定义指标列表、槽位读写与全部指标的计算口径；首页与数据设置页共用同一套取数与格式化，两处数字必然一致。
+4. 新增 `Pages/DataSettingsPage.xaml(.cs)` + `PageModels/DataSettingsPageModel.cs`，路由 `datasettings`；「更多设置 → 默认账户」原「首页预算显示」开关改为「首页数据显示」入口行，点击同样进入该页。
+
+### 指标口径
+- 本月类：沿用原口径——账单月起始日取当月，`ExcludeFromIncome` 从收支/结余剔除，`ExcludeFromBudget` 只从预算占用剔除。
+- 剩余预算 = 预算 − 预算占用；未设预算显示「未设置」；剩余日预算 = 剩余预算 ÷ 本月剩余天数；预算日消费 = 预算 ÷ 本月天数。
+- 日均消费 / 日均收入 = 本月支出 / 收入 ÷ 本月已过天数（含今天）。
+- 总资产 / 负债资产 / 净资产 / 待报销 / 已报销：与资产页完全同口径（只统计未隐藏且「计入净资产」的账户；净资产 = 总资产 − 负债）。
+- 今日 / 本周 / 本年 / 总收入支出：`GetTotalsAsync` 区间查询，按需取数（未选中的周期不会产生查询，默认四项仍只跑原来那一次月度查询）。
+- 次行大号金额字号随文本长度自动收小（34 → 30 → 26 → 22）。
+
+### 优化了什么内容？
+- 首页汇总卡从固定三列 + 大号支出改为四个绑定槽位，去掉 `ShowBudgetCard` / `BudgetRemainText` / `BudgetProgress` 等旧计算属性；`HomePageModel` 删掉不再使用的 `BudgetRepository` 注入。
+- `HomeStatsService` 按需查询：默认配置下首页数据库开销与改造前一致。
+
+### 修复了什么内容？
+- 旧「更多设置 → 首页预算显示」开关与固定汇总卡绑定，一旦四项可配置就会变成无效开关；本批移除该开关（连同 `AppSettings.HomeBudgetShow`），改为进入数据设置页的入口行，避免留下假开关。
+
+### 影响范围
+- 新增：`Services/HomeStatsService.cs`、`PageModels/DataSettingsPageModel.cs`、`Pages/DataSettingsPage.xaml(.cs)`。
+- 修改：`PageModels/HomePageModel.cs`、`Pages/HomePage.xaml`、`PageModels/SettingsPageModel.cs`、`Services/AppSettings.cs`、`MauiProgram.cs`、`Personal_Accounting.csproj`（版本号 → 1.9.0 / 10900）。
+- 数据库：**无变更**；仅新增 4 个 `Preferences` 键（缺省时回落默认四项）。
+- 不兼容变更：无（旧用户升级后汇总卡仍显示原有四项）。
+
+### 验证
+- `dotnet test` **21/21**；Windows 目标 **0 警告 0 错误**；Android Debug 0 错误（3 条警告均为第三方：`BG8605`/`BG8606` 华为 ASR AAR 绑定解析、`XA0141` 页对齐）。
+- 按用户约定「不逐项截图核对」，页面交互与各指标数字留给用户手测。
+
+### 回滚方式
+- 代码：删除三个新增文件，还原 `HomePageModel` / `HomePage.xaml` / `SettingsPageModel` / `AppSettings` / `MauiProgram` / `csproj` 即可；`Preferences` 中的 `home_stat_slot*` 残留不影响旧代码。
+- 数据：无数据库变更，无需回滚本地 SQLite 文件。
+
+---
+
+## [1.9.1] - 2026-12-11 — Windows 桌面运行支持（未提交）
+
+软件当前版本：[1.9.1] - 日期时间：2026-12-11
+
+### 新增了什么内容？
+1. **Windows 默认窗口尺寸**：`App.CreateWindow` 在 `#if WINDOWS` 下设置 430×880、最小 380×600，界面保持手机竖屏比例，不再铺满整块桌面。
+2. **`Services/UiFeedback.cs`**：统一的安全弹窗 / 轻提示封装。`AlertAsync` 在页面尚未挂到窗口树时短暂等待重试（Windows 上 `DisplayAlert` 无 XamlRoot 会 fail-fast 直接杀进程），始终失败只写 `crash.log`；`ToastAsync` 捕获通知不可用异常。
+3. **`BillTransferActions.ShareAsync`**：系统分享不可用（未打包 Windows 应用常见）时自动退回「另存为」对话框；备份分享、诊断日志导出、账单导出共用同一入口。
+4. **Windows 层异常日志**：`Platforms/Windows/App.xaml.cs` 订阅 WinUI `UnhandledException`，写入 `crash.log`（此前这类异常不留痕）。
+
+### 修复了什么内容？
+1. **启动期弹窗导致进程直接退出**：实测 Windows 首次启动时如果数据库不可写，`HomePage.OnAppearing` 的 `DisplayAlert` 抛 “This element does not have a XamlRoot”，WinUI 以 `0xc000027b` fail-fast 终止进程。首页与快速记账的加载失败提示改走 `UiFeedback.AlertAsync`。
+2. **桌面数据目录是模板占位名**：`Package.appxmanifest` 的 `PublisherDisplayName` 由 `User Name` 改为 `Sherry`，未打包应用数据目录变为 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data`（原为 `User Name\...`）。
+3. **Toast 调用点统一收口**：`HomePageModel` / `SettingsPageModel` / `BackupPageModel` / `ImportExportPageModel` / `DataSettingsPageModel` / `RecurringEditPageModel` / `BillTransferActions` 中全部 `Toast.Make(...).Show()` 改为 `UiFeedback.ToastAsync(...)`，避免未打包桌面环境下通知失败抛到调用方。
+
+### 影响范围
+- 新增：`Services/UiFeedback.cs`。
+- 修改：`App.xaml.cs`、`AppShell.xaml.cs`（仅清理）、`MauiProgram.cs`（仅清理）、`Services/BillTransferActions.cs`、`Services/BackupService.cs`、`PageModels/ProfilePageModel.cs`、`Pages/HomePage.xaml.cs`、`Pages/QuickAddPage.xaml.cs`、`Platforms/Windows/App.xaml.cs`、`Platforms/Windows/Package.appxmanifest`、7 个 PageModel 的 Toast 调用、`Personal_Accounting.csproj`（版本号 → 1.9.1 / 10901）。
+- 数据库：**无 schema 变更**。
+- 不兼容变更：无（Android 行为不变；Windows 为首次可用版本，数据目录随 Publisher 变更）。
+
+### 验证
+- Windows 目标构建 **0 警告 0 错误**；Android Debug 构建 0 错误（本次 1 条第三方警告 `XA0141`：华为 `libml-vadenergy.so` 页对齐）；`dotnet test` **21/21**。
+- Windows 实跑（本机 Win10 19045，未打包）：以普通用户启动 `Personal_Accounting.exe`，`MainWindowTitle=家庭记账`、进程 Responding、窗口实测 **430×880**；`crash.log` 显示首帧 **T+1313ms**、`LoadAsync` 全部阶段正常、无异常；数据目录自动生成 `sherry.db`（WAL 模式）。
+- 说明：验证过程中本机沙箱残留的旧实例占用了旧数据目录，导致早期几次启动报 “readonly database”；换到独立验证库后确认应用本身启动链路正常，该现象只影响本机沙箱测试。
+
+### 已知限制
+- Windows 不支持语音识别（`VoiceInput.IsSupported=false`），长按语音入口会提示改用键盘输入。
+- 未打包桌面应用的系统分享/Toast 可能不可用：分享自动降级为另存为，Toast 降级为 `crash.log`（关键提示仍用弹窗）。
+- 验证遗留文件可手动删除：`%LOCALAPPDATA%\User Name\com.sherry.accounting\`（旧占位目录）与 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry_wincheck.db*`（本次验证用）。
+
+### 回滚方式
+- 代码：还原 `App.xaml.cs` / `Platforms/Windows/App.xaml.cs` / `Package.appxmanifest` / `Services/BillTransferActions.cs` / `Services/BackupService.cs` / `PageModels/ProfilePageModel.cs` / `Pages/HomePage.xaml.cs` / `Pages/QuickAddPage.xaml.cs` 与 7 个 PageModel 的 Toast 行，删除 `Services/UiFeedback.cs`，版本号回 `1.9.0 / 10900`。
+- 数据：无 schema 变更；仅 Windows 数据目录随 `PublisherDisplayName` 变化，因 Windows 支持为首次开放，无历史数据迁移问题。
+

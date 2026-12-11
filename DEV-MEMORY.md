@@ -11,12 +11,13 @@
 | 项 | 当前值 |
 | --- | --- |
 | 项目 | Personal_Accounting（.NET MAUI 记账 App） |
-| 迭代版本 | **1.8.0**（2026-12-11） |
-| 应用显示版本 | `1.8.0` / `ApplicationVersion=10800`（`Personal_Accounting.csproj`）；应用显示名 **周家记账**（Android 读 `Platforms/Android/Resources/values*/strings.xml`，Windows 等平台用 `ApplicationTitle`） |
+| 迭代版本 | **1.9.2**（2026-12-11） |
+| 应用显示版本 | `1.9.2` / `ApplicationVersion=10902`（`Personal_Accounting.csproj`）；应用显示名 **周家记账**（Android 读 `Platforms/Android/Resources/values*/strings.xml`，Windows 等平台用 `ApplicationTitle`） |
 | 最近已提交 | 本次改动**未提交**；上一提交 `158b16d`（1.4.2 冷启动第二轮） |
-| 工作区 | 有未提交改动：1.7.0~1.7.4（资产页重构、账单详情编辑、语音优化、应用名称、ML Kit 语音链路）；**1.8.0 账单详情**（日期日历弹窗、不计入收支/预算落库与标签、`TxRecord` 加两列、编辑页保留时分、Windows 0 警告） |
-| 构建 | Windows 目标 **0 警告 0 错误**；Android Debug / AOT Debug 均 0 错误（仅第三方 `XA0141`：华为 AAR `libml-vadenergy.so` 非 16KB 页对齐）。⚠️ **AOT 增量构建曾产出缺 `libmonosgen-2.0.so` 的坏包导致冷启动 `UnsatisfiedLinkError`**，装机前务必 `unzip -l <apk> | grep monosgen` 校验；普通 Debug 构建会覆盖同一 APK 回 JIT 版 |
+| 工作区 | 有未提交改动：1.7.0~1.7.4（资产页重构、账单详情编辑、语音优化、应用名称、ML Kit 语音链路）、1.8.0 账单详情、1.9.0 首页汇总卡四项可配置（数据设置页）、**1.9.1 Windows 桌面运行支持** |
+| 构建 | Windows 目标 **0 警告 0 错误**；Android Debug 0 错误（3 条警告均为第三方：`BG8605`/`BG8606` 华为 ASR AAR 绑定解析、`XA0141` `libml-vadenergy.so` 非 16KB 页对齐）。⚠️ **AOT 增量构建曾产出缺 `libmonosgen-2.0.so` 的坏包导致冷启动 `UnsatisfiedLinkError`**，装机前务必 `unzip -l <apk> | grep monosgen` 校验；普通 Debug 构建会覆盖同一 APK 回 JIT 版 |
 | 测试 | xUnit 21/21 通过 |
+| Windows 桌面 | 已在本机（Win10 19045，未打包 `WindowsPackageType=None`）实跑：窗口 **430×880**、首帧 **T+1.3s**、无异常日志；数据目录 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry.db` |
 | 真机 | 荣耀 PGT-AN00 已安装 **1.8.0 Debug 包**（`lastUpdateTime=2026-12-11 08:59:33`，保留数据升级）；冷启动 `COLD 2631ms`、pid 存活、无 FATAL、无 `no such column` → 旧库补列迁移成功；按约定不截图，功能待用户手测 |
 | 分支 | 本地 `master`/`main`，无 tag，无远端（本机未装 `git` 时，文档中的提交锚点仅作历史参照） |
 
@@ -46,6 +47,8 @@
 - 更多设置（1.4.0）：移除开关白名单，29 项按「能实现 / 不可实现」分类；备注优先、字号、金额颜色、分类精简、时间排序、数字键盘序列、快捷操作、自动预算、预算启动提示、账户负余额提醒、钱包显示、导航栏文字即时生效、系统设置跳转等已接真实消费端；生物 / 手势解锁、汇率、自动定位、悬浮窗、动态换图标、桌面快捷方式等改为「点击看原因」说明行，不做假开关。
 
 - 账单详情（1.8.0）：①「账单日期」整行可点，弹自定义日历弹层（大号月份 + 年份、农历/节气/常见节日、绿色实心圆选中日、翻月箭头、可收起的时:分 `WheelPicker`、取消/确定），确定后按选中日期 + 时分落库并刷新本页与首页；②「不计入收支 / 不计入预算」两个禁用假开关改为可切换并持久化——`Transaction` 实体与 `TxRecord` 表补 `ExcludeFromIncome` / `ExcludeFromBudget` 两列（含 `EnsureColumnAsync` 旧库迁移），`RecurringBillService` 生成账单时带上标记；统计口径：**不计入收支** → 从收支/结余/日历日汇总/统计/搜索汇总剔除但**仍计入预算**，**不计入预算** → 只从预算剔除（首页 `budgetExpense` 与 `expense` 分开累加）；③分类标题下按开关显示浅绿胶囊标签；④日期文案改中文 `yyyy年M月d日 HH:mm`；⑤编辑页保存不再清零原时分。详见迭代日志 [1.8.0]。
+- 首页汇总卡可配置（1.9.0）：点首页汇总卡整块进入「数据设置」页（`datasettings`），上方是与首页一致的实时预览卡，下方四行「首行第一个/第二个/第三个、次行第一个」，点行从右侧滑出全高列表，26 个指标（本月/预算/日均/资产/本年/今日/本周/总收支/待报销）任选，右上「保存」写入 `Preferences`（`home_stat_slot1~4`）后返回即生效；新增 `Services/HomeStatsService.cs` 统一指标定义、取数与格式化，首页默认四项仍只跑原来那一次月度查询；「更多设置 → 默认账户」原「首页预算显示」开关改为「首页数据显示」入口。详见迭代日志 [1.9.0]。
+- Windows 桌面支持（1.9.1）：未打包 WinUI 实跑通过（窗口 430×880，首帧 T+1.3s）。①`App.CreateWindow` 加 `#if WINDOWS` 默认窗口尺寸 430×880 / 最小 380×600，界面保持手机竖屏比例；②新增 `Services/UiFeedback.cs`：`AlertAsync` 在页面尚未挂到窗口树（Windows 上 `DisplayAlert` 抛 “no XamlRoot” 会导致进程 fail-fast）时短暂重试、始终失败只写日志；`ToastAsync` 捕获通知不可用异常；首页 / 快速记账启动加载失败、全部 Toast 调用点已接入；③新增 `BillTransferActions.ShareAsync`：系统分享不可用（未打包桌面应用常见）时自动退回「另存为」，备份分享、诊断日志、账单导出共用；④`Platforms/Windows/App.xaml.cs` 增加 WinUI 层未处理异常写 `crash.log`；⑤`Package.appxmanifest` 的 `PublisherDisplayName` 由模板占位 `User Name` 改为 `Sherry`，桌面数据目录随之变为 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data`。详见迭代日志 [1.9.1]。
 
 ### 性能治理（贯穿多轮）
 - 通用手法：集合只建一次并整体赋值、`DataVersion` 缓存、重活挪到转场动画之后、控件虚拟化、`IReadOnlyList` 一次通知。
@@ -86,6 +89,9 @@
 - [ ] 无 Git tag、无远端仓库；如需按版本发布，建议为当前版本打 tag。
 - [x] **1.8.0 已装机（荣耀 PGT-AN00，保留数据升级）**：`dotnet test` 21/21、Windows 0 警告 0 错误、Android 构建 0 错误；真机冷启动 `COLD 2631ms`、无 FATAL、无 `no such column`（旧库补列成功）。按约定不截图。
 - [ ] **1.8.0 待手测**：①点账单详情「账单日期」行弹日历，选日期 + 滚轮改时分后确定，返回首页/日历确认该笔挪到新日期、统计按新日期归属；②翻月箭头、农历/节气/节日显示、「设置时间」收起/展开、取消与点遮罩关闭；③「不计入收支」开启后首页本月支出/结余、日历日汇总、统计减少该笔金额但**剩余预算不变**，分类标题下出现绿色胶囊；④「不计入预算」开启后剩余预算增加该笔金额、本月支出不变，标签出现；⑤两个都开/都关的组合；⑥周期规则里带这两个开关生成的账单是否继承标记；⑦编辑页保存后时分不丢失。
+- [ ] **1.9.0 待手测**：①点首页汇总卡进入数据设置，改任一行后预览与保存后首页是否一致；②四行分别选不同指标（含资产类、今日/本周/本年、总收入支出、待报销）数字是否与资产页/统计页一致；③未设预算时「剩余预算 / 剩余日预算 / 预算日消费」显示「未设置」；④不保存直接返回，首页是否保持原配置；⑤「更多设置 → 首页数据显示」入口可进入同一页。
+- [ ] **1.9.1 Windows 待手测**：①双击 `Personal_Accounting/bin/Debug/net9.0-windows10.0.19041.0/win10-x64/Personal_Accounting.exe` 能正常出窗口（430×880）；②五个 Tab、记账、日历、统计、账单详情编辑可用；③导出账单「另存为」、备份分享（无系统分享时自动另存为）、诊断日志导出；④长按语音入口提示「当前平台暂不支持语音输入」；⑤关闭重开数据仍在（`%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry.db`）。
+- [ ] 桌面验证遗留两个临时数据库可手动删除：`%LOCALAPPDATA%\User Name\com.sherry.accounting\`（旧占位目录）与 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry_wincheck.db*`（验证用，正式版用 `sherry.db`）。
 - [ ] AOT 增量包曾缺 `libmonosgen-2.0.so` 导致冷启动 `UnsatisfiedLinkError`；出包后固定 `unzip -l <apk> | grep monosgen` 校验，必要时改走完整 `--no-incremental` 构建。
 
 ---
@@ -123,7 +129,8 @@ Personal_Accounting/                     仓库根
 │  │                  Ledger/RecurringBill/SmartKeyword/Tag/Transaction + SqliteExtensions）
 │  ├─ Services/        AppSettings / AppDiagnostics / BackupService / BillFileService /
 │  │                  LedgerContext / QuickRecordParser / RecurringBillService /
-│  │                  StartupWorkService / VoiceInput / PerfTrace / CachedRouteFactory
+│  │                  StartupWorkService / VoiceInput / PerfTrace / CachedRouteFactory /
+│  │                  UiFeedback（Windows 安全弹窗/提示）
 │  ├─ PageModels/      每个页面一个 *PageModel（ObservableObject）
 │  ├─ Pages/           每个页面一对 XAML + xaml.cs
 │  ├─ Controls/        CategoryPickerSheet / Charts / WheelPicker
@@ -173,6 +180,9 @@ Pages(XAML) ─绑定→ PageModels ─调用→ Repositories ─→ AppDatabase
 20. **资产页总览口径**：只统计 `IsHidden=0 && IncludeInNetAssets=1` 的账户；总资产＝资金类（现金/银行卡/支付宝/微信/充值卡/其他）+理财+应收债务+未报销；负资产＝信用卡欠款+应付债务；净资产＝总资产−负资产。`AssetsPageModel` 里用 `ParseCents` 按构成项名称重算，避免金额隐藏时反解析 `****`。
 21. **资产页排序用 code-behind 事件**：分组/账户的 ↑↓ 按钮在 `DataTemplate` 内，统一 `Clicked` 事件 + `sender.BindingContext` 取行数据，不在模板里写 `x:Reference` / `RelativeSource`（见 §5.12）；排序模式由 `AccountGroupView.IsSortMode` / `AccountListItem.IsSortMode` 控制显隐。
 22. **嵌套 `BindableLayout` 里 `TapGestureRecognizer.BindingContext` 为 null**（真机实测：事件会触发但 BC 为空，`Parent` 也取不到行数据）。单层 `BindableLayout` 正常。解法：嵌套列表的行点击改用**透明 `Button` 覆盖层**（Button 是可视元素，能正确继承 `BindingContext`），`Clicked` 里 `sender.BindingContext` 取行数据；需要行内按钮（如排序 ↑↓）时同样用 `Button`，避免依赖手势的 BindingContext。资产页的账户行、资产隐藏页、按类型列表页均已按此改造。
+23. **Windows 桌面弹窗必须走 `UiFeedback.AlertAsync`**：未打包 WinUI 应用在页面还没挂到窗口树时调 `DisplayAlert`，MAUI 会抛 `ArgumentException: This element does not have a XamlRoot`，该异常在 WinUI 里是 fail-fast，**直接终止进程**（表现为 `0xc000027b` / `Microsoft.UI.Xaml.dll` 崩溃，无托管堆栈）。启动阶段（首页 / 快速记账加载失败）尤其不能直接 `DisplayAlert`。
+24. **Windows Toast 在未打包应用里可能没有通知权限**：统一用 `UiFeedback.ToastAsync`（捕获异常降级为 `crash.log`），不要再直接 `Toast.Make(...).Show()`。
+25. **Windows 数据目录由 `Package.appxmanifest` 的 `PublisherDisplayName` 决定**：未打包应用为 `%LOCALAPPDATA%\{PublisherDisplayName}\{ApplicationId}\Data`，当前为 `Sherry\com.sherry.accounting\Data`；改动该值等于换数据目录，需要迁移方案。
 
 ---
 
@@ -189,6 +199,15 @@ dotnet test  Tests/Personal_Accounting.Tests/Personal_Accounting.Tests.csproj
 > 说明：本机 Windows 安全策略会拦截 `testhost.exe`，上面的 `dotnet test` 依赖 §5.9 的构建后步骤自动移除它，直接执行即可。若换到不受拦截的环境，可从测试 csproj 删除 `RemoveTestHostAppHost` target。
 
 Android 调试包：`Personal_Accounting/bin/Debug/net9.0-android/com.sherry.accounting-Signed.apk`
+
+Windows 桌面（未打包，`WindowsPackageType=None`）：
+
+```bash
+dotnet build Personal_Accounting/Personal_Accounting.csproj -f net9.0-windows10.0.19041.0
+# 产物：Personal_Accounting/bin/Debug/net9.0-windows10.0.19041.0/win10-x64/Personal_Accounting.exe
+# 直接双击 exe 即可运行；数据在 %LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry.db
+# 启动分段日志：同目录 crash.log（DEBUG 版首帧后写入 [startup] 行）
+```
 
 **AOT 手测包**（冷启动再降约 1.1s，全量构建约 8 分钟 / 增量约 4 分钟；产物覆盖上面同一个 APK 路径，之后跑普通 Debug 构建会覆盖回 JIT 版）：
 
@@ -272,5 +291,7 @@ MSYS_NO_PATHCONV=1 "$ADB" shell am start -n com.sherry.accounting/crc64a336a13a5
 | 1.7.1 | 2026-12-10 | 账单修改入口（详情汇总卡可点进手动记账编辑）+ 首页「手动记账」入口（通栏按钮改名并指向 RecordPage） | 未提交（本机无 `git`） |
 | 1.7.2 | 2026-12-10 | 语音记账优化：遮罩事件驱动与系统 UI 解耦、无界面实时反馈（音量缩放/实时文本）、入口统一麦克风权限、CurrentActivity context、30s 超时+部分结果重置、启动看门狗快速失败、按失败原因分别提示、SpeechRequestCode 改高位、[Voice] 日志定位分支 | 未提交（本机无 `git`） |
 | 1.7.3 | 2026-12-10 | 应用名称改为「周家记账」：四个语言 `strings.xml`（默认/zh-CN 周家记账、zh-TW 与 ja 周家記帳）+ csproj `ApplicationTitle` | 未提交（本机无 `git`） |
+| 1.8.0 | 2026-12-11 | 账单详情：日期日历弹窗 + 不计入收支/预算两列真正落库与统计口径 | 未提交（本机无 `git`） |
+| 1.9.0 | 2026-12-11 | 首页汇总卡四项数据可自定义：数据设置页（26 指标、实时预览、右侧选择列表）+ HomeStatsService 统一口径 + 更多设置入口 | 未提交（本机无 `git`） |
 
 完整记录见 `docs/DEV-MEMORY-迭代日志.md`。

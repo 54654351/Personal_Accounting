@@ -1,7 +1,4 @@
-﻿using Microsoft.UI.Xaml;
-
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+using Microsoft.UI.Xaml;
 
 namespace Personal_Accounting.WinUI
 {
@@ -16,6 +13,10 @@ namespace Personal_Accounting.WinUI
         /// </summary>
         public App()
         {
+            // WinUI 渲染/弹窗阶段的异常不会经过 Android 那套全局钩子，这里补一层日志便于排查。
+            UnhandledException += (_, e) =>
+                Personal_Accounting.Services.AppDiagnostics.Log("WinUI 未处理异常。", e.Exception);
+
             this.InitializeComponent();
         }
 

@@ -61,9 +61,8 @@ public partial class BackupPageModel : ObservableObject
             Tap("备份文件管理", "删除你不在本地备份的数据文件", "file_manage", "管理")));
 
         Groups.Add(Make("本地自动备份",
-            Toggle("在应用正常退出时进行一次数据备份", null, _s.LocalAutoBackup),
-            Tap("配置备份路径", null, "backup_path",
-                string.IsNullOrWhiteSpace(_s.BackupPath) ? "默认路径" : _s.BackupPath)));
+            Toggle("离开应用时自动备份一次", "切到后台或返回桌面时备份，最多保留最近 10 份", _s.LocalAutoBackup),
+            Tap("配置备份路径", null, "backup_path", _backup.GetBackupDirectory())));
 
         Groups.Add(Make("WebDAV备份",
             Tap("网盘备份配置", "将备份文件同步至支持WebDAV的网盘", "webdav_cfg",
@@ -71,7 +70,7 @@ public partial class BackupPageModel : ObservableObject
             Tap("执行网盘备份", "将数据文件保存在配置的网盘中", "webdav_backup", "执行"),
             Tap("恢复网盘备份", "从网盘恢复你的数据文件", "webdav_restore", "执行"),
             Tap("备份文件管理", "删除你在网盘中的数据文件", "webdav_manage", "管理"),
-            Toggle("网盘自动备份", "在应用正常退出时进行一次数据备份", _s.WebDavAutoBackup),
+            Toggle("网盘自动备份", "尚未开放：WebDAV 同步开发中", _s.WebDavAutoBackup),
             Value("每日自动备份次数", "设置每日自动备份次数，节省流量", "daily_limit")));
     }
 
@@ -104,7 +103,8 @@ public partial class BackupPageModel : ObservableObject
         {
             case "多设备使用": _s.MultiDevice = row.BoolValue; break;
             case "附件自动上传": _s.AttachmentAutoUpload = row.BoolValue; break;
-            case "在应用正常退出时进行一次数据备份": _s.LocalAutoBackup = row.BoolValue; break;
+            case "在应用正常退出时进行一次数据备份":
+            case "离开应用时自动备份一次": _s.LocalAutoBackup = row.BoolValue; break;
             case "网盘自动备份": _s.WebDavAutoBackup = row.BoolValue; break;
         }
     }
@@ -174,16 +174,39 @@ public partial class BackupPageModel : ObservableObject
 
     private async Task PickBackupFolderAsync(BackupRow row)
     {
-        var current = string.IsNullOrWhiteSpace(_s.BackupPath) ? _backup.GetBackupDirectory() : _s.BackupPath;
+        var defaultDir = BackupService.GetDefaultDirectory();
+        var current = _backup.GetBackupDirectory();
         var path = await Shell.Current.DisplayPromptAsync("配置备份路径",
-            "输入或粘贴备份文件夹的完整路径", "保存", "取消", current, -1, Keyboard.Text, current);
-        if (string.IsNullOrWhiteSpace(path)) return;
+            $"输入备份文件夹的完整路径（以 / 开头）；留空并保存可恢复默认目录：\n{defaultDir}",
+            "保存", "取消", current, -1, Keyboard.Text, current);
+        if (path == null) return;
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            _s.BackupPath = "";
+            row.ValueText = BackupService.GetDefaultDirectory();
+            await Toast("已恢复默认备份路径");
+            return;
+        }
+
+        var trimmed = path.Trim();
+        if (!Path.IsPathRooted(trimmed))
+        {
+            await Shell.Current.DisplayAlert("路径无效",
+                "请填写以 / 开头的完整路径，例如：/storage/emulated/0/Android/data/com.sherry.accounting/files/backups",
+                "好");
+            return;
+        }
+
         try
         {
-            if (!Directory.Exists(path)) Directory.CreateDirectory(path);
-            _s.BackupPath = path;
-            row.ValueText = path;
-            await Toast("备份路径已更新");
+            var full = Path.GetFullPath(trimmed);
+            if (!Directory.Exists(full)) Directory.CreateDirectory(full);
+            _s.BackupPath = full;
+            row.ValueText = full;
+            await Toast(full.StartsWith("/data/", StringComparison.Ordinal)
+                ? "已保存：该目录是应用私有目录，文件管理器看不到，请在「备份文件管理」里分享"
+                : "备份路径已更新");
         }
         catch (Exception ex)
         {
@@ -205,5 +228,5 @@ public partial class BackupPageModel : ObservableObject
         await _backup.ShareAsync(latest.Path);
     }
 
-    private static Task Toast(string msg) => CommunityToolkit.Maui.Alerts.Toast.Make(msg).Show();
+    private static Task Toast(string msg) => UiFeedback.ToastAsync(msg);
 }

@@ -59,7 +59,7 @@ public sealed class AppDatabase
     /// 用备份文件覆盖当前数据库：先校验备份完整性和表结构，自动留一份恢复前备份，
     /// 再清理连接池并替换文件。任何校验失败都不会改动现有数据。
     /// </summary>
-    public async Task RestoreFromFileAsync(string backupPath)
+    public async Task RestoreFromFileAsync(string backupPath, string? safetyDirectory = null)
     {
         if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
             throw new FileNotFoundException("备份文件不存在，无法恢复。", backupPath);
@@ -70,7 +70,9 @@ public sealed class AppDatabase
         try
         {
             // 恢复前自动留底，文件名使用统一前缀，便于在「备份文件管理」中找到。
-            var dir = Path.Combine(FileSystem.AppDataDirectory, "backups");
+            var dir = string.IsNullOrWhiteSpace(safetyDirectory)
+                ? Path.Combine(FileSystem.AppDataDirectory, "backups")
+                : safetyDirectory;
             if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
             var safetyPath = Path.Combine(dir, $"sherry_backup_before_restore_{DateTime.Now:yyyyMMdd_HHmmss}.db");
             await using (var conn = await OpenAsync())

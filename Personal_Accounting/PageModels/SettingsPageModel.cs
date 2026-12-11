@@ -123,7 +123,7 @@ public partial class SettingsPageModel : ObservableObject
                 Value("账单月起始日", "month_start", "月度统计的起始日"),
                 Value("日记周起始日", "week_start", "周统计的起始日")),
             Make("默认账户",
-                Toggle("首页预算显示", "首页汇总卡显示剩余预算", _s.HomeBudgetShow),
+                Tap("首页数据显示", "设置首页汇总卡显示的四项数据", "home_stats"),
                 Toggle("自动预算", "启动时按本月预算生成下月预算", _s.AutoBudget),
                 Tap("预算启动提示", "启动应用时提醒本月预算状态", "budget_tip")),
             Make("智能助手",
@@ -247,7 +247,6 @@ public partial class SettingsPageModel : ObservableObject
                     shell.ApplyNavText(item.BoolValue);
                 break;
             case "快捷操作": _s.QuickActions = item.BoolValue; break;
-            case "首页预算显示": _s.HomeBudgetShow = item.BoolValue; break;
             case "自动预算": _s.AutoBudget = item.BoolValue; break;
             case "自动手动记账按钮": _s.QuickRecordButton = item.BoolValue; break;
             case "历史记录显示": _s.ShowHistory = item.BoolValue; break;
@@ -350,11 +349,14 @@ public partial class SettingsPageModel : ObservableObject
                     {
                         _s.BudgetTipEnabled = c == "开启提醒";
                         item.ValueText = ValueTextForKey("budget_tip");
-                        await CommunityToolkit.Maui.Alerts.Toast.Make(
-                            _s.BudgetTipEnabled ? "已开启预算启动提示" : "已关闭预算启动提示").Show();
+                        await UiFeedback.ToastAsync(
+                            _s.BudgetTipEnabled ? "已开启预算启动提示" : "已关闭预算启动提示");
                     }
                     break;
                 }
+            case "home_stats":
+                await Shell.Current.GoToAsync("datasettings");
+                break;
             case "protect":
             case "permission":
                 {
@@ -380,7 +382,7 @@ public partial class SettingsPageModel : ObservableObject
                     await Shell.Current.DisplayAlert(item.Title,
                         $"{reason}。\n\n该项在当前版本暂不可用，设置项予以保留以便后续版本接入对应能力。", "好");
                 else
-                    await CommunityToolkit.Maui.Alerts.Toast.Make($"{item.Title}：尚未开放，敬请期待").Show();
+                    await UiFeedback.ToastAsync($"{item.Title}：尚未开放，敬请期待");
                 break;
         }
     }

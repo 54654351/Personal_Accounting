@@ -30,7 +30,7 @@ public partial class QuickAddPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlert("加载失败", ex.Message, "好");
+            await Services.UiFeedback.AlertAsync(this, "加载失败", ex.Message);
         }
     }
 

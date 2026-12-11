@@ -13,12 +13,12 @@ public partial class HomePageModel : ObservableObject
     private readonly LedgerContext _ledger;
     private readonly LedgerRepository _ledgers;
     private readonly TransactionRepository _transactions;
-    private readonly BudgetRepository _budgets;
     private readonly CategoryRepository _categories;
     private readonly AccountRepository _accounts;
     private readonly QuickRecordParser _parser;
     private readonly VoiceInput _voice;
     private readonly AppSettings _settings;
+    private readonly HomeStatsService _homeStats;
 
     private DateTime _suppressTapUntil = DateTime.MinValue;
 
@@ -31,19 +31,19 @@ public partial class HomePageModel : ObservableObject
     /// <summary>预算启动提示每次应用启动只弹一次</summary>
     private static bool _budgetTipShown;
 
-    public HomePageModel(LedgerContext ledger, LedgerRepository ledgers, TransactionRepository transactions, BudgetRepository budgets,
+    public HomePageModel(LedgerContext ledger, LedgerRepository ledgers, TransactionRepository transactions,
         CategoryRepository categories, AccountRepository accounts, QuickRecordParser parser, VoiceInput voice,
-        AppSettings settings)
+        AppSettings settings, HomeStatsService homeStats)
     {
         _ledger = ledger;
         _ledgers = ledgers;
         _transactions = transactions;
-        _budgets = budgets;
         _categories = categories;
         _accounts = accounts;
         _parser = parser;
         _voice = voice;
         _settings = settings;
+        _homeStats = homeStats;
 
         _voice.PhaseChanged += OnVoicePhaseChanged;
         _voice.RmsChanged += OnVoiceRmsChanged;
@@ -70,12 +70,20 @@ public partial class HomePageModel : ObservableObject
 
     [ObservableProperty] private string ledgerName = "日常账本";
     [ObservableProperty] private string monthTitle = "";
-    [ObservableProperty] private string expenseText = "0.00";
-    [ObservableProperty] private string incomeText = "0.00";
-    [ObservableProperty] private string balanceText = "0.00";
-    [ObservableProperty] private string budgetRemainText = "未设置";
-    [ObservableProperty] private double budgetProgress;
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(ShowBudgetCard))] private bool hasBudget;
+
+    /// <summary>汇总卡四个位置的数据项名称（可在「数据设置」页调整）</summary>
+    [ObservableProperty] private string statLabel1 = "本月收入";
+    [ObservableProperty] private string statLabel2 = "本月结余";
+    [ObservableProperty] private string statLabel3 = "剩余预算";
+    [ObservableProperty] private string statLabel4 = "本月支出";
+    [ObservableProperty] private string statValue1 = "0.00";
+    [ObservableProperty] private string statValue2 = "0.00";
+    [ObservableProperty] private string statValue3 = "0.00";
+    [ObservableProperty] private string statValue4 = "0.00";
+
+    /// <summary>次行大号金额字号：金额太长时自动收小</summary>
+    [ObservableProperty] private double statValue4FontSize = 34;
+
     [ObservableProperty] private bool hasRecords;
     [ObservableProperty] private bool isRefreshing;
     [ObservableProperty] private bool isLedgerMenuOpen;
@@ -99,7 +107,6 @@ public partial class HomePageModel : ObservableObject
     /// <summary>是否有实时识别文本可显示。</summary>
     public bool HasPartialText => !string.IsNullOrEmpty(PartialVoiceText);
 
-    public bool ShowBudgetCard => HasBudget && _settings.HomeBudgetShow;
     public bool ShowQuickAddButton => _settings.QuickRecordButton;
 
     public ObservableCollection<DayGroup> Groups { get; } = new();
@@ -123,51 +130,31 @@ public partial class HomePageModel : ObservableObject
             StartupTrace.Mark("LoadAsync: ledgers");
 
             var today = DateTime.Today;
-            var start = PeriodRules.MonthStart(today, _settings.BillMonthStart);
-            var end = start.AddMonths(1);
 
-            // 明细一次取回，收支合计在本地累加，省掉一次 GetTotalsAsync 数据库往返。
-            // 两个口径分开算：「不计入收支」只从收支/结余剔除（账单仍在列表里显示），
-            // 「不计入预算」只从预算占用剔除（仍计入收支）。两个都开则都不计入。
-            var list = await _transactions.GetRangeAsync(ledgerId, start, end);
-            long income = 0, expense = 0, budgetExpense = 0;
-            foreach (var t in list)
-            {
-                if (t.Type == TxType.Income)
-                {
-                    if (!t.ExcludeFromIncome) income += t.Amount;
-                }
-                else if (t.Type == TxType.Expense)
-                {
-                    if (!t.ExcludeFromIncome) expense += t.Amount;
-                    if (!t.ExcludeFromBudget) budgetExpense += t.Amount;
-                }
-            }
+            // 月度汇总（首页汇总卡 + 预算启动提示）：服务内部按月起始日取当月明细并累加
+            var stats = await _homeStats.LoadMonthAsync(ledgerId);
+            var budget = stats.Budget;
+            var budgetExpense = stats.BudgetExpense;
             StartupTrace.Mark("LoadAsync: range+totals");
 
-            var budget = await _budgets.GetAsync(ledgerId, today.Year, today.Month);
             var categories = await _categories.GetAllAsync();
             var accounts = await _accounts.GetAllAsync(ledgerId);
             StartupTrace.Mark("LoadAsync: budget+meta");
 
-            MonthTitle = $"{start.Year}年{start.Month}月";
-            ExpenseText = Money.Format(expense);
-            IncomeText = Money.Format(income);
-            BalanceText = Money.Format(income - expense);
+            MonthTitle = $"{stats.Start.Year}年{stats.Start.Month}月";
 
-            if (budget > 0)
-            {
-                HasBudget = true;
-                var remain = budget - budgetExpense;
-                BudgetRemainText = (remain < 0 ? "超支 " : "") + Money.Format(Math.Abs(remain));
-                BudgetProgress = Math.Clamp((double)budgetExpense / budget, 0, 1);
-            }
-            else
-            {
-                HasBudget = false;
-                BudgetRemainText = "未设置";
-                BudgetProgress = 0;
-            }
+            // 汇总卡四个位置的数据项由「数据设置」页决定，只解析实际用到的周期
+            var keys = _homeStats.GetSelectedKeys();
+            var texts = await _homeStats.ResolveTextsAsync(ledgerId, stats, keys, accounts);
+            StatLabel1 = keys[0];
+            StatLabel2 = keys[1];
+            StatLabel3 = keys[2];
+            StatLabel4 = keys[3];
+            StatValue1 = texts[0];
+            StatValue2 = texts[1];
+            StatValue3 = texts[2];
+            StatValue4 = texts[3];
+            StatValue4FontSize = HomeStatsService.BigValueFontSize(texts[3]);
 
             // 「更多设置 → 预算启动提示」：开启后每次启动用一条轻提示告知本月预算状态
             if (_settings.BudgetTipEnabled && !_budgetTipShown)
@@ -177,8 +164,7 @@ public partial class HomePageModel : ObservableObject
                 var tip = budget > 0
                     ? $"本月预算 {Money.Format(budget)} 元，{(remain < 0 ? "已超支 " : "剩余 ")}{Money.Format(Math.Abs(remain))} 元"
                     : "本月尚未设置预算，可在首页预算卡设置";
-                _ = MainThread.InvokeOnMainThreadAsync(async () =>
-                    await CommunityToolkit.Maui.Alerts.Toast.Make(tip).Show());
+                _ = MainThread.InvokeOnMainThreadAsync(() => UiFeedback.ToastAsync(tip));
             }
 
             // 内容未变化时跳过列表重建，避免从其他 Tab 返回时滚动位置被重置到顶部。
@@ -195,8 +181,7 @@ public partial class HomePageModel : ObservableObject
             }
             StartupTrace.Mark("LoadAsync: groups");
 
-            // 这两个是读 AppSettings 的计算属性，设置页改动后返回首页要主动通知界面
-            OnPropertyChanged(nameof(ShowBudgetCard));
+            // 读 AppSettings 的计算属性，设置页改动后返回首页要主动通知界面
             OnPropertyChanged(nameof(ShowQuickAddButton));
 
             var ledgerSignature = string.Join('|', ledgers.Select(l => $"{l.Id},{l.Name}")) + $"/{ledgerId}";
@@ -343,8 +328,7 @@ public partial class HomePageModel : ObservableObject
                 "no_activity" or "no_context" => "语音识别启动失败，请重试。",
                 _ => "没有识别到内容，请长按悬浮按钮后说话。",
             };
-            await MainThread.InvokeOnMainThreadAsync(async () =>
-                await CommunityToolkit.Maui.Alerts.Toast.Make(msg).Show());
+            await MainThread.InvokeOnMainThreadAsync(() => UiFeedback.ToastAsync(msg));
             return;
         }
 
@@ -503,6 +487,10 @@ public partial class HomePageModel : ObservableObject
 
     [RelayCommand]
     private static Task OpenBudgetAsync() => Shell.Current.GoToAsync("budget");
+
+    /// <summary>点汇总卡：进入「数据设置」编辑四项显示内容</summary>
+    [RelayCommand]
+    private static Task OpenDataSettingsAsync() => Shell.Current.GoToAsync("datasettings");
 }
 
 /// <summary>账本切换菜单条目</summary>

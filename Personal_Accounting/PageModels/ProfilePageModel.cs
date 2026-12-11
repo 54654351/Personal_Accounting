@@ -150,11 +150,7 @@ public partial class ProfilePageModel : ObservableObject
 
         var path = Path.Combine(FileSystem.CacheDirectory, $"diagnostics_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
         File.WriteAllText(path, log);
-        await Share.Default.RequestAsync(new ShareFileRequest
-        {
-            Title = "诊断日志",
-            File = new ShareFile(path),
-        });
+        await BillTransferActions.ShareAsync(Path.GetFileName(path), path, "诊断日志");
     }
 
     public async Task ChangeNicknameAsync()

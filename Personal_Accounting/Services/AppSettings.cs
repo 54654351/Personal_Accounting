@@ -90,7 +90,6 @@ public class AppSettings
     public bool QuickActions { get => G("set_quick", true); set => S("set_quick", value); }
 
     // 默认账户 / 预算
-    public bool HomeBudgetShow { get => G("set_home_budget", true); set => S("set_home_budget", value); }
     public bool AutoBudget { get => G("set_auto_budget", false); set => S("set_auto_budget", value); }
     /// <summary>启动时提醒本月预算状态</summary>
     public bool BudgetTipEnabled { get => G("set_budget_tip", false); set => S("set_budget_tip", value); }
@@ -112,6 +111,7 @@ public class AppSettings
     public bool MultiDevice { get => G("bk_multi", false); set => S("bk_multi", value); }
     public bool AttachmentAutoUpload { get => G("bk_attach", false); set => S("bk_attach", value); }
     public bool LocalAutoBackup { get => G("bk_local_auto", false); set => S("bk_local_auto", value); }
+    public DateTime LastAutoBackupAt { get => G("bk_last_auto", DateTime.MinValue); set => S("bk_last_auto", value); }
     public bool WebDavAutoBackup { get => G("bk_webdav_auto", false); set => S("bk_webdav_auto", value); }
     public string BackupPath { get => G("bk_path", ""); set => S("bk_path", value); }
     public int DailyBackupLimit { get => G("bk_daily_limit", 0); set => S("bk_daily_limit", value); } // 0=无限制
@@ -130,4 +130,6 @@ public class AppSettings
     private static void S(string key, string value) => Preferences.Default.Set(key, value);
     private static int G(string key, int def) => Preferences.Default.Get(key, def);
     private static void S(string key, int value) => Preferences.Default.Set(key, value);
+    private static DateTime G(string key, DateTime def) => Preferences.Default.Get(key, def);
+    private static void S(string key, DateTime value) => Preferences.Default.Set(key, value);
 }

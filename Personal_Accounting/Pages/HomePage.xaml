@@ -222,7 +222,7 @@
             <CollectionView.Header>
                 <VerticalStackLayout Padding="16,6,16,0" Spacing="12">
 
-                    <!-- 月度汇总卡 -->
+                    <!-- 月度汇总卡：四个位置的数据项可在「数据设置」页编辑，点卡片进入 -->
                     <Border
                         Padding="16,14"
                         StrokeThickness="0"
@@ -230,6 +230,9 @@
                         <Border.StrokeShape>
                             <RoundRectangle CornerRadius="14" />
                         </Border.StrokeShape>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenDataSettingsCommand}" />
+                        </Border.GestureRecognizers>
                         <Grid>
                             <controls:PlantDecorationView
                                 WidthRequest="126"
@@ -241,11 +244,12 @@
                                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                                     <VerticalStackLayout Spacing="4">
                                         <Label
-                                            Text="本月收入"
+                                            Text="{Binding StatLabel1}"
                                             FontSize="11"
+                                            LineBreakMode="TailTruncation"
                                             TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
                                         <Label
-                                            Text="{Binding IncomeText}"
+                                            Text="{Binding StatValue1}"
                                             FontSize="15"
                                             FontAttributes="Bold"
                                             TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
@@ -253,23 +257,25 @@
 
                                     <VerticalStackLayout Grid.Column="1" Spacing="4">
                                         <Label
-                                            Text="本月结余"
+                                            Text="{Binding StatLabel2}"
                                             FontSize="11"
+                                            LineBreakMode="TailTruncation"
                                             TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
                                         <Label
-                                            Text="{Binding BalanceText}"
+                                            Text="{Binding StatValue2}"
                                             FontSize="15"
                                             FontAttributes="Bold"
                                             TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
                                     </VerticalStackLayout>
 
-                                    <VerticalStackLayout Grid.Column="2" Spacing="4" IsVisible="{Binding ShowBudgetCard}">
+                                    <VerticalStackLayout Grid.Column="2" Spacing="4">
                                         <Label
-                                            Text="剩余预算"
+                                            Text="{Binding StatLabel3}"
                                             FontSize="11"
+                                            LineBreakMode="TailTruncation"
                                             TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
                                         <Label
-                                            Text="{Binding BudgetRemainText}"
+                                            Text="{Binding StatValue3}"
                                             FontSize="15"
                                             FontAttributes="Bold"
                                             TextColor="{AppThemeBinding Light={StaticResource SummaryValue}, Dark={StaticResource SummaryValueDark}}" />
@@ -277,13 +283,13 @@
                                 </Grid>
 
                                 <Label
-                                    Text="本月支出"
+                                    Text="{Binding StatLabel4}"
                                     FontSize="11"
                                     Margin="0,12,0,0"
                                     TextColor="{AppThemeBinding Light={StaticResource SummaryMuted}, Dark={StaticResource SummaryMutedDark}}" />
                                 <Label
-                                    Text="{Binding ExpenseText}"
-                                    FontSize="34"
+                                    Text="{Binding StatValue4}"
+                                    FontSize="{Binding StatValue4FontSize}"
                                     FontAttributes="Bold"
                                     TextColor="{AppThemeBinding Light={StaticResource SummaryAccent}, Dark={StaticResource SummaryAccentDark}}" />
                             </VerticalStackLayout>

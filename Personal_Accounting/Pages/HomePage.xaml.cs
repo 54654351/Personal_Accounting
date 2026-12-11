@@ -61,7 +61,7 @@ public partial class HomePage : ContentPage
             }
             catch (Exception ex)
             {
-                await DisplayAlert("加载失败", ex.Message, "好");
+                await UiFeedback.AlertAsync(this, "加载失败", ex.Message);
             }
         });
     }

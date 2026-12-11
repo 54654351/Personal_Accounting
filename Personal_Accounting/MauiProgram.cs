@@ -50,6 +50,7 @@ namespace Personal_Accounting
             builder.Services.AddSingleton<LedgerContext>();
             builder.Services.AddSingleton<QuickRecordParser>();
             builder.Services.AddSingleton<RecurringBillService>();
+            builder.Services.AddSingleton<HomeStatsService>();
             builder.Services.AddSingleton<BackupService>();
             builder.Services.AddSingleton<StartupWorkService>();
 
@@ -78,6 +79,7 @@ namespace Personal_Accounting
             builder.Services.AddTransientWithShellRoute<SmartKeywordListPage, SmartKeywordListPageModel>("keywords");
             builder.Services.AddTransientWithShellRoute<SmartKeywordEditPage, SmartKeywordEditPageModel>("keywordedit");
             builder.Services.AddTransientWithShellRoute<BudgetPage, BudgetPageModel>("budget");
+            builder.Services.AddTransientWithShellRoute<DataSettingsPage, DataSettingsPageModel>("datasettings");
             builder.Services.AddTransientWithShellRoute<PlaceholderPage, PlaceholderPageModel>("placeholder");
             builder.Services.AddTransientWithShellRoute<AboutPage, AboutPageModel>("about");
             builder.Services.AddTransientWithShellRoute<ImportExportPage, ImportExportPageModel>("importexport");

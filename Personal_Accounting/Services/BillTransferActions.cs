@@ -1,4 +1,3 @@
-using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Maui.Storage;
 
 namespace Personal_Accounting.Services;
@@ -48,14 +47,14 @@ public static class BillTransferActions
             var result = await FileSaver.Default.SaveAsync(fileName, ms, CancellationToken.None);
             if (result.IsSuccessful)
             {
-                await Toast.Make($"已保存：{result.FilePath}").Show();
+                await UiFeedback.ToastAsync($"已保存：{result.FilePath}");
                 return true;
             }
 
             // 用户主动取消保存对话框时静默返回
             if (result.Exception is OperationCanceledException) return false;
             if (!string.IsNullOrEmpty(result.Exception?.Message))
-                await Toast.Make($"保存失败：{result.Exception.Message}").Show();
+                await UiFeedback.ToastAsync($"保存失败：{result.Exception.Message}");
             return false;
         }
         catch (OperationCanceledException)
@@ -64,20 +63,37 @@ public static class BillTransferActions
         }
         catch (Exception ex)
         {
-            await Toast.Make($"保存失败：{ex.Message}").Show();
+            await UiFeedback.ToastAsync($"保存失败：{ex.Message}");
             return false;
         }
     }
 
-    /// <summary>分享文件（可发送到邮箱、微信等）</summary>
+    /// <summary>
+    /// 分享文件（可发送到邮箱、微信等）。
+    /// 未打包的 Windows 桌面应用可能没有系统分享面板，此时退回「另存为」，避免导出功能直接失败。
+    /// </summary>
+    public static async Task ShareAsync(string fileName, string filePath, string title = "分享文件")
+    {
+        try
+        {
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = title,
+                File = new ShareFile(filePath),
+            });
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.Log("系统分享不可用，改为另存为。", ex);
+            await SaveAsync(fileName, await File.ReadAllBytesAsync(filePath));
+        }
+    }
+
+    /// <summary>把内存中的文件写到缓存后分享</summary>
     public static async Task ShareFileAsync(string fileName, byte[] bytes)
     {
         var path = Path.Combine(FileSystem.CacheDirectory, fileName);
         await File.WriteAllBytesAsync(path, bytes);
-        await Share.Default.RequestAsync(new ShareFileRequest
-        {
-            Title = "导出账单",
-            File = new ShareFile(path),
-        });
+        await ShareAsync(fileName, path, "导出账单");
     }
 }

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Personal_Accounting.Models;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting.PageModels;
 
@@ -363,7 +364,7 @@ public partial class RecurringEditPageModel : ObservableObject, IQueryAttributab
     [RelayCommand]
     private async Task AttachmentAsync()
     {
-        await CommunityToolkit.Maui.Alerts.Toast.Make("附件功能尚未开放").Show();
+        await UiFeedback.ToastAsync("附件功能尚未开放");
     }
 
     [RelayCommand]
