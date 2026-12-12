@@ -115,7 +115,12 @@ public partial class StatsPageModel : ObservableObject
         _ = RequestReloadAsync();
     }
 
-    partial void OnRollupChanged(bool value) => _ = RequestReloadAsync();
+    partial void OnRollupChanged(bool value)
+    {
+        // 大类模式不做 1% 过滤（一级分类数量有限）；切到「全部」时默认开启过滤，用户可自行取消
+        FilterSmallCategories = !value;
+        _ = RequestReloadAsync();
+    }
 
     partial void OnWeekModeChanged(bool value) => _ = RequestReloadAsync();
 
@@ -400,39 +405,85 @@ public partial class StatsPageModel : ObservableObject
 
     private async Task BuildCategoryAsync(long ledgerId, DateTime start, DateTime end)
     {
-        var list = await _transactions.GetCategoryTotalsAsync(ledgerId, start, end, TxType.Expense, Rollup);
-        CategoryList.Clear();
         DonutSegments.Clear();
+        CategoryList.Clear();
 
-        foreach (var item in list.Take(8))
-            CategoryList.Add(item);
-
-        var total = list.Sum(x => x.Amount);
-        foreach (var item in list.Take(7))
+        if (Rollup)
         {
-            DonutSegments.Add(new DonutSegment
+            // 大类：圆环与列表都显示全部一级分类，不截断、不聚合「其他」、不做 1% 过滤
+            var list = await _transactions.GetCategoryTotalsAsync(ledgerId, start, end, TxType.Expense, true);
+            foreach (var item in list)
             {
-                Label = item.Name,
-                Value = item.Amount,
-                Color = string.IsNullOrEmpty(item.Color) ? "#67B39F" : item.Color,
-                Percent = total > 0 ? item.Amount * 100.0 / total : 0,
-            });
+                CategoryList.Add(item);
+                DonutSegments.Add(ToSegment(item));
+            }
         }
-
-        var other = list.Skip(7).Sum(x => x.Amount);
-        if (other > 0)
+        else
         {
-            DonutSegments.Add(new DonutSegment
+            // 全部：圆环显示所有二级分类（标签含一级前缀）；列表按一级分类分组，
+            // 先列一级汇总行，再缩进列其下各二级分类的占比与金额
+            var leaves = await _transactions.GetCategoryTotalsAsync(ledgerId, start, end, TxType.Expense, false);
+            var total = leaves.Sum(x => x.Amount);
+
+            foreach (var leaf in leaves)
+                DonutSegments.Add(ToSegment(leaf));
+
+            var groups = new List<(string Name, long Amount, List<CategoryAmount> Children)>();
+            var index = new Dictionary<string, int>();
+            foreach (var leaf in leaves)
             {
-                Label = "其他",
-                Value = other,
-                Color = "#C5CDC9",
-                Percent = total > 0 ? other * 100.0 / total : 0,
-            });
+                // 直接记在一级分类上的支出：ParentName 为空，自身即分组名
+                var parent = string.IsNullOrEmpty(leaf.ParentName) ? leaf.Name : leaf.ParentName;
+                if (!index.TryGetValue(parent, out var i))
+                {
+                    index[parent] = groups.Count;
+                    groups.Add((parent, 0, new List<CategoryAmount>()));
+                    i = groups.Count - 1;
+                }
+                var g = groups[i];
+                groups[i] = (g.Name, g.Amount + leaf.Amount, g.Children);
+                g.Children.Add(leaf);
+            }
+
+            foreach (var group in groups.OrderByDescending(g => g.Amount))
+            {
+                // 只有一个直属一级分类支出、没有二级拆分时，直接列一行，不重复出汇总头
+                if (group.Children.Count == 1 && string.IsNullOrEmpty(group.Children[0].ParentName))
+                {
+                    CategoryList.Add(group.Children[0]);
+                    continue;
+                }
+
+                CategoryList.Add(new CategoryAmount
+                {
+                    Name = group.Name,
+                    Amount = group.Amount,
+                    Percent = total > 0 ? group.Amount * 100.0 / total : 0,
+                    Color = "#C5CDC9",
+                    IsHeader = true,
+                });
+                foreach (var child in group.Children)
+                {
+                    child.Indent = true;
+                    // 二级行去掉「一级-」前缀，层级关系由缩进表达
+                    if (!string.IsNullOrEmpty(child.ParentName) &&
+                        child.Name.StartsWith(child.ParentName + "-", StringComparison.Ordinal))
+                        child.Name = child.Name[(child.ParentName.Length + 1)..];
+                    CategoryList.Add(child);
+                }
+            }
         }
 
         OnPropertyChanged(nameof(HasCategoryDonut));
     }
+
+    private static DonutSegment ToSegment(CategoryAmount item) => new()
+    {
+        Label = item.Name,
+        Value = item.Amount,
+        Color = string.IsNullOrEmpty(item.Color) ? "#67B39F" : item.Color,
+        Percent = item.Percent,
+    };
 
     private void BuildReport(DateTime start, DateTime end, Dictionary<DateTime, (long Income, long Expense)> daily)
     {

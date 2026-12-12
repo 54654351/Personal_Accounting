@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    xmlns:fonts="clr-namespace:Fonts"
     x:DataType="vm:ManageListPageModel"
     x:Class="Personal_Accounting.Pages.ManageListPage"
     Title="{Binding Title}"
@@ -193,15 +194,22 @@
                                     FontAttributes="Bold"
                                     VerticalTextAlignment="Center"
                                     TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
-                                <ImageButton
+                                <!-- 用字体 Label 替代 ImageButton：每个分类少创建一个 ImageButton + ImageView，
+                                     点击区域仍保持 30x30，功能沿用原排序/更多菜单。 -->
+                                <Label
                                     Grid.Column="3"
-                                    Source="{StaticResource IconDragSmall}"
-                                    Aspect="Center"
+                                    Text="{x:Static fonts:FluentUI.drag_24_regular}"
+                                    FontFamily="FluentUI"
+                                    FontSize="18"
                                     WidthRequest="30"
                                     HeightRequest="30"
-                                    Padding="0"
-                                    BackgroundColor="Transparent"
-                                    Clicked="OnSortClicked" />
+                                    HorizontalTextAlignment="Center"
+                                    VerticalTextAlignment="Center"
+                                    TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}">
+                                    <Label.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnSortTapped" />
+                                    </Label.GestureRecognizers>
+                                </Label>
                             </Grid>
 
                             <!-- 展开后的二级分类网格 -->

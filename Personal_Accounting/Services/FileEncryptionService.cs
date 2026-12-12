@@ -1,28 +1,23 @@
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Maui.Storage;
 
 namespace Personal_Accounting.Services;
 
 /// <summary>
-/// 导出文件与本地备份的口令加密。
-/// 采用 AES-256-CBC + HMAC-SHA256（先加密后校验），密钥由 PBKDF2-SHA256 从口令派生；
-/// 文件头写入固定标识，导入 / 恢复时可自动识别是否为加密文件。
-/// 说明：加密后文件为自定义容器（扩展名追加 .enc），需要在应用内导入 / 恢复时解密。
+/// 导出文件与本地备份的口令加密（加密算法见 <see cref="EncryptionCore"/>）。
+/// 负责口令的保存（SecureStorage，失败回退 Preferences）与文件读写。
+/// 说明：加密后文件为应用自有容器（扩展名追加 .enc），需要在应用内导入 / 恢复时解密。
 /// </summary>
 public static class FileEncryptionService
 {
     /// <summary>加密文件后缀，导出与备份统一追加。</summary>
     public const string Suffix = ".enc";
 
+    /// <summary>加密文件头长度，用于快速探测。</summary>
+    private const int HeaderLength = 8;
+
     private const string SecureKey = "file_encrypt_pwd";
     private const string FallbackKey = "file_encrypt_pwd_b64";
-    private const int SaltSize = 16;
-    private const int IvSize = 16;
-    private const int MacSize = 32;
-    private const int Iterations = 100_000;
-
-    private static readonly byte[] Magic = "PAENC001"u8.ToArray();
 
     private static string? _password;
     private static bool _loaded;
@@ -106,8 +101,7 @@ public static class FileEncryptionService
     }
 
     /// <summary>按文件头判断字节流是否为加密文件。</summary>
-    public static bool IsEncrypted(byte[] data) =>
-        data.Length >= Magic.Length && data.AsSpan(0, Magic.Length).SequenceEqual(Magic);
+    public static bool IsEncrypted(byte[] data) => EncryptionCore.IsEncrypted(data);
 
     public static bool IsEncryptedFile(string path)
     {
@@ -115,9 +109,9 @@ public static class FileEncryptionService
         {
             if (!File.Exists(path)) return path.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase);
             using var stream = File.OpenRead(path);
-            var head = new byte[Magic.Length];
+            var head = new byte[HeaderLength];
             var read = stream.Read(head, 0, head.Length);
-            return read == head.Length && head.AsSpan().SequenceEqual(Magic);
+            return read == head.Length && EncryptionCore.IsEncrypted(head);
         }
         catch
         {
@@ -126,70 +120,16 @@ public static class FileEncryptionService
     }
 
     /// <summary>加密字节流；口令为空时原样返回。</summary>
-    public static byte[] Encrypt(byte[] plain, string? password)
-    {
-        if (string.IsNullOrEmpty(password)) return plain;
-
-        var salt = RandomNumberGenerator.GetBytes(SaltSize);
-        var iv = RandomNumberGenerator.GetBytes(IvSize);
-        var (encKey, macKey) = DeriveKeys(password!, salt);
-
-        byte[] cipher;
-        using (var aes = Aes.Create())
-        {
-            aes.Key = encKey;
-            aes.IV = iv;
-            aes.Mode = CipherMode.CBC;
-            aes.Padding = PaddingMode.PKCS7;
-            using var encryptor = aes.CreateEncryptor();
-            cipher = encryptor.TransformFinalBlock(plain, 0, plain.Length);
-        }
-
-        var body = new byte[Magic.Length + SaltSize + IvSize + cipher.Length];
-        Buffer.BlockCopy(Magic, 0, body, 0, Magic.Length);
-        Buffer.BlockCopy(salt, 0, body, Magic.Length, SaltSize);
-        Buffer.BlockCopy(iv, 0, body, Magic.Length + SaltSize, IvSize);
-        Buffer.BlockCopy(cipher, 0, body, Magic.Length + SaltSize + IvSize, cipher.Length);
-
-        var mac = HMACSHA256.HashData(macKey, body);
-        var output = new byte[body.Length + MacSize];
-        Buffer.BlockCopy(body, 0, output, 0, body.Length);
-        Buffer.BlockCopy(mac, 0, output, body.Length, MacSize);
-        return output;
-    }
+    public static byte[] Encrypt(byte[] plain, string? password) =>
+        string.IsNullOrEmpty(password) ? plain : EncryptionCore.Encrypt(plain, password!);
 
     /// <summary>解密字节流；失败（口令不对或文件损坏）返回 null。</summary>
     public static byte[]? TryDecrypt(byte[] data, string? password)
     {
-        if (string.IsNullOrEmpty(password) || !IsEncrypted(data)) return null;
-
-        try
-        {
-            var bodyLength = data.Length - MacSize;
-            if (bodyLength <= Magic.Length + SaltSize + IvSize) return null;
-
-            var salt = data.AsSpan(Magic.Length, SaltSize).ToArray();
-            var iv = data.AsSpan(Magic.Length + SaltSize, IvSize).ToArray();
-            var (encKey, macKey) = DeriveKeys(password!, salt);
-
-            var expected = HMACSHA256.HashData(macKey, data.AsSpan(0, bodyLength).ToArray());
-            if (!CryptographicOperations.FixedTimeEquals(expected, data.AsSpan(bodyLength, MacSize)))
-                return null;
-
-            var cipherLength = bodyLength - Magic.Length - SaltSize - IvSize;
-            using var aes = Aes.Create();
-            aes.Key = encKey;
-            aes.IV = iv;
-            aes.Mode = CipherMode.CBC;
-            aes.Padding = PaddingMode.PKCS7;
-            using var decryptor = aes.CreateDecryptor();
-            return decryptor.TransformFinalBlock(data, bodyLength - cipherLength, cipherLength);
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.Log("解密文件失败。", ex);
-            return null;
-        }
+        var plain = EncryptionCore.TryDecrypt(data, password ?? "");
+        if (plain == null && IsEncrypted(data))
+            AppDiagnostics.Log("解密文件失败：密码错误或文件已损坏。");
+        return plain;
     }
 
     /// <summary>解密文件到缓存临时文件；密码错误或文件损坏返回 null。</summary>
@@ -239,11 +179,4 @@ public static class FileEncryptionService
         fileName.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)
             ? fileName[..^Suffix.Length]
             : fileName;
-
-    private static (byte[] EncKey, byte[] MacKey) DeriveKeys(string password, byte[] salt)
-    {
-        var material = Rfc2898DeriveBytes.Pbkdf2(
-            Encoding.UTF8.GetBytes(password), salt, Iterations, HashAlgorithmName.SHA256, 64);
-        return (material[..32], material[32..]);
-    }
 }

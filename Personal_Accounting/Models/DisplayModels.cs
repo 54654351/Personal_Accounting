@@ -65,6 +65,13 @@ public class CategoryAmount
     public long Amount { get; set; }
     public double Percent { get; set; }
 
+    /// <summary>非汇总查询时所属一级分类名（二级分类行用）</summary>
+    public string ParentName { get; set; } = "";
+    /// <summary>「全部」模式列表中的一级分类汇总行</summary>
+    public bool IsHeader { get; set; }
+    /// <summary>列表中的二级分类行：缩进显示</summary>
+    public bool Indent { get; set; }
+
     public string AmountText => Money.Format(Amount);
     public string PercentText => Percent.ToString("0.0") + "%";
     public Microsoft.Maui.Graphics.Color ColorValue =>

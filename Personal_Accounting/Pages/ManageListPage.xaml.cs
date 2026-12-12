@@ -78,7 +78,8 @@ public partial class ManageListPage : ContentPage
         UpdateTabStyle();
     }
 
-    private async void OnBack(object? sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+    private async void OnBack(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync("..", animate: false);
 
     // ---- 分类卡片 ----
 
@@ -103,11 +104,15 @@ public partial class ManageListPage : ContentPage
             await _model.EditCategoryAsync(child.Id);
     }
 
-    /// <summary>拖动手柄：排序与更多操作</summary>
-    private async void OnSortClicked(object? sender, EventArgs e)
+    /// <summary>拖动手柄：排序与更多操作（字体图标 Label 的点击入口）。</summary>
+    private async void OnSortTapped(object? sender, TappedEventArgs e)
     {
         if (ParentOf(sender) is not { } row) return;
+        await ShowSortMenuAsync(row);
+    }
 
+    private async Task ShowSortMenuAsync(CategoryRow row)
+    {
         var choice = await DisplayActionSheet(row.Name, "取消", null,
             "上移", "下移", "编辑分类", "新增二级分类", "删除分类");
 

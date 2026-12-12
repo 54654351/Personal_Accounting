@@ -10,6 +10,20 @@
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
 
+    <ContentPage.Resources>
+        <!-- 可操作条目：大黑字；尚未开放条目：小灰字 -->
+        <Style x:Key="OperableTitle" TargetType="Label" x:DataType="vm:BackupRow">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding IsOperable}" Value="False">
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </ContentPage.Resources>
+
     <Grid RowDefinitions="Auto,*" Padding="16,10,16,14" RowSpacing="12">
         <Grid ColumnDefinitions="36,*">
             <Border Style="{StaticResource IconButton}">
@@ -22,19 +36,25 @@
                    TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
         </Grid>
 
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Groups}" Margin="0,0,0,30">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="vm:BackupGroup">
-                        <Border Style="{StaticResource Card}" Padding="6,8">
+        <CollectionView Grid.Row="1"
+                         ItemsSource="{Binding Groups}"
+                         BackgroundColor="Transparent"
+                         SelectionMode="None">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="30" Color="Transparent" />
+            </CollectionView.Footer>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:BackupGroup">
+                    <Border Style="{StaticResource Card}" Padding="6,8" Margin="0,0,0,12">
                             <VerticalStackLayout Spacing="0">
                                 <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="8,6,8,4" />
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="0">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="vm:BackupRow">
-                                            <Grid ColumnDefinitions="*,Auto" Padding="12,10">
+                                            <Grid ColumnDefinitions="*,Auto" Padding="12,10"
+                                                  IsVisible="{Binding IsVisible}">
                                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                                    <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
+                                                    <Label Text="{Binding Title}" Style="{StaticResource OperableTitle}" />
                                                     <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11"
                                                            IsVisible="{Binding Subtitle, Converter={StaticResource NotEmptyConverter}}" />
                                                 </VerticalStackLayout>
@@ -64,9 +84,8 @@
                                 </VerticalStackLayout>
                             </VerticalStackLayout>
                         </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
-        </ScrollView>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
     </Grid>
 </ContentPage>

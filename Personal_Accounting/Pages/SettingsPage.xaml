@@ -11,6 +11,18 @@
     Shell.TabBarIsVisible="False">
 
     <ContentPage.Resources>
+        <!-- 可操作行：大黑字；不可用说明行：小灰字 -->
+        <Style x:Key="OperableTitle" TargetType="Label" x:DataType="vm:SettingsItem">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding IsOperable}" Value="False">
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- 分组标题：作为卡片上半部分，带上方两个圆角 -->
         <DataTemplate x:Key="SettingsHeaderTemplate" x:DataType="vm:SettingsHeader">
             <Border
@@ -21,6 +33,31 @@
                     <RoundRectangle CornerRadius="20,20,0,0" />
                 </Border.StrokeShape>
                 <Label Text="{Binding Title}" Style="{StaticResource SectionTitle}" Margin="14,12,14,4" />
+            </Border>
+        </DataTemplate>
+
+        <!-- 开关行：只创建 Switch，不再额外创建箭头区的那几个控件 -->
+        <DataTemplate x:Key="SettingsToggleTemplate" x:DataType="vm:SettingsItem">
+            <Border
+                StrokeThickness="0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource CardBg}, Dark={StaticResource CardBgDark}}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="{Binding Corners}" />
+                </Border.StrokeShape>
+
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="12,10">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label Text="{Binding Title}" Style="{StaticResource OperableTitle}" />
+                        <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11"
+                               IsVisible="{Binding Subtitle, Converter={StaticResource NotEmptyConverter}}" />
+                    </VerticalStackLayout>
+
+                    <Switch Grid.Column="1" IsToggled="{Binding BoolValue}"
+                            Toggled="OnToggle" Scale="0.85" HorizontalOptions="End" VerticalOptions="Center" />
+
+                    <BoxView HeightRequest="0.5" Color="{StaticResource Divider}" Grid.ColumnSpan="2"
+                             VerticalOptions="End" Margin="12,0,0,0" IsVisible="{Binding ShowDivider}" />
+                </Grid>
             </Border>
         </DataTemplate>
 
@@ -35,15 +72,12 @@
 
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="12,10">
                     <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                        <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
+                        <Label Text="{Binding Title}" Style="{StaticResource OperableTitle}" />
                         <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11"
                                IsVisible="{Binding Subtitle, Converter={StaticResource NotEmptyConverter}}" />
                     </VerticalStackLayout>
 
-                    <Switch Grid.Column="1" IsToggled="{Binding BoolValue}" IsVisible="{Binding IsToggle}"
-                            Toggled="OnToggle" Scale="0.85" HorizontalOptions="End" VerticalOptions="Center" />
-                    <HorizontalStackLayout Grid.Column="1" IsVisible="{Binding IsToggle, Converter={StaticResource InverseBoolConverter}}"
-                                           Spacing="6" HorizontalOptions="End" VerticalOptions="Center">
+                    <HorizontalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="End" VerticalOptions="Center">
                         <Label Text="{Binding ValueText}" Style="{StaticResource MutedLabel}" FontSize="13"
                                IsVisible="{Binding ValueText, Converter={StaticResource NotEmptyConverter}}" />
                         <Label Style="{StaticResource GlyphLabel}"
@@ -64,6 +98,7 @@
         <vm:SettingsRowTemplateSelector
             x:Key="SettingsRowSelector"
             Header="{StaticResource SettingsHeaderTemplate}"
+            Toggle="{StaticResource SettingsToggleTemplate}"
             Row="{StaticResource SettingsItemTemplate}" />
     </ContentPage.Resources>
 

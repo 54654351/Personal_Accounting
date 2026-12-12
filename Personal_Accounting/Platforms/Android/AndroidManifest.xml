@@ -8,6 +8,9 @@
 		<meta-data android:name="com.huawei.hms.version" android:value="6.11.0.302" />
 	</application>
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<!-- 应用锁：指纹 / 人脸 / 锁屏凭证均由 AndroidX BiometricPrompt 调起系统验证 -->
+	<uses-permission android:name="android.permission.USE_BIOMETRIC" />
+	<uses-permission android:name="android.permission.USE_FINGERPRINT" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

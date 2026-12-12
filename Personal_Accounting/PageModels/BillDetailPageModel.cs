@@ -49,6 +49,11 @@ public partial class BillDetailPageModel : ObservableObject
     [ObservableProperty] private string createdAtText = "";
     [ObservableProperty] private string recordMethod = "手动记账";
 
+    /// <summary>多币种原币金额（如「USD 12.34 ≈ ¥88.85」）；人民币账单为空。</summary>
+    [ObservableProperty] private string originalText = "";
+    public bool HasOriginal => !string.IsNullOrEmpty(OriginalText);
+    partial void OnOriginalTextChanged(string value) => OnPropertyChanged(nameof(HasOriginal));
+
     /// <summary>不计入收支：仍在列表显示，但不进入收支/结余/统计，仍计入预算。</summary>
     [ObservableProperty] private bool excludeFromIncome;
     /// <summary>不计入预算：仍在列表与收支统计显示，但不占用当月预算。</summary>
@@ -96,6 +101,9 @@ public partial class BillDetailPageModel : ObservableObject
 
         var isExpense = tx.Type == TxType.Expense;
         AmountText = Money.FormatSigned(tx.Amount, isExpense);
+        OriginalText = !string.IsNullOrEmpty(tx.Currency) && tx.OriginalAmount > 0 && _settings.ShowExchangeRate
+            ? $"{CurrencyService.FormatOriginal(tx.Currency, tx.OriginalAmount)} ≈ ¥{Money.Format(tx.Amount)}"
+            : "";
         AmountColor = isExpense
             ? Color.FromArgb(AmountColors.Expense(_settings.AmountColorMode))
             : (tx.Type == TxType.Income

@@ -28,20 +28,21 @@ public partial class ProfilePage : ContentPage
 
     private async void OnEditNicknameTapped(object sender, TappedEventArgs e) => await _model.ChangeNicknameAsync();
 
-    /// <summary>九宫格格子：没有配置路由的入口只提示「后续开放」</summary>
+    /// <summary>九宫格格子：未上线入口小灰字显示、不可点击</summary>
     private async void OnTileTapped(object sender, TappedEventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is not ProfileEntry entry) return;
-        var route = string.IsNullOrEmpty(entry.Route) ? "placeholder" : entry.Route;
+        if (!entry.IsOperable) return;
         var param = string.IsNullOrEmpty(entry.Param) ? entry.Title : entry.Param;
         PerfTrace.Tap();
-        await _model.OpenAsync(route, param);
-        PerfTrace.Log($"tile -> {route}/{param} 导航返回");
+        await _model.OpenAsync(entry.Route, param);
+        PerfTrace.Log($"tile -> {entry.Route}/{param} 导航返回");
     }
 
     private async void OnRowTapped(object sender, TappedEventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is not ProfileRow row) return;
+        if (!row.IsOperable) return;
         PerfTrace.Tap();
         await _model.OpenAsync(row.Route, row.Param);
         PerfTrace.Log($"row -> {row.Route} 导航返回");

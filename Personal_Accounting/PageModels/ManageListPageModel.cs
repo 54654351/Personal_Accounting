@@ -155,7 +155,10 @@ public partial class ManageListPageModel : ObservableObject, IQueryAttributable
 
     public async Task LoadAsync()
     {
-        _currentLedgerId = await _ledger.EnsureValidAsync();
+        // 账本 id 直接读 Preferences（内存）；只有首次或账本切换后才查账本表校验有效性。
+        var configuredLedgerId = _settings.CurrentLedgerId;
+        if (_currentLedgerId <= 0 || _currentLedgerId != configuredLedgerId)
+            _currentLedgerId = await _ledger.EnsureValidAsync();
         Title = _mode switch
         {
             "tag" => "标签管理",

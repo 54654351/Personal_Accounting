@@ -178,6 +178,41 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
             : SelectedDate.ToString("M月d日");
     }
 
+    private void ApplyCurrency(CurrencyRate currency)
+    {
+        CurrencyCode = currency.Code;
+        CurrencySymbol = string.IsNullOrEmpty(currency.Symbol) ? "¥" : currency.Symbol;
+        CurrencyUnit = currency.IsBase ? "元" : currency.Code;
+        UpdateConversion();
+    }
+
+    /// <summary>按当前币种与离线汇率显示折算预览；人民币时无需折算，不显示。</summary>
+    private void UpdateConversion()
+    {
+        var currency = CurrencyService.Get(CurrencyCode);
+        if (currency.IsBase || currency.RateToCny <= 0 || !Money.TryParseToCents(AmountText, out var cents))
+        {
+            ConvertedText = "";
+            return;
+        }
+
+        ConvertedText = $"≈ ¥{Money.Format(CurrencyService.ToCnyCents(cents, currency))}";
+    }
+
+    [RelayCommand]
+    private async Task PickCurrencyAsync()
+    {
+        var list = CurrencyService.Enabled.ToList();
+        if (list.Count <= 1) return;
+
+        var options = list.Select(c => $"{c.Display}（1 = {c.RateText} 元）").ToArray();
+        var choice = await Shell.Current.DisplayActionSheet("记账币种", "取消", null, options);
+        if (string.IsNullOrEmpty(choice)) return;
+
+        var index = Array.IndexOf(options, choice);
+        if (index >= 0) ApplyCurrency(list[index]);
+    }
+
     private void RebuildCategories()
     {
         Parents.Clear();
@@ -403,10 +438,24 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     {
         if (IsSaving) return;
 
-        if (!Money.TryParseToCents(AmountText, out var amount))
+        if (!Money.TryParseToCents(AmountText, out var inputAmount))
         {
             await Shell.Current.DisplayAlert("提示", "请输入正确的金额", "好");
             return;
+        }
+
+        // 外币记账：输入金额按原币种，入库金额统一为人民币分，原币金额另存用于展示。
+        var currency = CurrencyService.Get(CurrencyCode);
+        var amount = inputAmount;
+        if (!currency.IsBase)
+        {
+            amount = CurrencyService.ToCnyCents(inputAmount, currency);
+            if (amount <= 0)
+            {
+                await Shell.Current.DisplayAlert("汇率无效",
+                    $"{currency.Code} 的汇率未设置，请先到「更多设置 → 多币种 → 汇率设置」中维护。", "好");
+                return;
+            }
         }
 
         if (SelectedType != TxType.Transfer && _selectedCategoryId == 0)
@@ -432,6 +481,8 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
             tx.LedgerId = ledgerId;
             tx.Type = SelectedType;
             tx.Amount = amount;
+            tx.Currency = currency.IsBase ? "" : currency.Code;
+            tx.OriginalAmount = currency.IsBase ? 0 : inputAmount;
             tx.CategoryId = SelectedType == TxType.Transfer ? 0 : _selectedCategoryId;
             tx.AccountId = _selectedAccountId;
             tx.ToAccountId = SelectedType == TxType.Transfer ? _selectedToAccountId : 0;

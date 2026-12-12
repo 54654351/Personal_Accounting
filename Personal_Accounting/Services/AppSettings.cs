@@ -39,8 +39,35 @@ public class AppSettings
     {
         "light" => AppTheme.Light,
         "dark" => AppTheme.Dark,
+        // 定时切换：浅色时段内为浅色，其余时间为深色
+        "auto" => IsLightTime(DateTime.Now) ? AppTheme.Light : AppTheme.Dark,
         _ => AppTheme.Unspecified,
     };
+
+    /// <summary>浅色时段开始时间 HH:mm（定时主题用）。</summary>
+    public string ThemeLightStart
+    {
+        get => Preferences.Default.Get("theme_light_start", "08:00");
+        set => Preferences.Default.Set("theme_light_start", value);
+    }
+
+    /// <summary>浅色时段结束时间 HH:mm；若开始晚于结束则视为跨午夜。</summary>
+    public string ThemeLightEnd
+    {
+        get => Preferences.Default.Get("theme_light_end", "21:00");
+        set => Preferences.Default.Set("theme_light_end", value);
+    }
+
+    /// <summary>当前时刻是否处于浅色时段。</summary>
+    public bool IsLightTime(DateTime now) => IsLightTime(now, ThemeLightStart, ThemeLightEnd);
+
+    public static bool IsLightTime(DateTime now, string start, string end)
+    {
+        if (!TimeSpan.TryParse(start, out var s) || !TimeSpan.TryParse(end, out var e)) return true;
+        if (s == e) return true; // 两端相同视为全天浅色
+        var t = now.TimeOfDay;
+        return s < e ? t >= s && t < e : t >= s || t < e;
+    }
 
     public void SetTheme(string raw)
     {
@@ -52,6 +79,7 @@ public class AppSettings
     {
         "light" => "浅色",
         "dark" => "深色",
+        "auto" => $"定时 {ThemeLightStart}-{ThemeLightEnd} 浅色",
         _ => "跟随系统"
     };
 
@@ -117,6 +145,14 @@ public class AppSettings
     public DateTime LastAutoBackupAt { get => G("bk_last_auto", DateTime.MinValue); set => S("bk_last_auto", value); }
     /// <summary>按日期定时备份频率：off / daily / weekly / monthly / yearly。</summary>
     public string ScheduleBackupMode { get => G("bk_schedule_mode", "off"); set => S("bk_schedule_mode", value); }
+    /// <summary>每周备份日：周一=1，周日=7。</summary>
+    public int ScheduleBackupWeekDay { get => G("bk_schedule_week_day", 1); set => S("bk_schedule_week_day", value); }
+    /// <summary>每月备份日：1~31；当月没有该日时在月末执行。</summary>
+    public int ScheduleBackupMonthDay { get => G("bk_schedule_month_day", 1); set => S("bk_schedule_month_day", value); }
+    /// <summary>每年备份月份：1~12。</summary>
+    public int ScheduleBackupYearMonth { get => G("bk_schedule_year_month", 1); set => S("bk_schedule_year_month", value); }
+    /// <summary>每年备份日：1~31；指定月份没有该日时在该月月末执行。</summary>
+    public int ScheduleBackupYearDay { get => G("bk_schedule_year_day", 1); set => S("bk_schedule_year_day", value); }
     /// <summary>定时备份保留份数（超过后自动删除最旧的定时备份）。</summary>
     public int ScheduleBackupKeep { get => G("bk_schedule_keep", 10); set => S("bk_schedule_keep", value); }
     public DateTime LastScheduleBackupAt { get => G("bk_schedule_last", DateTime.MinValue); set => S("bk_schedule_last", value); }

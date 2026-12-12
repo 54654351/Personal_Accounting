@@ -11,6 +11,8 @@ public class ProfileEntry
     public string Title { get; set; } = "";
     public string Route { get; set; } = "";
     public string Param { get; set; } = "";
+    /// <summary>未上线入口（无路由）用小灰字显示且不可点击</summary>
+    public bool IsOperable => !string.IsNullOrEmpty(Route);
 }
 
 public partial class ProfileRow : ObservableObject
@@ -26,6 +28,9 @@ public partial class ProfileRow : ObservableObject
     private string subtitle = "";
 
     public bool ShowSubtitle => !string.IsNullOrEmpty(Subtitle);
+
+    /// <summary>placeholder 表示功能未上线：小灰字显示、不可点击</summary>
+    public bool IsOperable => Route is not ("" or "placeholder");
 }
 
 public partial class ProfilePageModel : ObservableObject
@@ -123,34 +128,12 @@ public partial class ProfilePageModel : ObservableObject
         DataRows.Add(new ProfileRow { Icon = "📤", Title = "导入导出", Route = "importexport" });
         DataRows.Add(new ProfileRow { Icon = "📅", Title = "月度预算", Route = "budget" });
 
-        _themeRow = new ProfileRow { Icon = "🎨", Title = "主题外观", Subtitle = ThemeText, Route = "theme" };
+        _themeRow = new ProfileRow { Icon = "🎨", Title = "主题", Subtitle = ThemeText, Route = "theme" };
         OtherRows.Add(_themeRow);
+        OtherRows.Add(new ProfileRow { Icon = "🖌️", Title = "外观", Route = "appearance" });
         OtherRows.Add(new ProfileRow { Icon = "📊", Title = "桌面小部件", Route = "placeholder", Param = "桌面小部件" });
         OtherRows.Add(new ProfileRow { Icon = "📖", Title = "使用手册", Route = "placeholder", Param = "使用手册" });
-        OtherRows.Add(new ProfileRow { Icon = "💌", Title = "邀请好友", Route = "placeholder", Param = "邀请好友" });
-        OtherRows.Add(new ProfileRow { Icon = "💬", Title = "建议与反馈", Route = "placeholder", Param = "建议与反馈" });
-        OtherRows.Add(new ProfileRow { Icon = "⭐", Title = "给应用评分", Route = "placeholder", Param = "给应用评分" });
         OtherRows.Add(new ProfileRow { Icon = "ℹ️", Title = "关于我们", Route = "about" });
-        OtherRows.Add(new ProfileRow
-        {
-            Icon = "📄", Title = "导出诊断日志",
-            Subtitle = "用于反馈崩溃问题",
-            Route = "diagnostics",
-        });
-    }
-
-    private static async Task ExportDiagnosticsAsync()
-    {
-        var log = AppDiagnostics.ReadLog();
-        if (string.IsNullOrWhiteSpace(log))
-        {
-            await Shell.Current.DisplayAlert("诊断日志", "暂无日志内容。", "好");
-            return;
-        }
-
-        var path = Path.Combine(FileSystem.CacheDirectory, $"diagnostics_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
-        File.WriteAllText(path, log);
-        await BillTransferActions.ShareAsync(Path.GetFileName(path), path, "诊断日志");
     }
 
     public async Task ChangeNicknameAsync()
@@ -163,7 +146,8 @@ public partial class ProfilePageModel : ObservableObject
 
     public async Task PickThemeAsync()
     {
-        var choice = await Shell.Current.DisplayActionSheet("主题外观", "取消", null, "跟随系统", "浅色", "深色");
+        var choice = await Shell.Current.DisplayActionSheet(
+            $"主题（当前：{_settings.ThemeDisplay}）", "取消", null, "跟随系统", "浅色", "深色", "定时切换");
         switch (choice)
         {
             case "浅色":
@@ -174,6 +158,24 @@ public partial class ProfilePageModel : ObservableObject
                 break;
             case "跟随系统":
                 _settings.SetTheme("system");
+                break;
+            case "定时切换":
+                var start = await Shell.Current.DisplayPromptAsync("浅色时段开始",
+                    "几点开始使用浅色主题（格式 HH:mm，例如 08:00）", "下一步", "取消",
+                    initialValue: _settings.ThemeLightStart);
+                if (start == null) return;
+                var end = await Shell.Current.DisplayPromptAsync("浅色时段结束",
+                    "几点切换为深色主题（格式 HH:mm，例如 21:00）", "保存", "取消",
+                    initialValue: _settings.ThemeLightEnd);
+                if (end == null) return;
+                if (!TimeSpan.TryParse(start.Trim(), out var s) || !TimeSpan.TryParse(end.Trim(), out var e))
+                {
+                    await Shell.Current.DisplayAlert("时间格式有误", "请按 HH:mm 填写，例如 08:00。", "好");
+                    return;
+                }
+                _settings.ThemeLightStart = s.ToString(@"hh\:mm");
+                _settings.ThemeLightEnd = e.ToString(@"hh\:mm");
+                _settings.SetTheme("auto");
                 break;
             default:
                 return;
@@ -199,7 +201,8 @@ public partial class ProfilePageModel : ObservableObject
                 await Shell.Current.GoToAsync("importexport");
                 break;
             case "manage":
-                await Shell.Current.GoToAsync($"manage?mode={param}");
+                // 重列表页关闭转场动画：避免滑动动画与首帧控件创建/布局同时占用 UI 线程。
+                await Shell.Current.GoToAsync($"manage?mode={param}", animate: false);
                 break;
             case "keywords":
                 await Shell.Current.GoToAsync("keywords");
@@ -208,16 +211,13 @@ public partial class ProfilePageModel : ObservableObject
                 await Shell.Current.GoToAsync("recurring");
                 break;
             case "settings":
-                await Shell.Current.GoToAsync("settings");
+                await Shell.Current.GoToAsync("settings", animate: false);
                 break;
             case "backup":
-                await Shell.Current.GoToAsync("backup");
+                await Shell.Current.GoToAsync("backup", animate: false);
                 break;
-            case "diagnostics":
-                await ExportDiagnosticsAsync();
-                break;
-            case "placeholder" when !string.IsNullOrEmpty(param):
-                await Shell.Current.GoToAsync($"placeholder?title={Uri.EscapeDataString(param)}&desc={Uri.EscapeDataString("这个功能会在后续版本上线，敬请期待。")}");
+            case "appearance":
+                await Shell.Current.GoToAsync("appearance", animate: false);
                 break;
         }
     }

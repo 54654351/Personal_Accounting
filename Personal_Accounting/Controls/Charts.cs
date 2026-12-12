@@ -393,8 +393,20 @@ public class DonutChartView : GraphicsView, IDrawable
     {
         if (!AllowRotation || Width <= 0 || Height <= 0 || e.Touches.Length == 0) return;
 
+        // 只有手指落在圆环上或环内才允许旋转；环外不拦截触摸，列表照常滚动。
+        var touch = e.Touches[0];
+        var cx = (float)Width / 2f;
+        var cy = (float)Height / 2f + (ShowLabels ? 8f : 0f);
+        var radius = ShowLabels
+            ? Math.Min((float)Width * 0.185f, (float)Height * 0.28f)
+            : Math.Min((float)Width * 0.30f, (float)Height * 0.38f);
+        var outerEdge = radius + radius * 0.52f * 0.28f;
+        var dx = touch.X - cx;
+        var dy = touch.Y - cy;
+        if (dx * dx + dy * dy > outerEdge * outerEdge) return;
+
         SetParentIntercept(true);
-        _lastTouchAngle = GetTouchAngle(e.Touches[0]);
+        _lastTouchAngle = GetTouchAngle(touch);
     }
 
     private void OnDragInteraction(object? sender, TouchEventArgs e)
@@ -545,7 +557,8 @@ public class DonutChartView : GraphicsView, IDrawable
         }
 
         const float labelFont = 8.5f;
-        const float blockGap = 15f;
+        // 行间距 0：分类很多时允许标签紧贴甚至重叠（参考同类记账 App 的支出占比图）
+        const float blockGap = 0f;
         var rightSlots = slots.Where(s => s.Right).ToList();
         var leftSlots = slots.Where(s => !s.Right).ToList();
         Spread(rightSlots, rect.Top + 12, rect.Bottom - 12, blockGap);
@@ -563,15 +576,9 @@ public class DonutChartView : GraphicsView, IDrawable
             canvas.DrawLine(slot.RingX, slot.RingY, slot.ElbowX, slot.FinalY);
             canvas.DrawLine(slot.ElbowX, slot.FinalY, lineEndX, slot.FinalY);
 
-            // 单行「名称 数值」：右侧文字起点、左侧文字终点紧贴水平线末端
-            var available = slot.Right
-                ? rect.Right - 2 - (lineEndX + 2)
-                : (lineEndX - 2) - (rect.Left + 2);
-            if (available <= 8) continue;
-
+            // 单行「名称 数值」：名称不截断，宁可超出卡片也不省略
             var valueWidth = Measure(slot.Value, labelFont);
-            var nameWidth = Math.Max(available - valueWidth - labelFont * 0.5f, labelFont * 1.5f);
-            var text = Fit(slot.Name, labelFont, nameWidth) + " " + slot.Value;
+            var text = slot.Name + " " + slot.Value;
             var textWidth = Measure(text, labelFont);
             var textX = slot.Right ? lineEndX + 2 : lineEndX - 2 - textWidth;
 
@@ -688,24 +695,6 @@ public class DonutChartView : GraphicsView, IDrawable
         return width;
     }
 
-    /// <summary>按估算宽度截断并加省略号</summary>
-    private static string Fit(string text, float fontSize, float maxWidth)
-    {
-        if (Measure(text, fontSize) <= maxWidth) return text;
-
-        var result = new StringBuilder();
-        var width = 0f;
-        var ellipsisWidth = fontSize;
-        foreach (var ch in text)
-        {
-            var charWidth = CharWidth(ch, fontSize);
-            if (width + charWidth + ellipsisWidth > maxWidth) break;
-            result.Append(ch);
-            width += charWidth;
-        }
-
-        return result.Append('…').ToString();
-    }
 }
 
 /// <summary>卡片右上角的装饰性植物插画</summary>

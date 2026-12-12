@@ -23,6 +23,10 @@ namespace Personal_Accounting
             ProfileTab.ContentTemplate = LazyPage("Profile", () => services.GetRequiredService<ProfilePage>());
 
             ApplyNavText(services.GetRequiredService<AppSettings>().ShowNavText);
+
+            // 外观（背景色/壁纸）应用到每个新出现的页面，保证导航栈里的页都有当前外观。
+            Navigated += (_, _) => AppearanceService.ApplyAll();
+
             StartupTrace.Mark("AppShell: ctor done");
         }
 

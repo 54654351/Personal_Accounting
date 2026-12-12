@@ -93,6 +93,13 @@
                         </Grid>
                         <BoxView Style="{StaticResource DividerBox}" Margin="12,0" />
 
+                        <!-- 原币金额（多币种账单，仅在「显示折算金额」开启时出现） -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="12,14" IsVisible="{Binding HasOriginal}">
+                            <Label Text="原币金额" Style="{StaticResource RowLabel}" />
+                            <Label Grid.Column="1" Text="{Binding OriginalText}" Style="{StaticResource RowLabel}" HorizontalTextAlignment="End" />
+                        </Grid>
+                        <BoxView Style="{StaticResource DividerBox}" Margin="12,0" IsVisible="{Binding HasOriginal}" />
+
                         <!-- 备注 -->
                         <Grid ColumnDefinitions="*,Auto" Padding="12,14">
                             <Label Text="备注" Style="{StaticResource RowLabel}" />

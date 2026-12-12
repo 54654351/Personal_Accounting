@@ -89,6 +89,8 @@ public class BackupService
     private readonly AppDatabase _db;
     private readonly AppSettings _settings;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    /// <summary>串行化定时任务的“检查到期 → 备份 → 写入上次执行时间”，防止启动与切后台并发重复备份。</summary>
+    private readonly SemaphoreSlim _scheduleGate = new(1, 1);
 
     public BackupService(AppDatabase db, AppSettings settings)
     {
@@ -266,22 +268,38 @@ public class BackupService
     /// <summary>按日期频率执行定时备份；到期才真正生成文件。</summary>
     public async Task<string?> RunScheduledBackupIfDueAsync()
     {
-        var mode = _settings.ScheduleBackupMode;
-        if (mode is "off" or "") return null;
-        if (!BackupSchedule.IsDue(mode, _settings.LastScheduleBackupAt, DateTime.Now)) return null;
-
+        await _scheduleGate.WaitAsync();
         try
         {
-            var name = await BackupWithPrefixAsync("sherry_backup_schedule_");
-            _settings.LastScheduleBackupAt = DateTime.Now;
-            await TrimAsync("sherry_backup_schedule_", _settings.ScheduleBackupKeep);
-            AppDiagnostics.Log($"定时备份完成：{name}（{mode}）");
-            return name;
+            var mode = _settings.ScheduleBackupMode;
+            if (mode is "off" or "") return null;
+            var now = DateTime.Now;
+            if (!BackupSchedule.IsDue(
+                    mode,
+                    _settings.LastScheduleBackupAt,
+                    now,
+                    _settings.ScheduleBackupWeekDay,
+                    _settings.ScheduleBackupMonthDay,
+                    _settings.ScheduleBackupYearMonth,
+                    _settings.ScheduleBackupYearDay)) return null;
+
+            try
+            {
+                var name = await BackupWithPrefixAsync("sherry_backup_schedule_");
+                _settings.LastScheduleBackupAt = DateTime.Now;
+                await TrimAsync("sherry_backup_schedule_", _settings.ScheduleBackupKeep);
+                AppDiagnostics.Log($"定时备份完成：{name}（{mode}）");
+                return name;
+            }
+            catch (Exception ex)
+            {
+                AppDiagnostics.Log("定时备份失败。", ex);
+                return null;
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            AppDiagnostics.Log("定时备份失败。", ex);
-            return null;
+            _scheduleGate.Release();
         }
     }
 

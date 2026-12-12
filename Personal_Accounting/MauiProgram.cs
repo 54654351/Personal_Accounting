@@ -53,6 +53,12 @@ namespace Personal_Accounting
             builder.Services.AddSingleton<HomeStatsService>();
             builder.Services.AddSingleton<BackupService>();
             builder.Services.AddSingleton<StartupWorkService>();
+            builder.Services.AddSingleton<AppLockGuard>();
+#if ANDROID
+            builder.Services.AddSingleton<IAppLockService, AndroidAppLockService>();
+#elif WINDOWS
+            builder.Services.AddSingleton<IAppLockService, WindowsAppLockService>();
+#endif
 
             // 页面模型
             builder.Services.AddSingleton<HomePageModel>();
@@ -97,6 +103,13 @@ namespace Personal_Accounting
             builder.Services.AddTransient<SettingsPage>();
             builder.Services.AddTransient<SettingsPageModel>();
 
+            // 应用锁页每次加锁新建，避免保留上一次验证状态。
+            builder.Services.AddTransient<AppLockPage>();
+            builder.Services.AddTransient<AppLockPageModel>();
+
+            // 外观页无 PageModel，直接走 DI 解析。
+            builder.Services.AddTransient<AppearancePage>();
+
             builder.Services.AddSingleton<AppShell>();
 
             var app = builder.Build();
@@ -104,6 +117,7 @@ namespace Personal_Accounting
 
             Routing.RegisterRoute("manage", new CachedRouteFactory<ManageListPage>(app.Services));
             Routing.RegisterRoute("settings", new CachedRouteFactory<SettingsPage>(app.Services));
+            Routing.RegisterRoute("appearance", typeof(AppearancePage));
 
             // 数据库建表 / 列迁移 / 首次播种放到后台线程，与首屏 XAML 构建并行。
             // 首页 LoadAsync 会 await 同一个 EnsureInitializedAsync，内部 SemaphoreSlim 幂等保护，不会重复执行。

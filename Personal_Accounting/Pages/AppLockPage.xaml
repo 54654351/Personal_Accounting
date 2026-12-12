@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Personal_Accounting.Pages.AppLockPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fonts="clr-namespace:Fonts"
+    xmlns:vm="clr-namespace:Personal_Accounting.PageModels"
+    x:DataType="vm:AppLockPageModel"
+    BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="*,Auto" Padding="28,48,28,36">
+
+        <VerticalStackLayout Grid.Row="0" VerticalOptions="Center" Spacing="14" HorizontalOptions="Center">
+            <Border WidthRequest="88" HeightRequest="88" StrokeThickness="0" HorizontalOptions="Center"
+                    BackgroundColor="{AppThemeBinding Light=#E3F2ED, Dark=#1E3A33}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="26" />
+                </Border.StrokeShape>
+                <Label Style="{StaticResource GlyphLabel}"
+                       Text="{x:Static fonts:FluentUI.lock_closed_24_regular}"
+                       FontSize="38" TextColor="{StaticResource Primary}"
+                       HorizontalOptions="Center" VerticalOptions="Center" />
+            </Border>
+
+            <Label Text="周家记账" FontSize="24" FontAttributes="Bold" HorizontalOptions="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Label Text="{Binding StatusText}" FontSize="15" HorizontalOptions="Center" Margin="0,10,0,0"
+                   TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Label Text="{Binding DetailText}" Style="{StaticResource MutedLabel}" FontSize="12"
+                   HorizontalTextAlignment="Center" HorizontalOptions="Center" />
+
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
+                               Color="{StaticResource Primary}" Margin="0,8,0,0" />
+        </VerticalStackLayout>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="10">
+            <Button Text="验证身份并进入" Style="{StaticResource PrimaryButton}"
+                    Command="{Binding UnlockCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}" />
+            <Label Text="验证由操作系统完成，应用不会获取或保存你的生物特征。"
+                   Style="{StaticResource MutedLabel}" FontSize="11" HorizontalTextAlignment="Center" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

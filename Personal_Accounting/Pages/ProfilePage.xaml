@@ -10,6 +10,31 @@
     BackgroundColor="{AppThemeBinding Light={StaticResource AppBg}, Dark={StaticResource AppBgDark}}"
     Shell.NavBarIsVisible="False">
 
+    <ContentPage.Resources>
+        <!-- 可操作条目：大黑字（深色主题大白字）；不可操作条目：小灰字 -->
+        <Style x:Key="OperableTitle" TargetType="Label" x:DataType="vm:ProfileRow">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding IsOperable}" Value="False">
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TileTitle" TargetType="Label" x:DataType="vm:ProfileEntry">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="HorizontalTextAlignment" Value="Center" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding IsOperable}" Value="False">
+                    <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+                    <Setter Property="Opacity" Value="0.75" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </ContentPage.Resources>
+
     <ScrollView>
         <VerticalStackLayout Padding="16,12,16,100" Spacing="12">
 
@@ -70,8 +95,7 @@
                                         </Border.StrokeShape>
                                         <Label Text="{Binding Icon}" FontSize="19" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Label Text="{Binding Title}" FontSize="11" HorizontalTextAlignment="Center"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                    <Label Text="{Binding Title}" Style="{StaticResource TileTitle}" />
                                 </VerticalStackLayout>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
@@ -93,11 +117,11 @@
                                     </Grid.GestureRecognizers>
                                     <Label Text="{Binding Icon}" FontSize="16" VerticalTextAlignment="Center" />
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                        <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
+                                        <Label Text="{Binding Title}" Style="{StaticResource OperableTitle}" />
                                         <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11" IsVisible="{Binding ShowSubtitle}" />
                                     </VerticalStackLayout>
                                     <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
-                                           FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                           FontSize="12" TextColor="{StaticResource TextSecondary}" IsVisible="{Binding IsOperable}" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
@@ -119,11 +143,11 @@
                                     </Grid.GestureRecognizers>
                                     <Label Text="{Binding Icon}" FontSize="16" VerticalTextAlignment="Center" />
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                        <Label Text="{Binding Title}" Style="{StaticResource RowLabel}" />
+                                        <Label Text="{Binding Title}" Style="{StaticResource OperableTitle}" />
                                         <Label Text="{Binding Subtitle}" Style="{StaticResource MutedLabel}" FontSize="11" IsVisible="{Binding ShowSubtitle}" />
                                     </VerticalStackLayout>
                                     <Label Grid.Column="2" Style="{StaticResource GlyphLabel}" Text="{x:Static fonts:FluentUI.chevron_right_24_regular}"
-                                           FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                           FontSize="12" TextColor="{StaticResource TextSecondary}" IsVisible="{Binding IsOperable}" />
                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>

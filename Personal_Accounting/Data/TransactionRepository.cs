@@ -327,7 +327,8 @@ public class TransactionRepository
               SELECT c.Id,
                      CASE WHEN COALESCE(c.ParentId,0) > 0 AND pc.Name IS NOT NULL
                           THEN pc.Name || '-' || c.Name ELSE c.Name END AS Name,
-                     c.Icon, c.Color, SUM(t.Amount) AS Total
+                     c.Icon, c.Color, SUM(t.Amount) AS Total,
+                     COALESCE(pc.Name, '') AS Parent
               FROM TxRecord t
               JOIN Category c ON c.Id = t.CategoryId
               LEFT JOIN Category pc ON pc.Id = c.ParentId
@@ -343,6 +344,7 @@ public class TransactionRepository
             Icon = r.GetStringOrEmpty(2),
             Color = r.GetStringOrEmpty(3),
             Amount = r.GetInt64(4),
+            ParentName = r.GetStringOrEmpty(5),
         }, ("@l", ledgerId), ("@type", (int)type), ("@s", start.ToDbDate()), ("@e", endExclusive.ToDbDate()));
 
         var total = list.Sum(x => x.Amount);

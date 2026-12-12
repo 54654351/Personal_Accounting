@@ -11,12 +11,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 软件当前版本 | **[1.9.0]** |
-| 日期时间 | 2026-12-11 |
-| 本批次一句话 | 首页汇总卡四个位置的数据项可自定义（数据设置页：首行三个 + 次行一个，26 个指标任选），点卡片即可进入编辑 |
+| 软件当前版本 | **[1.14.0]** |
+| 日期时间 | 2026-12-12 |
+| 本批次一句话 | 优化「我的 → 更多设置」打开卡顿：列表整体替换只发一次通知，行模板按开关/点击拆分，去掉每行冗余控件 |
 | 提交锚点 | 本次改动**未提交**；上一锚点 `158b16d`（1.4.2） |
-| 工作区状态 | 1.7.0~1.7.4 未提交改动 + 1.8.0 + 本批 1.9.0，一并待提交 |
-| 验证状态 | `dotnet test` **21/21**；Windows **0 警告 0 错误** |
+| 工作区状态 | 1.7.0~1.14.0 未提交改动，一并待提交 |
+| 验证状态 | `dotnet test` **62/62**；Windows **0 警告 0 错误**；Android Debug **0 警告 0 错误**；已保留数据安装荣耀 PGT-AN00 并启动无 FATAL |
 | 回滚底线 | `158b16d`（可整体退回 1.4.2） |
 
 ---
@@ -973,4 +973,262 @@ git stash push -u -m "WIP: 描述"
 - 代码：删除上述新增文件，还原列出的修改文件，版本号回 `1.9.2 / 10902`。
 - 数据：无 schema 变更；Preferences 新键残留不影响旧版本；已生成的 `.db` / `.zip` 文件保留，可手动删除。
 - 若只需关闭新行为：把「退出时提示」关闭即恢复一次返回桌面；「按日期自动备份」设为关闭；「恢复默认文件夹」可退出 SAF 自定义目录。
+
+---
+
+## [1.11.0] - 2026-12-12 — 文件加密密码 / 离线多币种 / 导出自定义时间范围（未提交）
+
+软件当前版本：[1.11.0] - 日期时间：2026-12-12
+
+### 背景 / 需求
+1. 我的 → 更多设置 → 安全设置，新增一行密码设置，让导出与备份的三种格式文件都用该密码加密。
+2. 更多设置里的「多币种」「分类」按描述真正实现，不做假开关。
+3. 账单导出支持用户自定义时间范围。
+
+已确认的两个设计口径：
+- 多币种采用**离线手动维护汇率**（不联网），记账时按手动汇率折算人民币入库。
+- 加密采用**各格式统一口令加密**：Excel / CSV / ZIP / 备份数据库都用同一密码加密为 `.enc` 容器。
+  ⚠️ NPOI 2.7.2 不支持 xlsx「文件打开密码」（只有工作表/工作簿写保护），因此 Excel 也走同一口令容器，而不是 Excel 原生打开密码；加密文件需要在本应用导入/恢复时解密。
+
+### 新增了什么内容？
+1. **文件加密密码**（需求 1）
+   - 新增 `Services/EncryptionCore.cs`（无平台依赖、可单元测试）+ `Services/FileEncryptionService.cs`：AES-256-CBC + HMAC-SHA256（先加密后校验），PBKDF2-SHA256（10 万次）从口令派生密钥，文件头写 `PAENC001` 标识，导入/恢复可自动识别。
+   - 口令存 `SecureStorage`，不可用时回退 `Preferences`（Base64）；`AppSettings.FilePasswordSet` 只存「是否已设置」供设置页同步展示。
+   - 更多设置 → 安全设置新增「文件加密密码」行：设置 / 修改（两次输入校验，至少 6 位）/ 清除；已设置显示「已设置」。
+   - 导出（Excel / CSV / ZIP）在保存/分享前统一加密，文件名追加 `.enc`，导出页显示加密提示；备份 `BackupCoreAsync` 在提交前加密，文件名 `sherry_backup_*.db.enc`。
+   - 导入与恢复：`BillImportPageModel` / `BackupService.RestoreAsync` 检测加密文件，先用已保存密码解密，失败再弹窗输入密码；备份列表同时列出 `.db` 与 `.db.enc`（物理目录 + SAF）。
+2. **离线多币种**（需求 2）
+   - 新增 `Services/CurrencyService.cs`：内置 CNY/USD/HKD/JPY/EUR/GBP/KRW/AUD，汇率手工维护（1 外币 = X 元），保存为 Preferences 简单分隔文本（不联网、不依赖 JSON 序列化）。
+   - 更多设置 → 多币种改为「汇率设置（离线）」入口 + 「显示折算金额」开关（替换原「显示汇率显示」说明行）：可修改汇率、启用/停用币种、添加自定义币种、恢复默认汇率。
+   - 记账页：启用两种以上币种时金额旁出现币种按钮，可切换币种；输入金额按原币种，保存时按汇率折算成人民币分入库，外币时显示 `≈ ¥xx` 预览。
+   - 账单详情新增「原币金额」行（`USD 12.34 ≈ ¥88.85`），受「显示折算金额」开关控制。
+   - 账单导出「多币种」列写入原币信息（`USD 12.34`）。
+   - 数据库：`TxRecord` 新增 `Currency TEXT NOT NULL DEFAULT ''`、`OriginalAmount INTEGER NOT NULL DEFAULT 0`（`EnsureColumnAsync` 旧库自动补列）；`Amount` 始终是人民币分。
+3. **导出自定义时间范围**（需求 3）
+   - 日期范围新增「自定义」，选择后导出页出现「开始日期 / 结束日期」两个 `DatePicker`；结束早于开始时拦截并提示，实际区间两边都含当天。
+   - 条数统计、实际导出共用 `GetRange()`，自定义区间改动会即时刷新「共 N 条账单数据」。
+4. **分类功能**：核对确认「分类精简」（`CategoryCompact` → 记账页只显示一级分类）与「时间排序」（`CategorySort` → 分类管理排序）此前已真实生效，本版无需改逻辑。
+
+### 影响范围
+- 新增：`Services/EncryptionCore.cs`（无平台依赖的加密核心）、`Services/FileEncryptionService.cs`、`Services/CurrencyService.cs`、`Tests/.../EncryptionCoreTests.cs`。
+- 修改：`Services/AppSettings.cs`、`Services/BackupService.cs`、`Services/BillFileService.cs`、`Data/AppDatabase.cs`、`Data/TransactionRepository.cs`、`Models/Entities.cs`、`PageModels/SettingsPageModel.cs`、`PageModels/BillExportPageModel.cs`、`PageModels/BillImportPageModel.cs`、`PageModels/RecordPageModel.cs`、`PageModels/BillDetailPageModel.cs`、`Pages/BillExportPage.xaml`、`Pages/RecordPage.xaml`、`Pages/BillDetailPage.xaml`、`Platforms/Android/SafBackupStore.cs`、`Personal_Accounting.csproj`（1.11.0 / 11100）。
+- 数据库：`TxRecord` 新增两列；旧库启动自动补列，旧账单 `Currency=''`、`OriginalAmount=0`，行为与之前一致。
+- Preferences：新增 `set_file_pwd`、`currency_rates_v1`；`set_rate` 语义由「自动获取汇率」变为「显示折算金额」。
+
+### 验证
+- Windows 构建 **0 警告 0 错误**；Android `--no-incremental` 全量重建及后续构建均 **0 警告 0 错误**。`XA0141`（华为最新 SDK 3.18.6.304 的 `libml-vadenergy.so` 仍为 4KB 对齐）与 `BG8605`/`BG8606`（`MLAsrRecognizer.a/.b` 内部混淆类的父类型无法生成 C# 包装，Java 类仍正常打包）均为既有第三方提示，已在 csproj 的 Android 目标内按编号精确忽略并注明复查条件；`dotnet test` **45/45**（新增 `EncryptionCoreTests` 8 项：加解密往返、错误密码、明文识别、篡改校验、随机盐）。
+- 未做真机实跑（加密、多币种、自定义导出均可在 Windows 桌面上手测，见下）。
+
+### 手测步骤
+1. 设置密码：更多设置 → 安全设置 → 文件加密密码 → 设置密码（≥6 位，两次一致），行尾显示「已设置」。
+2. 加密导出：账单导出分别选 Excel / CSV / ZIP 各导一次，文件名应为 `账单_*.xlsx.enc` / `.csv.enc` / `.zip.enc`；用记事本打开应为乱码（非明文）。
+3. 解密导入：账单导入选上述 `.enc` 文件，输入密码可正常解析并预览；输入错误密码应提示「密码错误」。
+4. 加密备份/恢复：执行一次本地备份，备份文件名 `sherry_backup_*.db.enc`；备份文件管理中可列出、分享、恢复（恢复时自动用已保存密码解密）。
+5. 多币种：汇率设置里改 USD 汇率（如 7.2）、添加一个自定义币种；记账页点金额旁币种按钮切到 USD，输入 10，应显示 `≈ ¥72.00`，保存；账单详情出现「原币金额 USD 10.00 ≈ ¥72.00」；导出 Excel/CSV 的「多币种」列应有 `USD 10.00`；统计/余额按人民币 72 元计入。
+6. 自定义导出：日期范围选「自定义」，设定起止日期，确认「共 N 条」随日期变化；选结束早于开始应弹「日期范围有误」；导出后核对只含该区间账单。
+
+### 已知边界
+- **Android 16 KB 页大小**：华为语音 SDK 的 `libml-vadenergy.so` 目前仅 4KB 对齐；已核实最新 3.18.6.304 仍未修复，因此只忽略 `XA0141` 提示。在启用 16KB 页的 Android 16 设备上，华为语音识别相关库可能无法加载；系统语音识别兜底不受影响。若必须支持 16KB 设备，需要等华为更新或移除华为 ASR 依赖。
+- 加密文件是应用自有容器，**不能用 Excel / 压缩软件直接打开**，需要在本应用导入或恢复时解密；清除密码后新文件不再加密（旧加密文件仍需原密码）。
+- 忘记密码无法恢复（AES + PBKDF2 无后门）；建议把密码单独记好。
+- 多币种汇率完全手填，不做联网更新；同一天不同汇率记账不会追溯重算历史账单（按记账当时汇率固化）。
+- 外币账单的账户余额/统计均按折算后的人民币计，账户本身不区分币种。
+
+### 回滚方式
+- 代码：删除 `Services/FileEncryptionService.cs`、`Services/CurrencyService.cs`，还原上述修改文件，版本号回 `1.10.0 / 11000`。
+- 数据：`TxRecord.Currency` / `OriginalAmount` 两列为增量列，旧版本会忽略，无需删列；已生成的 `.enc` 文件需用加密版本应用解密。
+
+---
+
+## [1.12.0] - 2026-12-12 — 安全设置「生物解锁」/ 系统身份应用锁（未提交）
+
+软件当前版本：[1.12.0] - 日期时间：2026-12-12
+
+### 背景 / 需求
+我的 → 更多设置 → 安全设置中的「生物解锁」此前是不可用说明行。用户要求真正实现：用户可开启验证，通过指纹、密码、图形、人脸等系统方式验证后进入软件。
+
+### 实现方案（不采集生物信息）
+- 应用本身不实现人脸/指纹识别，也不保存任何生物特征或独立锁屏密码；统一调用操作系统已录入的验证方式。
+- Android：`Xamarin.AndroidX.Biometric 1.1.0.28`，`BiometricPrompt` 使用 `BIOMETRIC_WEAK | DEVICE_CREDENTIAL`：
+  - 指纹、人脸（取决于设备与系统）、锁屏密码 / PIN / 图案；
+  - 新增 `USE_BIOMETRIC`、`USE_FINGERPRINT` 权限；
+  - `MainActivity` 本身继承 `FragmentActivity`，满足 BiometricPrompt 要求；
+  - 不设置 NegativeButtonText（与 `DEVICE_CREDENTIAL` 互斥），由系统提供取消入口。
+- Windows：`Windows.Security.Credentials.UI.UserConsentVerifierInterop.RequestVerificationForWindowAsync(hwnd, reason)`：
+  - 支持 Windows Hello 指纹、人脸、PIN；
+  - 未打包桌面应用必须通过 WinRT Interop 绑定当前窗口 HWND，不能直接调用无窗口重载。
+- 依赖版本选择：最初试 `1.1.0.30` 会把 Lifecycle LiveData Core / Fragment 等核心包抬高，与现有 KTX 包产生 7 条 NU1608；降到 `1.1.0.28` 后与现有 AndroidX 版本对齐，还原和构建均 0 警告。
+
+### 新增 / 修改
+- 新增：
+  - `Services/IAppLockService.cs`：验证状态、结果与平台抽象；
+  - `Services/AppLockGuard.cs`：前后台状态、去重、模态锁页显示；
+  - `Platforms/Android/AndroidAppLockService.cs`；
+  - `Platforms/Windows/WindowsAppLockService.cs`；
+  - `PageModels/AppLockPageModel.cs`、`Pages/AppLockPage.xaml(.cs)`。
+- 修改：
+  - `MauiProgram.cs`：注册平台验证服务、Guard、锁页；
+  - `App.xaml.cs`：窗口 Activated/Stopped/Destroying，Windows Deactivated 接入；
+  - `Pages/SettingsPage.xaml.cs` + `SettingsPageModel.cs`：异步开关、开启前可用性检查与验证、关闭前再验证、取消/失败回滚；
+  - `Platforms/Android/MainActivity.cs`：返回键分发在锁页显示时直接拦截；
+  - `Platforms/Android/AndroidManifest.xml`；
+  - `Personal_Accounting.csproj`：1.12.0 / 11200 + Biometric 包。
+
+### 生命周期与防绕过
+- 冷启动首次 `Activated` 且开关开启 → 检查可用性后弹全屏模态锁页。
+- Android `Stopped`、Windows `Deactivated` → 标记待锁；再次 `Activated` 时验证。
+- 系统验证界面本身会导致 pause/resume，使用 `_authenticating` + 2 秒激活忽略窗口，避免重复弹锁。
+- 锁页 `OnBackButtonPressed` 返回 true，Android `OnBackPressedCallback` 也优先判断 `IsLockPageVisible`，返回键/手势不能关闭。
+- 开启/关闭均需验证本人；取消或失败恢复 Switch 原状态。
+- 防锁死：`NotConfigured`（无硬件、未录入任何指纹/人脸/锁屏凭证、策略禁用）在启动时自动关闭 `BiometricUnlock` 并提示；`HwUnavailable`、`DeviceBusy` 等临时状态不自动关闭，可在锁页重试。
+
+### 验证
+- Windows 构建：0 警告 / 0 错误；`dotnet test`：45/45。
+- Android 首次编译缺少 `Android.App.Activity` using，已修复；`ContextCompat.GetMainExecutor` 可空警告已处理；最终包含全部改动的 Android 构建 **0 警告 / 0 错误**。
+- 真机生物识别 / 锁屏密码、Windows Hello 需用户在已录入系统凭证的设备上手测（开发环境无法代替用户完成生物验证）。
+
+### 手测步骤
+1. 系统设置中录入指纹/人脸，或设置锁屏密码/图案/PIN。
+2. 更多设置 → 安全设置 → 打开「生物解锁」：先弹系统验证，成功后开关保持开启；取消则回滚。
+3. 彻底结束进程后重开：先显示锁页并自动拉起系统验证，成功后进入首页。
+4. Home 键切后台再回来：重新上锁；在系统验证界面取消不应叠加第二层锁。
+5. 锁页按返回键/全面屏返回手势：无任何绕过效果。
+6. 关闭「生物解锁」：必须再次验证；关闭后冷启动/回前台不再上锁。
+7. Windows：用 Hello PIN/指纹/人脸验证；切到其他窗口或最小化后回来需重新验证。
+8. 删除全部系统锁屏凭证后重开：应提示并自动关闭应用锁，仍可进入应用。
+
+### 已知边界
+- 应用锁只在 UI 层保护进入应用，不加密 SQLite 数据库；已 root / 能直接读取应用私有目录的人仍可能复制数据库。文件导出/备份加密请使用 1.11.0 的独立「文件加密密码」。
+- Android 人脸是否可用取决于厂商 BiometricPrompt 实现；没有人脸硬件时可使用指纹、锁屏密码、PIN 或图案。
+- Windows 家庭版/未配置 Hello 的设备无法开启；这是系统能力要求，不是应用内密码。
+- 不提供“忘记应用锁密码”问题：因为没有应用内密码；若无法通过系统验证，可使用设备锁屏凭证，或在系统设置中重置/重新录入凭证。
+
+### 回滚方式
+- 删除上述 6 个新增文件，还原 `MauiProgram.cs`、`App.xaml.cs`、`SettingsPageModel.cs`、`SettingsPage.xaml.cs`、`MainActivity.cs`、`AndroidManifest.xml`，移除 Biometric 包，版本回 `1.11.0 / 11100`。
+- 偏好 `set_biometric` 保留即可；旧版本会继续把它当普通开关值，不影响数据库。
+
+---
+
+## [1.13.0] - 2026-12-12 — 周/月/年指定日期自动备份（未提交）
+
+软件当前版本：[1.13.0] - 日期时间：2026-12-12
+
+### 背景 / 需求
+用户要求「数据备份 → 本地数据备份 → 按日期自动备份」支持按周、月、年设置具体执行日：每周哪一天、每月哪一天、每年哪一天。原实现只有关闭/每天/每周/每月/每年，且只判断是否进入新的自然周/月/年，不能选择具体日期。
+
+### 实现内容
+- 保留原「每天」与关闭选项；新增：
+  - 每周备份日：周一至周日，内部编号 `1~7`（周一=1，周日=7）；
+  - 每月备份日期：`1~31`；
+  - 每年备份月份：`1~12`，每年备份日期：`1~31`。
+- 设置页按当前频率动态显示：
+  - 周：一行「每周备份日」；
+  - 月：一行「每月备份日期」；
+  - 年：两行「备份月份」「备份日期」；
+  - 关闭/每天：隐藏这些日期行。
+- 主行实时显示完整规则：`每周三`、`每月15日`、`每年6月1日`；选择使用系统 `DisplayActionSheet`，无新增依赖。
+- 日期边界：
+  - 每月选择 31 日时，2/4/6/9/11 月等短月自动在该月最后一天执行；
+  - 每年指定月份没有所选日期时，同样在该月最后一天执行；
+  - 2 月 29 日在非闰年落到 2 月 28 日，闰年仍为 2 月 29 日。
+- 调度算法由“是否进入新周期”改为“截至今天最近一个实际计划日是否晚于上次备份日期”：
+  - `last.Date < scheduledDate` 才到期；
+  - 同一计划日重复启动/切后台不会重复生成；
+  - 错过计划日后，下一次启动或切后台会补一次；
+  - 一次检查只生成一份，不按错过的周期数量批量补文件；
+  - `_scheduleGate` 将“检查 → 备份 → 写上次执行时间”整体串行化，避免启动与切后台同时触发造成并发重复。
+- 修改频率或任意日期后，将 `LastScheduleBackupAt` 设为当前时间，从下一个计划日开始，避免把今天之前的日期立即判定为错过；首次开启仍询问是否「立即备份」。
+
+### 修改文件
+- `Services/BackupSchedule.cs`：新增 `GetLatestScheduledDate`、`Summary`、`DateSummary`、`WeekdayText`，扩展 `IsDue` 参数；原无参日期重载由可选参数保持兼容。
+- `Services/AppSettings.cs`：新增 `ScheduleBackupWeekDay`、`ScheduleBackupMonthDay`、`ScheduleBackupYearMonth`、`ScheduleBackupYearDay`。
+- `Services/BackupService.cs`：定时检查传入上述四个配置。
+- `PageModels/BackupPageModel.cs`：`BackupRow` 的标题/副标题改为可观察属性，新增 `IsVisible`；增加日期行、选择方法、摘要刷新和基线重置。
+- `Pages/BackupPage.xaml`：行根 Grid 绑定 `IsVisible`。
+- `Tests/Personal_Accounting.Tests/BackupScheduleTests.cs`：新增 17 项理论/事实测试，总计 62 项。
+- `Personal_Accounting.csproj`：版本升至 **1.13.0 / 11300**。
+
+### 兼容与数据
+- 不涉及数据库结构变化，不需要数据迁移。
+- 旧用户没有新键时使用默认值：周一、每月 1 日、每年 1 月 1 日，与原自然周期起点一致。
+- 新 Preferences 键：`bk_schedule_week_day`、`bk_schedule_month_day`、`bk_schedule_year_month`、`bk_schedule_year_day`。
+- 备份文件前缀、加密 `.enc`、保留份数清理、SAF/默认目录均沿用原逻辑。
+
+### 验证
+- `dotnet test`：**62/62 通过**（首次运行 2 项失败：周摘要写成“每周周三”、周日断言带时分；分别修正文案与断言后全部通过）。
+- Windows 最终构建：包含提示文案与 `_scheduleGate` 并发保护，**0 警告 / 0 错误**。
+- Android 最终构建：包含全部本批改动，**0 警告 / 0 错误**；装机前校验 `lib/arm64-v8a/libmonosgen-2.0.so` 存在。
+- 真机：2026-12-12 11:13:09 通过 `pm install -r -d` 从 1.12.0 保留数据升级至 1.13.0；首次安装前 ADB 曾因 USB/荣耀手机助手占用离线，`adb kill-server/start-server` 后恢复。启动后 pid 32667 存活，`versionName=1.13.0`，logcat 无 FATAL / `UnsatisfiedLinkError` / `SQLiteException`。具体日期选择与真实备份文件生成仍待用户按手测步骤确认。
+- 根目录交付 APK：`周家记账_1.13.0.apk`（与已安装的 Signed APK 同一文件）。
+
+### 手测步骤
+1. 数据备份 → 本地自动备份 → 按日期自动备份 → 选「每周」：出现「每周备份日」，选择周三，主行应显示「每周三」。
+2. 改选「每月」：只出现「每月备份日期」，选择 15 日，主行显示「每月15日」。
+3. 改选「每年」：出现「备份月份」「备份日期」，选择 6 月、1 日，主行显示「每年6月1日」。
+4. 切到「每天」或「关闭」：日期行隐藏；重新切回对应周期，已选日期仍保留。
+5. 修改日期后出现“从下一个计划日开始”的提示；当天不会因为新规则立即重复备份。需要立即生成可点「执行本地备份」。
+6. 到计划日启动 App 或切后台，生成一份 `sherry_backup_schedule_*.db`；若设置了文件加密密码则为 `.db.enc`。同一天反复进出不应重复生成。
+7. 计划日之后多天未打开 App，再次启动应补一份；保留份数与清理规则仍生效。
+8. 可临时把系统日期调到月末/闰年边界抽查：每月 31 日在 2 月应于 28 日执行；每年 2 月 29 日在 2027 年应于 2 月 28 日执行。测试后请恢复自动时间，避免影响其他账单。
+
+### 已知边界
+- 仍不是 WorkManager/AlarmManager 精确后台任务；只在启动、切后台/离开应用时检查。长期不打开 App 时不会在计划日零点自动唤醒，下次启动补备。
+- 修改计划日会重置基线；如果计划日就是今天且今天尚未备份，本次不会自动补今天，需手动备份或等下一周期。
+- 月末/闰年回退是“该月最后一个自然日”，不是“最后一个工作日/节假日顺延”。
+
+### 回滚方式
+- 还原 `BackupSchedule.cs`、`AppSettings.cs`、`BackupService.cs`、`BackupPageModel.cs`、`BackupPage.xaml`、`BackupScheduleTests.cs`，版本回 `1.12.0 / 11200`。
+- 新增的 4 个 Preferences 键可保留，旧版本不会读取；无需修改或删除备份文件。
+- 若只需临时恢复旧行为，将「按日期自动备份」设为关闭或每天即可，不必回滚数据库。
+
+---
+
+## [1.14.0] - 2026-12-12 — 更多设置页打开卡顿优化（未提交）
+
+软件当前版本：[1.14.0] - 日期时间：2026-12-12
+
+### 背景 / 现象
+从「我的」进入「更多设置」时，页面出现明显停顿（转场卡顿）。该页约 45 行（12 组标题 + 30 余设置行），历史上已从一次性构建近 300 个控件改为 CollectionView 虚拟化，但仍有可避免的重复开销。
+
+### 原因定位（静态分析）
+1. **一次重建发出几十次集合通知**：`Load()` 用 `Rows.Clear()` 再逐条 `Rows.Add(...)`，约 45 次 `CollectionChanged`，CollectionView 每次都排队刷新，转场期间反复重排。
+2. **每行同时创建两套互斥控件**：行模板里同时放 `Switch` 和「值文本 + 箭头」的 `HorizontalStackLayout`，再用 `IsVisible` 二选一。开关行也创建了永远不会显示的箭头区，点击行也创建了永远不会显示的 `Switch`；且开关行的整行还挂了 `TapGestureRecognizer`，点击后又在 `ItemTappedAsync` 里直接 `return`。
+3. 残留未使用的 `System.Collections.ObjectModel` using。
+
+### 修改内容
+- `PageModels/SettingsPageModel.cs`
+  - `Rows` 由 `ObservableCollection<object>` 改为 `[ObservableProperty] IReadOnlyList<object> rows`；`Load()` 构建完 `flat` 局部列表后一次 `Rows = flat;` 赋值，只触发一次 Reset。
+  - `SettingsRowTemplateSelector` 增加 `Toggle` 模板槽，按 `item is SettingsItem { IsToggle: true }` 选择开关模板，其余走点击模板。
+  - 删除未使用的 `using System.Collections.ObjectModel;`。
+- `Pages/SettingsPage.xaml`
+  - 新增 `SettingsToggleTemplate`：只含标题/副标题 + `Switch` + 分隔线，不再创建值文本与箭头。
+  - `SettingsItemTemplate` 保留原「值文本 + 箭头 + 整行点击手势」，移除其中永远隐藏的 `Switch` 与 `IsVisible` 绑定。
+  - `SettingsRowSelector` 增加 `Toggle` 属性绑定。
+- 未改动：列表仍是 `CollectionView` 虚拟化；卡片圆角、分隔线、标题行样式、`UiVersion` 失效重建逻辑、开关保存与生物解锁验证流程均保持不变。
+
+### 验证
+- Windows 构建：**0 警告 / 0 错误**；Android 构建：**0 警告 / 0 错误**。
+- `dotnet test`：**62/62 通过**（本批未改调度逻辑）。
+- 真机（荣耀 PGT-AN00，`PerfTrace` 写 `crash.log`）实测：
+  - 优化前：点击「更多设置」→ 首帧布局 **976 / 1012 / 1028 / 1164 / 1404 ms**（多次进入波动）。
+  - 优化后：首帧布局 **712~896 ms**；`Load` 由 8~12ms 降到 **0~3ms**；首帧控件数由 **108 降到 92**。
+  - 结论：慢的主因是 Shell 转场 + Android 原生视图创建，`Load` 与集合通知已不再是瓶颈。
+
+### 实验与否决（避免后续重复尝试）
+- **`ItemSizingStrategy="MeasureFirstItem"` 无效**：曾临时给两种行统一 58 高度并开启该策略，真机首帧仍 896ms，未优于默认 `MeasureAllItems`。已回滚，避免固定行高在系统大字号下截断文字。
+- **放开 `CachedRouteFactory` 复用条件无效且有害**：页面弹出后 `Handler` 会被断开，原判断因此永不复用（日志 `handler=False` → 每次 `InitializeComponent` 60~120ms）。试改为只判断 `Parent==null && !inStack` 后，日志出现「复用缓存页面」，但界面仍停留在「我的」页——`Handler` 为空的 Page 重新推入不会重建平台视图。**已回滚**，仅在 `CanReuse` 补注释说明原因，后续不要再尝试复用无 Handler 的页面。
+
+### 手测步骤
+1. 冷启动后进「我的 → 更多设置」，页面应立即出现，滚动无长时间白块。
+2. 在该页拨动任意开关（如「备注优先显示」），返回「我的」再进入：开关状态应与刚设置的一致。
+3. 逐项确认视觉与优化前一致：每组上方标题卡片、行间分隔线、最后一行下圆角；开关行右侧只有开关，点击行右侧只有当前值与右箭头。
+4. 点开「汇率设置」「文件加密密码」「首页数据显示」等点击行，功能应正常（整行点击仍有效）。
+5. 连续快速进出该页 3~5 次；若仍觉得慢，剩余耗时在转场与原生控件创建，需从减少可见行控件或改用非 Shell 路由入手，而不是继续调列表策略。
+
+### 回滚方式
+- 还原 `SettingsPageModel.cs` 与 `SettingsPage.xaml` 两处改动，版本回 `1.13.0 / 11300`。
+- `CachedRouteFactory.cs` 只加了注释，逻辑与 1.13.0 一致，无需回滚。
+- 本批不涉及数据库、Preferences 键或备份文件，无数据迁移与清理。
+
+
 

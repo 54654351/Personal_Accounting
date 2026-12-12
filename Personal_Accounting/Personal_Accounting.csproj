@@ -19,8 +19,8 @@
 		<ApplicationId>com.sherry.accounting</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.10.0</ApplicationDisplayVersion>
-		<ApplicationVersion>11000</ApplicationVersion>
+		<ApplicationDisplayVersion>1.16.0</ApplicationDisplayVersion>
+		<ApplicationVersion>11600</ApplicationVersion>
 
 		<WindowsPackageType>None</WindowsPackageType>
 
@@ -44,6 +44,21 @@
 	</PropertyGroup>
 
 	<!-- HMS Core / ML Kit 语音识别（仅 Android） -->
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<!--
+		  XA0141 是原生 .so 的 16KB 页对齐提示，不是代码错误。
+		  唯一来源是华为 ml-computer-voice-asr-sdk 的 libml-vadenergy.so；
+		  2026-12-12 核查华为仓库最新 3.18.6.304，其 arm64-v8a 的 PT_LOAD 仍为 4096 对齐，
+		  只能等华为重新编译。忽略该编号可避免第三方 SDK 警告淹没本项目的新警告；
+		  后续升级华为 SDK 后应移除本行并重新检查 APK 中所有 .so 的对齐情况。
+
+		  BG8605 / BG8606：绑定器无法解析 MLAsrRecognizer.a / .b 两个内部混淆辅助类的父类型。
+		  这些类不需要 C# 包装，其 Java 实现仍随原 AAR 打包，运行时不受影响；
+		  应用只使用公开的 MLAsrRecognizer / IMLAsrListener。升级或调整华为依赖后应复查。
+		-->
+		<NoWarn>$(NoWarn);XA0141;BG8605;BG8606</NoWarn>
+	</PropertyGroup>
+
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<!-- AGC 配置文件：必须打包到 assets 根目录（SDK 固定读取 assets/agconnect-services.json），用于应用鉴权 -->
 		<AndroidAsset Include="Platforms\Android\agconnect-services.json" Link="agconnect-services.json" />
@@ -77,6 +92,8 @@
 		<AndroidMavenLibrary Include="com.huawei.hms:stats" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
 		<AndroidMavenLibrary Include="com.huawei.hms:ui" Version="6.11.0.302" Repository="https://developer.huawei.com/repo/" Bind="false" />
 		<PackageReference Include="GoogleGson" Version="2.13.0.1" />
+		<!-- 应用锁：AndroidX BiometricPrompt（指纹 / 人脸 / 锁屏密码、PIN、图案） -->
+		<PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.28" />
 		<!-- network-ai 6.0.11.300 已被华为仓库清理（仅存 8.x），属可选网络加速组件，忽略该依赖校验 -->
 		<AndroidIgnoredJavaDependency Include="com.huawei.hms:network-ai:6.0.11.300" />
 	</ItemGroup>

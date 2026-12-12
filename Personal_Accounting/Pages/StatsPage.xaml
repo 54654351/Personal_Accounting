@@ -327,7 +327,9 @@
                                 <Label Text="显示收支金额" FontSize="12" VerticalTextAlignment="Center"
                                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
                             </HorizontalStackLayout>
-                            <HorizontalStackLayout Spacing="6">
+                            <!-- 1% 过滤只在「全部」模式提供：一级分类数量有限，大类模式不过滤 -->
+                            <HorizontalStackLayout Spacing="6"
+                                                   IsVisible="{Binding Rollup, Converter={StaticResource InverseBoolConverter}}">
                                 <CheckBox IsChecked="{Binding FilterSmallCategories}" Color="{StaticResource Primary}" VerticalOptions="Center" />
                                 <Label Text="过滤占比小于1%的分类" FontSize="12" VerticalTextAlignment="Center"
                                        TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
@@ -346,10 +348,32 @@
                         <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding CategoryList}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:CategoryAmount">
+                                    <!-- 「全部」模式：一级分类为加粗汇总行，二级分类缩进显示 -->
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                                        <BoxView WidthRequest="8" HeightRequest="8" CornerRadius="4" Color="{Binding ColorValue}" VerticalOptions="Center" />
+                                        <Grid.Triggers>
+                                            <DataTrigger TargetType="Grid" Binding="{Binding Indent}" Value="True">
+                                                <Setter Property="Margin" Value="16,0,0,0" />
+                                            </DataTrigger>
+                                        </Grid.Triggers>
+                                        <BoxView WidthRequest="8" HeightRequest="8" CornerRadius="4" Color="{Binding ColorValue}" VerticalOptions="Center">
+                                            <BoxView.Triggers>
+                                                <DataTrigger TargetType="BoxView" Binding="{Binding Indent}" Value="True">
+                                                    <Setter Property="WidthRequest" Value="5" />
+                                                    <Setter Property="HeightRequest" Value="5" />
+                                                </DataTrigger>
+                                            </BoxView.Triggers>
+                                        </BoxView>
                                         <Label Grid.Column="1" Text="{Binding Name}" FontSize="13" VerticalTextAlignment="Center"
-                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                                               TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsHeader}" Value="True">
+                                                    <Setter Property="FontAttributes" Value="Bold" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Indent}" Value="True">
+                                                    <Setter Property="FontSize" Value="12" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
                                         <Label Grid.Column="2" Text="{Binding PercentText}" FontSize="11" VerticalTextAlignment="Center"
                                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDark}}" />
                                         <Label Grid.Column="3" Text="{Binding AmountText}" FontSize="13" FontAttributes="Bold"

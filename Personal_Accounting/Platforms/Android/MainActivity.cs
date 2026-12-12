@@ -5,6 +5,7 @@ using Android.OS;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Activity;
+using Personal_Accounting.Services;
 
 namespace Personal_Accounting
 {
@@ -26,6 +27,8 @@ namespace Personal_Accounting
 
         public override void OnBackPressed()
         {
+            if (IsAppLockVisible()) return;
+
             if (IsRootPage())
             {
                 HandleRootBack();
@@ -35,6 +38,10 @@ namespace Personal_Accounting
             base.OnBackPressed();
 #pragma warning restore CS0612
         }
+
+        private static bool IsAppLockVisible() =>
+            IPlatformApplication.Current?.Services.GetService(typeof(AppLockGuard)) as AppLockGuard
+            is { IsLockPageVisible: true };
 
         private static bool IsRootPage()
         {
@@ -118,6 +125,8 @@ namespace Personal_Accounting
 
             public override void HandleOnBackPressed()
             {
+                if (MainActivity.IsAppLockVisible()) return;
+
                 if (MainActivity.IsRootPage())
                 {
                     _activity.HandleRootBack();

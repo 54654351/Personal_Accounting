@@ -172,13 +172,30 @@
             </Border>
 
             <HorizontalStackLayout HorizontalOptions="End" Spacing="6" Margin="0,4,4,0">
-                <Label Text="¥" FontSize="18" TextColor="{Binding AmountColor}" VerticalTextAlignment="Center" />
+                <Label Text="{Binding CurrencySymbol}" FontSize="18" TextColor="{Binding AmountColor}" VerticalTextAlignment="Center" />
                 <Label
                     Text="{Binding AmountText}"
                     FontSize="34"
                     FontAttributes="Bold"
                     TextColor="{Binding AmountColor}" />
-                <Label Text="元" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalTextAlignment="End" Margin="0,0,0,8" />
+                <Label Text="{Binding CurrencyUnit}" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalTextAlignment="End" Margin="0,0,0,8" />
+            </HorizontalStackLayout>
+
+            <!-- 多币种：折算预览 + 币种切换 -->
+            <HorizontalStackLayout HorizontalOptions="End" Spacing="8" Margin="0,0,4,0">
+                <Label Text="{Binding ConvertedText}" IsVisible="{Binding HasConverted}"
+                       Style="{StaticResource MutedLabel}" FontSize="12" VerticalTextAlignment="Center" />
+                <Border Padding="10,3" StrokeThickness="0" IsVisible="{Binding ShowCurrencyPicker}"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource CardSunkenBg}, Dark={StaticResource CardSunkenBgDark}}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="10" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding PickCurrencyCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label Text="{Binding CurrencyCode}" FontSize="12" TextColor="{StaticResource Primary}"
+                           VerticalTextAlignment="Center" />
+                </Border>
             </HorizontalStackLayout>
 
             <Entry

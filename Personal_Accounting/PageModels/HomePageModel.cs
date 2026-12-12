@@ -443,7 +443,7 @@ public partial class HomePageModel : ObservableObject
     private async Task OpenLedgerManageAsync()
     {
         await CloseMenus();
-        await Shell.Current.GoToAsync("manage?mode=ledger");
+        await Shell.Current.GoToAsync("manage?mode=ledger", animate: false);
     }
 
     [RelayCommand]

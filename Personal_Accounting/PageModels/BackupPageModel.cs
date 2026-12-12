@@ -7,13 +7,17 @@ namespace Personal_Accounting.PageModels;
 
 public partial class BackupRow : ObservableObject
 {
-    public string Title { get; set; } = "";
-    public string? Subtitle { get; set; }
+    [ObservableProperty] private string title = "";
+    [ObservableProperty] private string? subtitle;
     public bool IsToggle { get; set; }
     public bool ShowChevron { get; set; }
     public string Key { get; set; } = "";
+    /// <summary>尚未开放的条目用小灰字显示，可操作条目用大黑字</summary>
+    public bool IsOperable { get; set; } = true;
     [ObservableProperty] private bool boolValue;
     [ObservableProperty] private string valueText = "";
+    /// <summary>同一页面中按当前备份频率显示/隐藏日期设置行。</summary>
+    [ObservableProperty] private bool isVisible = true;
 
     /// <summary>由页面模型注入，供列表项直接绑定点击事件。</summary>
     public ICommand? ItemTappedCommand { get; set; }
@@ -37,20 +41,48 @@ public partial class BackupPageModel : ObservableObject
     }
 
     public ObservableCollection<BackupGroup> Groups { get; } = new();
+    private BackupRow? _scheduleModeRow;
+    private BackupRow? _scheduleDayRow;
+    private BackupRow? _scheduleYearMonthRow;
+    private BackupRow? _scheduleYearDayRow;
+
+    private string ScheduleSummary => BackupSchedule.Summary(
+        _s.ScheduleBackupMode,
+        _s.ScheduleBackupWeekDay,
+        _s.ScheduleBackupMonthDay,
+        _s.ScheduleBackupYearMonth,
+        _s.ScheduleBackupYearDay);
+
+    private string ScheduleDateSummary => BackupSchedule.DateSummary(
+        _s.ScheduleBackupMode,
+        _s.ScheduleBackupWeekDay,
+        _s.ScheduleBackupMonthDay,
+        _s.ScheduleBackupYearMonth,
+        _s.ScheduleBackupYearDay);
 
     public void Load()
     {
-        Groups.Clear();
+        // 从备份文件管理等子页返回时无需重建全部行，否则 CollectionView 会整表刷新并丢失滚动位置。
+        if (Groups.Count > 0)
+        {
+            UpdateScheduleRows();
+            return;
+        }
+
+        _scheduleModeRow = null;
+        _scheduleDayRow = null;
+        _scheduleYearMonthRow = null;
+        _scheduleYearDayRow = null;
 
         Groups.Add(Make("云备份",
-            Tap("打开云备份", "尚未开放：当前仅支持本地备份与恢复", "cloud_open", "尚未开放"),
-            Tap("重新上传备份", "当云备份数据一直缺失或错误时，此操作可将本地数据重新同步至云端服务器", "cloud_upload", "执行"),
-            Tap("重下载备份", "当本地数据一直缺失或错误时，此操作可将云备份数据重新同步至本地", "cloud_download", "执行"),
-            Toggle("多设备使用", "使用多台设备同时记账，建议开启此选项", _s.MultiDevice),
-            Toggle("附件自动上传", "附件和图片会自动上传至云端备份", _s.AttachmentAutoUpload)));
+            Info("打开云备份", "尚未开放：当前仅支持本地备份与恢复", "cloud_open", "尚未开放"),
+            Info("重新上传备份", "当云备份数据一直缺失或错误时，此操作可将本地数据重新同步至云端服务器", "cloud_upload", "执行"),
+            Info("重下载备份", "当本地数据一直缺失或错误时，此操作可将云备份数据重新同步至本地", "cloud_download", "执行"),
+            Info("多设备使用", "使用多台设备同时记账，建议开启此选项", "多设备使用", ""),
+            Info("附件自动上传", "附件和图片会自动上传至云端备份", "附件自动上传", "")));
 
         Groups.Add(Make("云数据删除",
-            Tap("云数据清除", "完全清除服务器端的数据", "cloud_clear", "清除"),
+            Info("云数据清除", "完全清除服务器端的数据", "cloud_clear", "清除"),
             Tap("本地数据清除", "清除本地数据，但会保留备份文件", "local_clear", "清除"),
             Tap("恢复历史数据", "当你操作错误时，可恢复至历史某一时间点数据", "history_restore", "执行")));
 
@@ -60,23 +92,59 @@ public partial class BackupPageModel : ObservableObject
             Tap("恢复本地备份", "从备份文件恢复数据", "local_restore", "选择"),
             Tap("备份文件管理", "删除你不在本地备份的数据文件", "file_manage", "管理")));
 
+        _scheduleModeRow = Tap("按日期自动备份", "按周 / 月 / 年指定日期，启动和切后台时检查，错过后自动补备", "schedule_mode", ScheduleSummary);
+        _scheduleDayRow = Tap("备份日", null, "schedule_day", ScheduleDateSummary);
+        _scheduleYearMonthRow = Tap("备份月份", "每年在选定月份执行", "schedule_year_month", $"{_s.ScheduleBackupYearMonth}月");
+        _scheduleYearDayRow = Tap("备份日期", "指定月份没有该日时，在该月最后一天执行", "schedule_year_day", $"{_s.ScheduleBackupYearDay}日");
+
         Groups.Add(Make("本地自动备份",
             Toggle("离开应用时自动备份一次", "切到后台或返回桌面时备份，最多保留最近 10 份", _s.LocalAutoBackup),
-            Tap("按日期自动备份", "按天 / 周 / 月 / 年定期备份，启动和切后台时检查", "schedule_mode",
-                BackupSchedule.Display(_s.ScheduleBackupMode)),
+            _scheduleModeRow,
+            _scheduleDayRow,
+            _scheduleYearMonthRow,
+            _scheduleYearDayRow,
             Tap("自动备份保留份数", "超过份数后自动删除最旧的定时备份；0 表示不清理", "schedule_keep",
                 _s.ScheduleBackupKeep <= 0 ? "不自动清理" : $"{_s.ScheduleBackupKeep} 份"),
             Tap("备份文件夹", "点此选择系统文件夹；留空恢复默认目录", "backup_path", _backup.GetBackupDirectory()),
             Tap("恢复默认文件夹", null, "backup_path_reset", BackupService.GetDefaultDirectory())));
 
         Groups.Add(Make("WebDAV备份",
-            Tap("网盘备份配置", "将备份文件同步至支持WebDAV的网盘", "webdav_cfg",
+            Info("网盘备份配置", "将备份文件同步至支持WebDAV的网盘", "webdav_cfg",
                 string.IsNullOrWhiteSpace(_s.WebDavConfig) ? "未配置" : "已配置"),
-            Tap("执行网盘备份", "将数据文件保存在配置的网盘中", "webdav_backup", "执行"),
-            Tap("恢复网盘备份", "从网盘恢复你的数据文件", "webdav_restore", "执行"),
-            Tap("备份文件管理", "删除你在网盘中的数据文件", "webdav_manage", "管理"),
-            Toggle("网盘自动备份", "尚未开放：WebDAV 同步开发中", _s.WebDavAutoBackup),
+            Info("执行网盘备份", "将数据文件保存在配置的网盘中", "webdav_backup", "执行"),
+            Info("恢复网盘备份", "从网盘恢复你的数据文件", "webdav_restore", "执行"),
+            Info("备份文件管理", "删除你在网盘中的数据文件", "webdav_manage", "管理"),
+            Info("网盘自动备份", "尚未开放：WebDAV 同步开发中", "网盘自动备份", ""),
             Value("每日自动备份次数", "设置每日自动备份次数，节省流量", "daily_limit")));
+
+        UpdateScheduleRows();
+    }
+
+    /// <summary>按频率显示对应日期项，并处理最后一行的分隔线（分隔线不占高度，无需额外处理）。</summary>
+    private void UpdateScheduleRows()
+    {
+        var mode = _s.ScheduleBackupMode;
+        if (_scheduleDayRow != null)
+        {
+            _scheduleDayRow.IsVisible = mode is "weekly" or "monthly";
+            _scheduleDayRow.Title = mode == "monthly" ? "每月备份日期" : "每周备份日";
+            _scheduleDayRow.Subtitle = mode == "monthly"
+                ? "选择 1~31 日；当月没有该日时在最后一天备份"
+                : "选择每周执行备份的星期";
+            _scheduleDayRow.ValueText = ScheduleDateSummary;
+        }
+
+        if (_scheduleYearMonthRow != null)
+        {
+            _scheduleYearMonthRow.IsVisible = mode == "yearly";
+            _scheduleYearMonthRow.ValueText = $"{_s.ScheduleBackupYearMonth}月";
+        }
+
+        if (_scheduleYearDayRow != null)
+        {
+            _scheduleYearDayRow.IsVisible = mode == "yearly";
+            _scheduleYearDayRow.ValueText = $"{_s.ScheduleBackupYearDay}日";
+        }
     }
 
     private BackupGroup Make(string title, params BackupRow[] rows)
@@ -93,6 +161,9 @@ public partial class BackupPageModel : ObservableObject
         new() { Title = title, Subtitle = sub, IsToggle = true, BoolValue = val, Key = title };
     private BackupRow Tap(string title, string? sub, string key, string value = "") =>
         new() { Title = title, Subtitle = sub, IsToggle = false, ShowChevron = true, Key = key, ValueText = value, ItemTappedCommand = ItemTappedCommand };
+    /// <summary>尚未开放的条目：小灰字、无开关/箭头，点击仅提示未开放</summary>
+    private BackupRow Info(string title, string? sub, string key, string value = "") =>
+        new() { Title = title, Subtitle = sub, IsToggle = false, ShowChevron = false, Key = key, ValueText = value, ItemTappedCommand = ItemTappedCommand, IsOperable = false };
     private BackupRow Value(string title, string? sub, string key) =>
         new() { Title = title, Subtitle = sub, IsToggle = false, ShowChevron = true, Key = key, ValueText = ValueForKey(key) };
 
@@ -151,6 +222,15 @@ public partial class BackupPageModel : ObservableObject
                     break;
                 case "schedule_mode":
                     await PickScheduleModeAsync(row);
+                    break;
+                case "schedule_day":
+                    await PickScheduleDayAsync();
+                    break;
+                case "schedule_year_month":
+                    await PickScheduleYearMonthAsync();
+                    break;
+                case "schedule_year_day":
+                    await PickScheduleYearDayAsync();
                     break;
                 case "schedule_keep":
                     await PickScheduleKeepAsync(row);
@@ -229,21 +309,101 @@ public partial class BackupPageModel : ObservableObject
         if (index < 0) return;
 
         var mode = BackupSchedule.Modes[index];
+        var changed = mode != _s.ScheduleBackupMode;
         _s.ScheduleBackupMode = mode;
-        row.ValueText = BackupSchedule.Display(mode);
+        row.ValueText = ScheduleSummary;
+        UpdateScheduleRows();
 
-        if (mode != "off")
+        if (mode != "off" && changed)
         {
             var runNow = await Shell.Current.DisplayAlert("已开启定时备份",
-                "应用启动或切到后台时会检查是否到期。是否立即备份一次？", "立即备份", "暂不");
+                "应用启动或切到后台时会检查是否到期，错过计划日期后会自动补备。是否立即备份一次？", "立即备份", "暂不");
             if (runNow)
             {
                 var name = await _backup.BackupAsync();
                 _s.LastScheduleBackupAt = DateTime.Now;
                 await Toast($"备份成功：{name}");
             }
+            else
+            {
+                // 修改规则后从下一个计划日开始，避免把今天之前的日期立即判定为“已错过”。
+                ResetScheduleBaseline();
+            }
         }
     }
+
+    private async Task PickScheduleDayAsync()
+    {
+        if (_s.ScheduleBackupMode == "weekly")
+        {
+            var labels = Enumerable.Range(1, 7).Select(BackupSchedule.WeekdayText).ToArray();
+            var current = BackupSchedule.WeekdayText(_s.ScheduleBackupWeekDay);
+            var choice = await Shell.Current.DisplayActionSheet(
+                $"每周哪一天备份（当前：{current}）", "取消", null, labels);
+            var index = Array.IndexOf(labels, choice);
+            if (index < 0) return;
+
+            _s.ScheduleBackupWeekDay = index + 1;
+        }
+        else if (_s.ScheduleBackupMode == "monthly")
+        {
+            var labels = Enumerable.Range(1, 31).Select(day => $"{day}日").ToArray();
+            var current = Math.Clamp(_s.ScheduleBackupMonthDay, 1, 31);
+            var choice = await Shell.Current.DisplayActionSheet(
+                $"每月哪一天备份（当前：{current}日；无此日期的月份在月末执行）",
+                "取消", null, labels);
+            var index = Array.IndexOf(labels, choice);
+            if (index < 0) return;
+
+            _s.ScheduleBackupMonthDay = index + 1;
+        }
+        else
+        {
+            return;
+        }
+
+        ResetScheduleBaseline();
+        RefreshScheduleSummary();
+        await Toast("备份日已保存，将从下一个计划日开始执行；如需现在备份请点「执行本地备份」");
+    }
+
+    private async Task PickScheduleYearMonthAsync()
+    {
+        var labels = Enumerable.Range(1, 12).Select(month => $"{month}月").ToArray();
+        var current = Math.Clamp(_s.ScheduleBackupYearMonth, 1, 12);
+        var choice = await Shell.Current.DisplayActionSheet(
+            $"每年几月备份（当前：{current}月）", "取消", null, labels);
+        var index = Array.IndexOf(labels, choice);
+        if (index < 0) return;
+
+        _s.ScheduleBackupYearMonth = index + 1;
+        ResetScheduleBaseline();
+        RefreshScheduleSummary();
+    }
+
+    private async Task PickScheduleYearDayAsync()
+    {
+        var labels = Enumerable.Range(1, 31).Select(day => $"{day}日").ToArray();
+        var current = Math.Clamp(_s.ScheduleBackupYearDay, 1, 31);
+        var choice = await Shell.Current.DisplayActionSheet(
+            $"每年{_s.ScheduleBackupYearMonth}月哪一天备份（当前：{current}日；无此日期时在月末执行）",
+            "取消", null, labels);
+        var index = Array.IndexOf(labels, choice);
+        if (index < 0) return;
+
+        _s.ScheduleBackupYearDay = index + 1;
+        ResetScheduleBaseline();
+        RefreshScheduleSummary();
+    }
+
+    private void RefreshScheduleSummary()
+    {
+        if (_scheduleModeRow != null) _scheduleModeRow.ValueText = ScheduleSummary;
+        UpdateScheduleRows();
+    }
+
+    /// <summary>改变计划日后，以本次设置时间作为已检查基线，等待下一个计划日。</summary>
+    private void ResetScheduleBaseline() => _s.LastScheduleBackupAt = DateTime.Now;
 
     private async Task PickScheduleKeepAsync(BackupRow row)
     {

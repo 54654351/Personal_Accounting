@@ -39,6 +39,9 @@ public sealed class CachedRouteFactory<TPage> : RouteFactory where TPage : Page
 
     private static bool CanReuse(Page page, bool inStack)
     {
+        // 实测：页面弹出后 Handler 会被断开；此时若复用（不再重建页面），
+        // 重新推入后平台视图不会恢复，界面仍停留在上一页。
+        // 因此必须要求 Handler 非空，只复用“仍保有平台视图、且已从栈/父级摘除”的实例。
         if (page.Handler is null || page.Parent is not null) return false;
         return !inStack;
     }

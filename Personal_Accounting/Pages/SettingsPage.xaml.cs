@@ -35,11 +35,12 @@ public partial class SettingsPage : ContentPage
         PerfTrace.Log($"settings first layout {width:F0}x{height:F0} 控件数={this.GetVisualTreeDescendants().Count()}");
     }
 
-    private void OnToggle(object sender, ToggledEventArgs e)
+    private async void OnToggle(object sender, ToggledEventArgs e)
     {
         if (sender is Switch { BindingContext: SettingsItem item })
-            _model.SetToggle(item);
+            await _model.SetToggleAsync(item);
     }
 
-    private async void OnCloseTapped(object sender, TappedEventArgs e) => await Shell.Current.GoToAsync("..");
+    private async void OnCloseTapped(object sender, TappedEventArgs e) =>
+        await Shell.Current.GoToAsync("..", animate: false);
 }

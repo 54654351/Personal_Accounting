@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,6 +13,9 @@ public partial class SettingsItem : ObservableObject
     public bool IsToggle { get; set; }
     public bool ShowChevron { get; set; }
     public string Key { get; set; } = "";
+
+    /// <summary>不可用说明行用小灰字显示（点击仍可弹出原因说明），可操作项用大黑字</summary>
+    public bool IsOperable { get; set; } = true;
 
     /// <summary>是否是本组最后一行（用于给卡片底部圆角收口）</summary>
     public bool IsLastOfGroup { get; set; }
@@ -33,6 +35,9 @@ public partial class SettingsItem : ObservableObject
     /// </summary>
     public bool LastSavedBoolValue { get; set; }
 
+    /// <summary>验证取消后通知 Switch 恢复到 LastSavedBoolValue 对应的视觉状态。</summary>
+    public void RefreshBoolValue() => OnPropertyChanged(nameof(BoolValue));
+
     /// <summary>由页面模型注入，供列表项直接绑定点击事件。</summary>
     public ICommand? ItemTappedCommand { get; set; }
 }
@@ -49,29 +54,43 @@ public class SettingsHeader
     public string Title { get; set; } = "";
 }
 
-/// <summary>混合行模板选择：标题行 / 设置行各用一套更轻的模板</summary>
+/// <summary>混合行模板选择：标题行 / 开关行 / 点击行各用一套更轻的模板</summary>
 public class SettingsRowTemplateSelector : DataTemplateSelector
 {
     public DataTemplate? Header { get; set; }
+    public DataTemplate? Toggle { get; set; }
     public DataTemplate? Row { get; set; }
 
-    protected override DataTemplate OnSelectTemplate(object item, BindableObject container) =>
-        item is SettingsHeader ? Header! : Row!;
+    protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => item switch
+    {
+        SettingsHeader => Header!,
+        SettingsItem { IsToggle: true } => Toggle!,
+        _ => Row!,
+    };
 }
 
 public partial class SettingsPageModel : ObservableObject
 {
     private readonly AppSettings _s;
+    private readonly IAppLockService _appLock;
+    private readonly AppLockGuard _lockGuard;
     private bool _built;
+    private bool _securityPromptBusy;
     private int _builtUiVersion = int.MinValue;
 
-    public SettingsPageModel(AppSettings s) => _s = s;
+    public SettingsPageModel(AppSettings s, IAppLockService appLock, AppLockGuard lockGuard)
+    {
+        _s = s;
+        _appLock = appLock;
+        _lockGuard = lockGuard;
+    }
 
     /// <summary>
     /// 拍平成一个列表交给 CollectionView 虚拟化：只创建屏幕内那十来行，
     /// 页面出现时不再一次性构建近 300 个控件（真机上原本要卡 2 秒多）。
+    /// 整体替换而非 Clear 后逐条 Add，避免一次重建触发几十次集合通知、列表反复重排。
     /// </summary>
-    public ObservableCollection<object> Rows { get; } = new();
+    [ObservableProperty] private IReadOnlyList<object> rows = Array.Empty<object>();
 
     /// <summary>
     /// 需要系统级能力或外部服务、当前版本确实无法落地的功能。
@@ -80,8 +99,7 @@ public partial class SettingsPageModel : ObservableObject
     /// </summary>
     private static readonly Dictionary<string, string> Unavailable = new()
     {
-        ["生物解锁"] = "需要接入系统指纹 / 人脸认证与锁屏流程，当前版本未支持",
-        ["手势解锁"] = "需要新增手势锁屏页与应用启动验证，当前版本未支持",
+        ["手势解锁"] = "需要新增独立手势锁屏页与手势密码；当前可使用系统指纹、人脸、锁屏密码或图案",
         ["自动定位"] = "需要定位权限与地址解析服务，当前版本未支持",
         ["日元无利息"] = "外币账户暂不支持单独计息，当前仅按记账时的汇率折算",
         ["悬浮窗功能"] = "需要系统悬浮窗权限与常驻后台服务，当前版本未支持",
@@ -103,7 +121,7 @@ public partial class SettingsPageModel : ObservableObject
         {
             Make("安全设置",
                 Tap("文件加密密码", "导出与备份文件使用该密码加密", "file_password"),
-                Toggle("生物解锁", "支持指纹解锁，人脸解锁等安全认证", _s.BiometricUnlock),
+                Toggle("生物解锁", "启动和回到应用时验证指纹、人脸、锁屏密码或图案", _s.BiometricUnlock),
                 Toggle("手势解锁", "绘制手势图案解锁", _s.GestureUnlock)),
             Make("多币种",
                 Tap("汇率设置", "离线手动维护常用币种与汇率，不联网", "currency_rates"),
@@ -147,19 +165,18 @@ public partial class SettingsPageModel : ObservableObject
         };
 
         // 拍平：每组 = 一个标题行 + 若干设置行；行与行之间靠圆角拼出一张卡片
-        var rows = new List<object>(list.Count + 30);
+        var flat = new List<object>(list.Count + 30);
         foreach (var group in list)
         {
-            rows.Add(new SettingsHeader { Title = group.Title });
+            flat.Add(new SettingsHeader { Title = group.Title });
             for (var i = 0; i < group.Items.Count; i++)
             {
                 group.Items[i].IsLastOfGroup = i == group.Items.Count - 1;
-                rows.Add(group.Items[i]);
+                flat.Add(group.Items[i]);
             }
         }
 
-        Rows.Clear();
-        foreach (var row in rows) Rows.Add(row);
+        Rows = flat;
     }
 
     private SettingsGroup Make(string title, params SettingsItem[] items)
@@ -173,9 +190,9 @@ public partial class SettingsPageModel : ObservableObject
         return g;
     }
 
-    /// <summary>不可用项渲染成「点击看原因」的说明行，不提供能拨却没效果的开关</summary>
+    /// <summary>不可用项渲染成「点击看原因」的说明行：小灰字、无箭头，不提供能拨却没效果的开关</summary>
     private static SettingsItem InfoRow(string title, string key, string reason) =>
-        new() { Title = title, Subtitle = reason, IsToggle = false, ShowChevron = true, Key = key };
+        new() { Title = title, Subtitle = reason, IsToggle = false, ShowChevron = false, Key = key, IsOperable = false };
 
     private SettingsItem Toggle(string title, string? sub, bool val)
     {
@@ -234,10 +251,32 @@ public partial class SettingsPageModel : ObservableObject
     /// 保存开关状态。此前这里有一行 ImplementedToggleKeys 白名单，
     /// 会把 13 个开关直接 return 掉 —— 界面上能拨、实际不保存。现已移除。
     /// </summary>
-    public void SetToggle(SettingsItem item)
+    public async Task SetToggleAsync(SettingsItem item)
     {
         // 过滤 Switch 初次绑定 / 值未真正变化时的 Toggled 事件
         if (item.LastSavedBoolValue == item.BoolValue) return;
+
+        // 应用锁属于安全开关：开启前确认设备已具备系统验证方式，关闭前必须再次验证本人。
+        if (item.Key == "生物解锁")
+        {
+            if (_securityPromptBusy)
+            {
+                RevertToggle(item);
+                return;
+            }
+
+            _securityPromptBusy = true;
+            try
+            {
+                await ToggleBiometricAsync(item);
+            }
+            finally
+            {
+                _securityPromptBusy = false;
+            }
+            return;
+        }
+
         item.LastSavedBoolValue = item.BoolValue;
 
         switch (item.Key)
@@ -257,7 +296,6 @@ public partial class SettingsPageModel : ObservableObject
             case "数字键盘序列": _s.NumberKeyboardSeq = item.BoolValue; break;
 
             // 以下为保留偏好值的项（当前不驱动界面，但拨动会真实写入 Preferences）
-            case "生物解锁": _s.BiometricUnlock = item.BoolValue; break;
             case "手势解锁": _s.GestureUnlock = item.BoolValue; break;
             case "显示折算金额": _s.ShowExchangeRate = item.BoolValue; break;
             case "自动定位": _s.AutoLocate = item.BoolValue; break;
@@ -267,6 +305,54 @@ public partial class SettingsPageModel : ObservableObject
         }
         // UI 类设置变了，通知列表页重建（字号、备注优先、钱包显示等）
         AppSettings.BumpUiVersion();
+    }
+
+    /// <summary>应用锁开关：先检查系统能力，开启/关闭都必须通过一次本人验证。</summary>
+    private async Task ToggleBiometricAsync(SettingsItem item)
+    {
+        var enable = item.BoolValue;
+        var available = await _appLock.CheckAvailableAsync();
+        if (enable && !available.IsVerified)
+        {
+            RevertToggle(item);
+            await Shell.Current.DisplayAlert("无法开启应用锁", available.Message, "好");
+            return;
+        }
+
+        // 系统凭证已被删除 / 硬件已不存在时，不可能再完成验证；
+        // 用户已经通过当前这一次解锁进入设置，允许直接关闭失效的应用锁，避免卡死。
+        if (!enable && available.Status == AppAuthStatus.NotConfigured)
+        {
+            item.LastSavedBoolValue = false;
+            _s.BiometricUnlock = false;
+            AppSettings.BumpUiVersion();
+            await UiFeedback.ToastAsync("系统验证已不可用，应用锁已关闭");
+            return;
+        }
+
+        var reason = enable ? "验证身份以开启应用锁" : "验证身份以关闭应用锁";
+        var result = await _lockGuard.AuthenticateAsync(reason);
+        if (!result.IsVerified)
+        {
+            RevertToggle(item);
+            if (result.Status != AppAuthStatus.Canceled)
+                await Shell.Current.DisplayAlert("验证未通过", result.Message, "好");
+            return;
+        }
+
+        item.LastSavedBoolValue = item.BoolValue;
+        _s.BiometricUnlock = enable;
+        if (enable) _lockGuard.MarkUnlocked();
+        AppSettings.BumpUiVersion();
+        await UiFeedback.ToastAsync(enable ? "应用锁已开启，启动和回到应用时需要验证" : "应用锁已关闭");
+    }
+
+    /// <summary>验证取消 / 失败后把 Switch 恢复到已保存的状态。</summary>
+    private void RevertToggle(SettingsItem item)
+    {
+        item.BoolValue = item.LastSavedBoolValue;
+        // OneWay 绑定下手动触发一次属性变更，确保 Switch 视觉位置同步回滚。
+        item.RefreshBoolValue();
     }
 
     [RelayCommand]
