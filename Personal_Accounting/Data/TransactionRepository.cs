@@ -214,8 +214,8 @@ public class TransactionRepository
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = trans;
         cmd.CommandText = """
-            INSERT INTO TxRecord(LedgerId, Type, Amount, CategoryId, AccountId, ToAccountId, OccurredAt, Note, CreatedAt, UpdatedAt, ExcludeFromIncome, ExcludeFromBudget)
-            VALUES(@l, @t, @a, @c, @ac, @to, @d, @note, @cr, @up, @exi, @exb)
+            INSERT INTO TxRecord(LedgerId, Type, Amount, CategoryId, AccountId, ToAccountId, OccurredAt, Note, CreatedAt, UpdatedAt, ExcludeFromIncome, ExcludeFromBudget, Currency, OriginalAmount)
+            VALUES(@l, @t, @a, @c, @ac, @to, @d, @note, @cr, @up, @exi, @exb, @cur, @orig)
             """;
         Bind(cmd, tx);
         await cmd.ExecuteNonQueryAsync();
@@ -240,7 +240,7 @@ public class TransactionRepository
         cmd.CommandText = """
             UPDATE TxRecord SET Type=@t, Amount=@a, CategoryId=@c, AccountId=@ac, ToAccountId=@to,
                 OccurredAt=@d, Note=@note, UpdatedAt=@up,
-                ExcludeFromIncome=@exi, ExcludeFromBudget=@exb
+                ExcludeFromIncome=@exi, ExcludeFromBudget=@exb, Currency=@cur, OriginalAmount=@orig
             WHERE Id=@id
             """;
         Bind(cmd, tx);
@@ -401,6 +401,8 @@ public class TransactionRepository
         UpdatedAt = DbDate.ParseTime(r.GetStringOrEmpty("UpdatedAt")),
         ExcludeFromIncome = GetBool(r, "ExcludeFromIncome"),
         ExcludeFromBudget = GetBool(r, "ExcludeFromBudget"),
+        Currency = GetString(r, "Currency"),
+        OriginalAmount = GetLong(r, "OriginalAmount"),
     };
 
     /// <summary>
@@ -414,6 +416,26 @@ public class TransactionRepository
                 return !r.IsDBNull(i) && r.GetInt64(i) != 0;
         }
         return false;
+    }
+
+    private static long GetLong(SqliteDataReader r, string column)
+    {
+        for (var i = 0; i < r.FieldCount; i++)
+        {
+            if (string.Equals(r.GetName(i), column, StringComparison.OrdinalIgnoreCase))
+                return r.IsDBNull(i) ? 0 : r.GetInt64(i);
+        }
+        return 0;
+    }
+
+    private static string GetString(SqliteDataReader r, string column)
+    {
+        for (var i = 0; i < r.FieldCount; i++)
+        {
+            if (string.Equals(r.GetName(i), column, StringComparison.OrdinalIgnoreCase))
+                return r.IsDBNull(i) ? "" : r.GetString(i);
+        }
+        return "";
     }
 
     private static void Bind(SqliteCommand cmd, Transaction tx)
@@ -430,6 +452,8 @@ public class TransactionRepository
         cmd.Parameters.AddWithValue("@up", tx.UpdatedAt.ToDbTime());
         cmd.Parameters.AddWithValue("@exi", tx.ExcludeFromIncome ? 1 : 0);
         cmd.Parameters.AddWithValue("@exb", tx.ExcludeFromBudget ? 1 : 0);
+        cmd.Parameters.AddWithValue("@cur", tx.Currency ?? "");
+        cmd.Parameters.AddWithValue("@orig", tx.OriginalAmount);
     }
 
     private static async Task<Transaction?> GetRawAsync(SqliteConnection conn, SqliteTransaction trans, long id)

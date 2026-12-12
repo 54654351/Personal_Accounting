@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -81,11 +82,9 @@ public partial class SettingsPageModel : ObservableObject
     {
         ["生物解锁"] = "需要接入系统指纹 / 人脸认证与锁屏流程，当前版本未支持",
         ["手势解锁"] = "需要新增手势锁屏页与应用启动验证，当前版本未支持",
-        ["显示汇率显示"] = "需要联网汇率服务，本应用为纯本地记账、不请求网络",
         ["自动定位"] = "需要定位权限与地址解析服务，当前版本未支持",
-        ["日元无利息"] = "当前仅支持单币种记账，暂无外币账户与计息体系",
+        ["日元无利息"] = "外币账户暂不支持单独计息，当前仅按记账时的汇率折算",
         ["悬浮窗功能"] = "需要系统悬浮窗权限与常驻后台服务，当前版本未支持",
-        ["退出时手势模式"] = "依赖手势解锁与应用锁，当前版本未支持",
         ["icon"] = "动态更换应用图标需要系统级 alias 配置，当前版本未支持",
         ["desktop_shortcut"] = "创建桌面快捷方式需要系统权限，当前版本未支持",
         ["sys_shortcut"] = "系统下拉快捷磁贴需要系统级扩展能力，当前版本未支持",
@@ -103,10 +102,12 @@ public partial class SettingsPageModel : ObservableObject
         var list = new List<SettingsGroup>
         {
             Make("安全设置",
+                Tap("文件加密密码", "导出与备份文件使用该密码加密", "file_password"),
                 Toggle("生物解锁", "支持指纹解锁，人脸解锁等安全认证", _s.BiometricUnlock),
                 Toggle("手势解锁", "绘制手势图案解锁", _s.GestureUnlock)),
             Make("多币种",
-                Toggle("显示汇率显示", "自动获取汇率", _s.ShowExchangeRate),
+                Tap("汇率设置", "离线手动维护常用币种与汇率，不联网", "currency_rates"),
+                Toggle("显示折算金额", "账单详情显示外币折算成人民币的金额", _s.ShowExchangeRate),
                 Toggle("备注优先显示", "账单列表优先显示备注内容", _s.NotePriority)),
             Make("分类",
                 Toggle("分类精简", "记账时只显示一级分类", _s.CategoryCompact),
@@ -140,7 +141,7 @@ public partial class SettingsPageModel : ObservableObject
                 Toggle("悬浮窗功能", "智能记账", _s.FloatingWindow),
                 Tap("系统下拉快捷方式", "未设置", "sys_shortcut")),
             Make("退出",
-                Toggle("退出时手势模式", "需要再次认证", _s.ExitGesture),
+                Toggle("退出时提示", "点击返回键退出应用时，需要再次点击确认", _s.ExitConfirm),
                 Tap("后台保护管理", "打开系统应用设置，配置后台运行", "protect"),
                 Tap("系统权限管理", "打开系统应用设置，查看权限", "permission")),
         };
@@ -210,6 +211,8 @@ public partial class SettingsPageModel : ObservableObject
         "week_start" => _s.WeekStart == "monday" ? "周一" : "周日",
         "wallet_show" => _s.WalletShow == "none" ? "不显示" : "显示",
         "budget_tip" => _s.BudgetTipEnabled ? "已开启" : "已关闭",
+        "file_password" => _s.FilePasswordSet ? "已设置" : "未设置",
+        "currency_rates" => $"启用 {CurrencyService.Enabled.Count} 种",
         _ => "",
     };
 
@@ -256,11 +259,11 @@ public partial class SettingsPageModel : ObservableObject
             // 以下为保留偏好值的项（当前不驱动界面，但拨动会真实写入 Preferences）
             case "生物解锁": _s.BiometricUnlock = item.BoolValue; break;
             case "手势解锁": _s.GestureUnlock = item.BoolValue; break;
-            case "显示汇率显示": _s.ShowExchangeRate = item.BoolValue; break;
+            case "显示折算金额": _s.ShowExchangeRate = item.BoolValue; break;
             case "自动定位": _s.AutoLocate = item.BoolValue; break;
             case "日元无利息": _s.JpyNoInterest = item.BoolValue; break;
             case "悬浮窗功能": _s.FloatingWindow = item.BoolValue; break;
-            case "退出时手势模式": _s.ExitGesture = item.BoolValue; break;
+            case "退出时提示": _s.ExitConfirm = item.BoolValue; break;
         }
         // UI 类设置变了，通知列表页重建（字号、备注优先、钱包显示等）
         AppSettings.BumpUiVersion();
@@ -354,6 +357,12 @@ public partial class SettingsPageModel : ObservableObject
                     }
                     break;
                 }
+            case "file_password":
+                await ManageFilePasswordAsync(item);
+                break;
+            case "currency_rates":
+                await ManageCurrencyRatesAsync(item);
+                break;
             case "home_stats":
                 await Shell.Current.GoToAsync("datasettings");
                 break;
@@ -385,5 +394,158 @@ public partial class SettingsPageModel : ObservableObject
                     await UiFeedback.ToastAsync($"{item.Title}：尚未开放，敬请期待");
                 break;
         }
+    }
+
+    /// <summary>设置 / 修改 / 清除导出与备份文件的加密密码。</summary>
+    private async Task ManageFilePasswordAsync(SettingsItem item)
+    {
+        var options = _s.FilePasswordSet
+            ? new[] { "修改密码", "清除密码" }
+            : new[] { "设置密码" };
+
+        var choice = await Shell.Current.DisplayActionSheet(
+            "文件加密密码", "取消", null, options);
+        if (string.IsNullOrEmpty(choice) || choice == "取消") return;
+
+        if (choice == "清除密码")
+        {
+            var confirm = await Shell.Current.DisplayAlert("清除密码",
+                "清除后新的导出与备份文件不再加密；已加密的旧文件仍需原密码才能解密。", "清除", "取消");
+            if (!confirm) return;
+
+            await FileEncryptionService.ClearPasswordAsync();
+            _s.FilePasswordSet = false;
+            item.ValueText = "未设置";
+            AppSettings.BumpUiVersion();
+            await UiFeedback.ToastAsync("已清除文件加密密码");
+            return;
+        }
+
+        var password = await Shell.Current.DisplayPromptAsync("设置文件加密密码",
+            "输入 6-32 位密码，之后导出的账单与本地备份都会用它加密。", "确定", "取消",
+            "请输入密码", 32);
+        if (password == null) return;
+        if (password.Length < 6)
+        {
+            await Shell.Current.DisplayAlert("密码太短", "请至少输入 6 位密码。", "好");
+            return;
+        }
+
+        var confirmText = await Shell.Current.DisplayPromptAsync("确认密码",
+            "请再次输入相同的密码。", "完成", "取消", "请再次输入", 32);
+        if (confirmText == null) return;
+        if (confirmText != password)
+        {
+            await Shell.Current.DisplayAlert("密码不一致", "两次输入的密码不同，请重新设置。", "好");
+            return;
+        }
+
+        await FileEncryptionService.SetPasswordAsync(password);
+        _s.FilePasswordSet = true;
+        item.ValueText = "已设置";
+        AppSettings.BumpUiVersion();
+        await UiFeedback.ToastAsync("密码已设置，导出与备份文件将加密保存");
+    }
+
+    /// <summary>离线汇率维护：选择币种改汇率 / 启用停用，或新增自定义币种。</summary>
+    private async Task ManageCurrencyRatesAsync(SettingsItem item)
+    {
+        while (true)
+        {
+            var list = CurrencyService.All.ToList();
+            var options = list.Select(c => c.Summary)
+                .Concat(new[] { "添加自定义币种", "恢复默认汇率" })
+                .ToArray();
+
+            var choice = await Shell.Current.DisplayActionSheet("汇率设置（离线）", "取消", null, options);
+            if (string.IsNullOrEmpty(choice) || choice == "取消") break;
+
+            if (choice == "添加自定义币种")
+            {
+                await AddCurrencyAsync();
+                item.ValueText = ValueTextForKey("currency_rates");
+                continue;
+            }
+
+            if (choice == "恢复默认汇率")
+            {
+                var confirm = await Shell.Current.DisplayAlert("恢复默认汇率",
+                    "将把币种与汇率恢复为内置默认值，自定义币种会被删除。", "恢复", "取消");
+                if (!confirm) continue;
+                CurrencyService.ResetDefaults();
+                item.ValueText = ValueTextForKey("currency_rates");
+                await UiFeedback.ToastAsync("已恢复默认汇率");
+                continue;
+            }
+
+            var picked = list.FirstOrDefault(c => choice.StartsWith(c.Code + " ", StringComparison.OrdinalIgnoreCase));
+            if (picked == null) continue;
+
+            var actions = new List<string> { "修改汇率" };
+            if (!picked.IsBase)
+                actions.Add(picked.Enabled ? "停用（记账页不再显示）" : "启用（记账页可选）");
+
+            var action = await Shell.Current.DisplayActionSheet($"{picked.Code} {picked.Name}", "取消", null, actions.ToArray());
+            if (string.IsNullOrEmpty(action) || action == "取消") continue;
+
+            if (action.StartsWith("停用") || action.StartsWith("启用"))
+            {
+                CurrencyService.SetEnabled(picked.Code, action.StartsWith("启用"));
+                item.ValueText = ValueTextForKey("currency_rates");
+                await UiFeedback.ToastAsync(action.StartsWith("启用") ? $"已启用 {picked.Code}" : $"已停用 {picked.Code}");
+                continue;
+            }
+
+            var input = await Shell.Current.DisplayPromptAsync($"{picked.Code} {picked.Name}",
+                "输入 1 单位该币种可兑换的人民币金额。", "保存", "取消",
+                picked.RateText, 12, Keyboard.Numeric);
+            if (input == null) continue;
+
+            if (!decimal.TryParse(input.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var rate) || rate <= 0)
+            {
+                await Shell.Current.DisplayAlert("汇率无效", "请输入大于 0 的数字，例如 7.25。", "好");
+                continue;
+            }
+
+            CurrencyService.SaveRate(picked.Code, rate);
+            item.ValueText = ValueTextForKey("currency_rates");
+            await UiFeedback.ToastAsync($"{picked.Code} 汇率已更新为 {rate:0.####}");
+        }
+    }
+
+    private async Task AddCurrencyAsync()
+    {
+        var codeInput = await Shell.Current.DisplayPromptAsync("添加币种",
+            "输入币种代码，例如 CAD。", "下一步", "取消", "CAD", 8);
+        if (string.IsNullOrWhiteSpace(codeInput)) return;
+
+        var code = codeInput.Trim().ToUpperInvariant();
+        if (CurrencyService.All.Any(c => c.Code == code))
+        {
+            await Shell.Current.DisplayAlert("币种已存在", $"{code} 已在列表中，可直接修改汇率。", "好");
+            return;
+        }
+
+        var nameInput = await Shell.Current.DisplayPromptAsync("添加币种",
+            $"{code} 的中文名称，例如 加拿大元。", "下一步", "取消", "币种名称", 12);
+        if (string.IsNullOrWhiteSpace(nameInput)) return;
+
+        var rateInput = await Shell.Current.DisplayPromptAsync("添加币种",
+            $"输入 1 {code} 可兑换的人民币金额。", "保存", "取消", "7.25", 12, Keyboard.Numeric);
+        if (!decimal.TryParse(rateInput?.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var rate) || rate <= 0)
+        {
+            await Shell.Current.DisplayAlert("汇率无效", "请输入大于 0 的数字，例如 7.25。", "好");
+            return;
+        }
+
+        CurrencyService.AddOrUpdate(new CurrencyRate
+        {
+            Code = code,
+            Name = nameInput.Trim(),
+            Symbol = code,
+            RateToCny = rate,
+            Enabled = true,
+        });
+        await UiFeedback.ToastAsync($"已添加币种 {code}");
     }
 }

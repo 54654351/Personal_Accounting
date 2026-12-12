@@ -890,3 +890,87 @@ git stash push -u -m "WIP: 描述"
 - 代码：还原 `App.xaml.cs` / `Platforms/Windows/App.xaml.cs` / `Package.appxmanifest` / `Services/BillTransferActions.cs` / `Services/BackupService.cs` / `PageModels/ProfilePageModel.cs` / `Pages/HomePage.xaml.cs` / `Pages/QuickAddPage.xaml.cs` 与 7 个 PageModel 的 Toast 行，删除 `Services/UiFeedback.cs`，版本号回 `1.9.0 / 10900`。
 - 数据：无 schema 变更；仅 Windows 数据目录随 `PublisherDisplayName` 变化，因 Windows 支持为首次开放，无历史数据迁移问题。
 
+---
+
+## [1.9.2] - 2026-12-11 — 本地自动备份真正落地 + 备份目录可见化
+
+软件当前版本：[1.9.2] - 日期时间：2026-12-11
+
+### 背景 / 问题
+用户反馈：我的 → 数据备份 → 本地自动备份，打开开关后手机里找不到备份路径，也找不到备份文件。排查确认：
+1. **「离开应用时自动备份」只把开关写进了 `Preferences`，代码中没有任何地方读取 `LocalAutoBackup`，功能从未执行。**
+2. 默认备份目录是 `FileSystem.AppDataDirectory/backups`，即 Android 私有目录 `/data/user/0/com.sherry.accounting/files/backups`，普通文件管理器/USB 都看不到。
+3. Android 不存在可靠的“应用正常退出”事件：返回键只是退到后台，从最近任务划掉可能直接杀进程，无法保证退出回调。
+
+### 新增/修复
+1. **真正实现自动备份**：`BackupService.AutoBackupAsync()` 在 `Window.Stopped` / `Window.Destroying`（切后台、返回桌面、关闭窗口）时触发；10 分钟内只备份一次；自动备份文件名 `sherry_backup_auto_*.db`，只保留最近 10 份；失败只写 `crash.log`，不影响退到后台。
+2. **默认目录改成可见路径**：Android 用 `Application.Context.GetExternalFilesDir(null)/backups` = `/storage/emulated/0/Android/data/com.sherry.accounting/files/backups`，USB / 部分文件管理器可见；`ListBackups` 同时扫描旧私有目录，历史备份不会“消失”。
+3. **配置路径更安全**：提示中直接显示默认完整路径；留空保存 = 恢复默认；非 `/` 开头的相对路径会被拦下（用户截图里输入的 `sherry.accounting/files/backups` 就是无效的）；保存到 `/data/...` 私有目录会提示文件管理器不可见；自定义路径创建失败时自动回退默认目录，不会让备份页崩溃。
+4. **恢复前安全备份目录统一**：`AppDatabase.RestoreFromFileAsync` 增加 `safetyDirectory` 参数，由 `BackupService` 传入当前配置目录，不再固定写私有目录。
+5. 文案：开关标题改为「离开应用时自动备份一次」，副标题说明“切到后台或返回桌面时备份，最多保留最近 10 份”；WebDAV 自动备份副标题改为「尚未开放：WebDAV 同步开发中」。
+
+### 影响范围
+- 修改：`Services/BackupService.cs`、`Services/AppSettings.cs`（新增 `LastAutoBackupAt`）、`PageModels/BackupPageModel.cs`、`App.xaml.cs`、`Data/AppDatabase.cs`、`Personal_Accounting.csproj`（1.9.2 / 10902）。
+- 数据库：无 schema 变更。
+- 已有备份：老私有目录中的文件仍会列出；新备份写入新默认目录。
+
+### 验证
+- Windows 构建 0 警告 0 错误；Android Debug 构建 0 错误（1 条第三方 `XA0141`）；`dotnet test` 21/21。
+- 说明：自动备份依赖真实前后台切换，需在手机上按下方步骤手测。
+
+### 手测步骤
+1. 打开「离开应用时自动备份一次」→ 记一笔账 → 按 Home 键回桌面。
+2. 等 10 秒，用文件管理器/USB 打开 `内部存储/Android/data/com.sherry.accounting/files/backups`，应看到 `sherry_backup_auto_日期_时间.db`。
+3. 反复切前后台，10 分钟内不应生成第二份；超过 10 分钟再切一次会再生成一份，且总数不超过 10 份。
+4. 若系统文件管理器打不开 `Android/data`，用「备份文件管理 → 分享」导出即可。
+
+### 回滚方式
+- 代码：还原 `BackupService` / `AppSettings` / `BackupPageModel` / `App.xaml.cs` / `AppDatabase.cs` 的本次改动，版本号回 `1.9.1 / 10901`。
+- 数据：无 schema 变更；用户已生成的备份文件保留，可手动删除。
+
+---
+
+## [1.10.0] - 2026-12-11 — 返回键退出提示 / ZIP 账单 / 可视化选备份目录 / 按日期定时备份（未提交）
+
+软件当前版本：[1.10.0] - 日期时间：2026-12-11
+
+### 新增了什么内容？
+1. **退出时提示真正可用**（需求 1，参考附件图）：更多设置 → 退出中原「退出时手势模式」改为「退出时提示」开关（`set_exit_confirm`，默认开）。
+   - 开启：在五个主 Tab 页按返回键，第一次 Toast「再按一次返回键退出应用」，**2 秒内再按**才 `FinishAffinity()` 退出；第二次前 Toast 会先取消，不会在退出后残留。
+   - 关闭：主页按一次返回键 `MoveTaskToBack(true)` 回桌面，进程保留在后台。
+   - 子页面（记账、设置、备份等）不拦截，仍由 Shell 正常返回上一页；同时接了 `OnBackPressedDispatcher`（Android 13+ 预测式返回）与传统 `OnBackPressed` 两条路径。
+2. **账单 ZIP 格式**（需求 2）：导出格式由 Excel / CSV 两种增加为 **Excel / CSV / ZIP 压缩包**；ZIP 内放同名 `.xlsx`。导入选择器支持 `.zip`（Android MIME 增加 `application/zip` 等，Windows 扩展增加 `.zip`），`ReadZipTable` 自动找包内第一个 xlsx/xls/csv/txt 解析，普通文件逻辑不变。
+3. **备份目录改为系统选择**（需求 3）：备份页「备份文件夹」点击后直接拉起系统文件夹选择器，不再要求手工输入路径。
+   - Android：`ACTION_OPEN_DOCUMENT_TREE` + `TakePersistableUriPermission` 持久授权；新增 `Platforms/Android/SafBackupStore.cs`，用 `DocumentsContract` 完成创建/覆盖/列举/删除，用 `ContentResolver` 读流。`BackupFileInfo.Path` 可能是物理路径或 `content://` 文档 Uri，分享/恢复前统一复制到缓存。
+   - Windows/其它平台：CommunityToolkit `FolderPicker` 选择普通文件夹。
+   - 新增「恢复默认文件夹」：清除自定义路径和 SAF 树 Uri，回到 `Android/data/com.sherry.accounting/files/backups`。
+4. **按日期自动备份 + 自动清理**（需求 4）：新增「按日期自动备份」行，可选关闭 / 每天 / 每周 / 每月 / 每年；规则按自然日、周（周一为起点）、月、年判断，每个周期最多补一次；新增「自动备份保留份数」5/10/20/30/不清理，默认 10，超限自动删除最旧的 `sherry_backup_schedule_*.db`。开启时询问是否立即备份一次。
+
+### 修复 / 重构
+- 原 `BackupService` 只支持物理路径且 `ListBackups()` 同步扫目录；本版抽出 `IBackupStore`（`PhysicalBackupStore` / `SafBackupStore`），备份先做 SQLite 一致性副本到缓存再提交到目标目录，避免直接在 SAF 流上执行 SQLite。
+- 恢复流程：先把待恢复文件复制到缓存 → 在当前备份目录生成 `sherry_backup_before_restore_*` 安全备份 → 再校验并替换数据库；`AppDatabase.RestoreFromFileAsync` 增加 `createSafetyBackup` 参数，避免重复留底。
+- 备份列表改异步加载，支持当前 SAF 目录 + 旧私有目录合并；删除/分享/恢复全部支持 content Uri。
+- 从「恢复本地备份」选择文件时，若系统返回 content Uri（`FullPath` 为空），先复制到缓存再恢复。
+- `StartupWorkService` 注入 `BackupService`，启动后台任务中检查到期定时备份；`Window.Stopped/Destroying` 统一走 `RunBackgroundBackupAsync`（先定时、再离开自动备份）。
+
+### 影响范围
+- 新增：`Services/BackupSchedule.cs`、`Services/BackupFolderPicker.cs`、`Platforms/Android/SafBackupStore.cs`、`Tests/.../BackupScheduleTests.cs`、`Tests/.../BillZipTests.cs`。
+- 修改：`Platforms/Android/MainActivity.cs`、`Services/AppSettings.cs`、`Services/BackupService.cs`、`Services/BillFileService.cs`、`Services/StartupWorkService.cs`、`App.xaml.cs`、`Data/AppDatabase.cs`、`PageModels/SettingsPageModel.cs`、`PageModels/BackupPageModel.cs`、`PageModels/BackupFilesPageModel.cs`、`PageModels/BillExportPageModel.cs`、`PageModels/BillImportPageModel.cs`、`Pages/BillImportPage.xaml`、`Tests/.../Personal_Accounting.Tests.csproj`、`Personal_Accounting.csproj`（1.10.0 / 11000）。
+- 数据库：**无 schema 变更**；新增 Preferences 键 `set_exit_confirm`、`bk_schedule_mode`、`bk_schedule_keep`、`bk_schedule_last`、`bk_tree_uri`。
+- 兼容性：旧 `set_exit_gesture` 键不再使用；旧 `BackupPath` 仍作为普通目录读取；旧私有备份继续列出。
+
+### 验证
+- Windows 构建 **0 警告 0 错误**；Android Debug 构建 0 错误（仅第三方 `XA0141`）；`dotnet test` **37/37**（新增定时规则 12 项、ZIP 往返/非 ZIP 2 项）。
+- Windows 实跑：DI 构建正常，窗口标题「家庭记账」、进程响应正常。
+- 待真机验证：返回键手势、SAF 选目录/重启后授权、ZIP 选择器、真实前后台定时备份（见 DEV-MEMORY 手测清单）。
+
+### 已知边界
+- 定时备份是「启动 / 切后台时检查到期并补做」，**不是精确闹钟或后台周期任务**；应用长期不打开时不会被唤醒。若要严格后台定时，需后续接入 WorkManager/AlarmManager。
+- 卸载应用会删除 `Android/data/<包名>` 下的默认备份；用户自选的 SAF 目录通常会保留。重要数据仍建议定期分享到电脑/网盘。
+- SAF 授权依赖系统 DocumentsUI；极少数 ROM 可能不支持持久授权，重启后需要重新选择目录（会在日志中记录）。
+
+### 回滚方式
+- 代码：删除上述新增文件，还原列出的修改文件，版本号回 `1.9.2 / 10902`。
+- 数据：无 schema 变更；Preferences 新键残留不影响旧版本；已生成的 `.db` / `.zip` 文件保留，可手动删除。
+- 若只需关闭新行为：把「退出时提示」关闭即恢复一次返回桌面；「按日期自动备份」设为关闭；「恢复默认文件夹」可退出 SAF 自定义目录。
+

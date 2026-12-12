@@ -66,6 +66,8 @@ public class AppSettings
     // 安全设置
     public bool BiometricUnlock { get => G("set_biometric", false); set => S("set_biometric", value); }
     public bool GestureUnlock { get => G("set_gesture", false); set => S("set_gesture", value); }
+    /// <summary>是否已设置文件加密密码（口令本身存在 SecureStorage，这里只存状态供设置页同步展示）。</summary>
+    public bool FilePasswordSet { get => G("set_file_pwd", false); set => S("set_file_pwd", value); }
 
     // 多币种
     public bool ShowExchangeRate { get => G("set_rate", false); set => S("set_rate", value); }
@@ -104,7 +106,8 @@ public class AppSettings
     public bool NumberKeyboardSeq { get => G("set_kb_seq", false); set => S("set_kb_seq", value); }
     public string WalletShow { get => G("set_wallet_show", "desktop"); set => S("set_wallet_show", value); }
     public bool FloatingWindow { get => G("set_float", false); set => S("set_float", value); }
-    public bool ExitGesture { get => G("set_exit_gesture", false); set => S("set_exit_gesture", value); }
+    /// <summary>退出时提示：主页按一次返回键提示“再按一次退出”，两次内退出；关闭则一次返回键回到桌面。</summary>
+    public bool ExitConfirm { get => G("set_exit_confirm", true); set => S("set_exit_confirm", value); }
 
     // ==================== 数据备份 ====================
     public bool CloudBackupEnabled { get => G("bk_cloud", false); set => S("bk_cloud", value); }
@@ -112,6 +115,13 @@ public class AppSettings
     public bool AttachmentAutoUpload { get => G("bk_attach", false); set => S("bk_attach", value); }
     public bool LocalAutoBackup { get => G("bk_local_auto", false); set => S("bk_local_auto", value); }
     public DateTime LastAutoBackupAt { get => G("bk_last_auto", DateTime.MinValue); set => S("bk_last_auto", value); }
+    /// <summary>按日期定时备份频率：off / daily / weekly / monthly / yearly。</summary>
+    public string ScheduleBackupMode { get => G("bk_schedule_mode", "off"); set => S("bk_schedule_mode", value); }
+    /// <summary>定时备份保留份数（超过后自动删除最旧的定时备份）。</summary>
+    public int ScheduleBackupKeep { get => G("bk_schedule_keep", 10); set => S("bk_schedule_keep", value); }
+    public DateTime LastScheduleBackupAt { get => G("bk_schedule_last", DateTime.MinValue); set => S("bk_schedule_last", value); }
+    /// <summary>Android SAF 目录授权 Uri（content://...）；非 Android 为空。</summary>
+    public string BackupTreeUri { get => G("bk_tree_uri", ""); set => S("bk_tree_uri", value); }
     public bool WebDavAutoBackup { get => G("bk_webdav_auto", false); set => S("bk_webdav_auto", value); }
     public string BackupPath { get => G("bk_path", ""); set => S("bk_path", value); }
     public int DailyBackupLimit { get => G("bk_daily_limit", 0); set => S("bk_daily_limit", value); } // 0=无限制

@@ -50,6 +50,20 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
     /// <summary>「更多设置 → 分类精简」：关闭二级分类网格，只用一级分类记账</summary>
     [ObservableProperty] private bool showChildren = true;
 
+    /// <summary>记账币种：输入金额按该币种，保存时按离线汇率折算成人民币分。</summary>
+    [ObservableProperty] private string currencyCode = "CNY";
+    [ObservableProperty] private string currencySymbol = "¥";
+    [ObservableProperty] private string currencyUnit = "元";
+    /// <summary>启用了多于一种币种时，记账页显示币种切换按钮。</summary>
+    [ObservableProperty] private bool showCurrencyPicker;
+    /// <summary>外币折算预览（「显示折算金额」开启时显示）。</summary>
+    [ObservableProperty] private string convertedText = "";
+
+    public bool HasConverted => !string.IsNullOrEmpty(ConvertedText);
+
+    partial void OnConvertedTextChanged(string value) => OnPropertyChanged(nameof(HasConverted));
+    partial void OnAmountTextChanged(string value) => UpdateConversion();
+
     /// <summary>「更多设置 → 数字键盘序列」：1-9 由计算器式（7 在上）与顺序式（1 在上）互换</summary>
     [ObservableProperty] private string keyTop1 = "7";
     [ObservableProperty] private string keyTop2 = "8";
@@ -99,6 +113,10 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
         ShowChildren = !_settings.CategoryCompact;
         ApplyKeypad(_settings.NumberKeyboardSeq);
 
+        // 多币种：只有启用两种以上币种时才显示切换入口，默认人民币
+        ShowCurrencyPicker = CurrencyService.Enabled.Count > 1;
+        ApplyCurrency(CurrencyService.Cny);
+
         await LoadAccountsAsync();
 
         if (_editingId > 0)
@@ -109,7 +127,12 @@ public partial class RecordPageModel : ObservableObject, IQueryAttributable
                 IsEditing = true;
                 Title = "编辑账单";
                 SelectedType = tx.Type;
-                AmountText = (tx.Amount / 100m).ToString("0.##", CultureInfo.InvariantCulture);
+
+                var isForeign = !string.IsNullOrEmpty(tx.Currency) && tx.OriginalAmount > 0;
+                ApplyCurrency(isForeign ? CurrencyService.Get(tx.Currency) : CurrencyService.Cny);
+                var originalCents = isForeign ? tx.OriginalAmount : tx.Amount;
+                AmountText = (originalCents / 100m).ToString("0.##", CultureInfo.InvariantCulture);
+
                 Note = tx.Note;
                 SelectedDate = tx.OccurredAt.Date;
                 _editedTime = tx.OccurredAt.TimeOfDay;

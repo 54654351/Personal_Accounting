@@ -62,7 +62,12 @@ public partial class BackupPageModel : ObservableObject
 
         Groups.Add(Make("本地自动备份",
             Toggle("离开应用时自动备份一次", "切到后台或返回桌面时备份，最多保留最近 10 份", _s.LocalAutoBackup),
-            Tap("配置备份路径", null, "backup_path", _backup.GetBackupDirectory())));
+            Tap("按日期自动备份", "按天 / 周 / 月 / 年定期备份，启动和切后台时检查", "schedule_mode",
+                BackupSchedule.Display(_s.ScheduleBackupMode)),
+            Tap("自动备份保留份数", "超过份数后自动删除最旧的定时备份；0 表示不清理", "schedule_keep",
+                _s.ScheduleBackupKeep <= 0 ? "不自动清理" : $"{_s.ScheduleBackupKeep} 份"),
+            Tap("备份文件夹", "点此选择系统文件夹；留空恢复默认目录", "backup_path", _backup.GetBackupDirectory()),
+            Tap("恢复默认文件夹", null, "backup_path_reset", BackupService.GetDefaultDirectory())));
 
         Groups.Add(Make("WebDAV备份",
             Tap("网盘备份配置", "将备份文件同步至支持WebDAV的网盘", "webdav_cfg",
@@ -139,6 +144,17 @@ public partial class BackupPageModel : ObservableObject
                 case "backup_path":
                     await PickBackupFolderAsync(row);
                     break;
+                case "backup_path_reset":
+                    _backup.ResetBackupFolder();
+                    await Toast("已恢复默认备份文件夹");
+                    Load();
+                    break;
+                case "schedule_mode":
+                    await PickScheduleModeAsync(row);
+                    break;
+                case "schedule_keep":
+                    await PickScheduleKeepAsync(row);
+                    break;
                 case "migrate":
                     await ShareLatestBackupAsync();
                     break;
@@ -167,65 +183,98 @@ public partial class BackupPageModel : ObservableObject
         if (result == null) return;
         var ok = await Shell.Current.DisplayAlert("恢复备份", $"将用「{result.FileName}」覆盖当前数据，确定？建议先执行一次本地备份。", "恢复", "取消");
         if (!ok) return;
-        await _backup.RestoreAsync(result.FullPath);
+
+        // Android 系统选择器可能返回 content://，此时 FullPath 为空，先复制到应用缓存。
+        var locator = result.FullPath;
+        if (string.IsNullOrWhiteSpace(locator))
+        {
+            var dir = Path.Combine(FileSystem.CacheDirectory, "backup-open");
+            Directory.CreateDirectory(dir);
+            locator = Path.Combine(dir, $"picked_{Guid.NewGuid():N}.db");
+            await using var input = await result.OpenReadAsync();
+            await using var output = File.Create(locator);
+            await input.CopyToAsync(output);
+        }
+
+        await _backup.RestoreAsync(locator);
         await Shell.Current.DisplayAlert("已恢复",
             "数据已恢复完成。恢复前已自动生成一份安全备份，可在「备份文件管理」中查看；建议关闭并重新打开应用。", "好");
     }
 
     private async Task PickBackupFolderAsync(BackupRow row)
     {
-        var defaultDir = BackupService.GetDefaultDirectory();
-        var current = _backup.GetBackupDirectory();
-        var path = await Shell.Current.DisplayPromptAsync("配置备份路径",
-            $"输入备份文件夹的完整路径（以 / 开头）；留空并保存可恢复默认目录：\n{defaultDir}",
-            "保存", "取消", current, -1, Keyboard.Text, current);
-        if (path == null) return;
-
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            _s.BackupPath = "";
-            row.ValueText = BackupService.GetDefaultDirectory();
-            await Toast("已恢复默认备份路径");
-            return;
-        }
-
-        var trimmed = path.Trim();
-        if (!Path.IsPathRooted(trimmed))
-        {
-            await Shell.Current.DisplayAlert("路径无效",
-                "请填写以 / 开头的完整路径，例如：/storage/emulated/0/Android/data/com.sherry.accounting/files/backups",
-                "好");
-            return;
-        }
-
         try
         {
-            var full = Path.GetFullPath(trimmed);
-            if (!Directory.Exists(full)) Directory.CreateDirectory(full);
-            _s.BackupPath = full;
-            row.ValueText = full;
-            await Toast(full.StartsWith("/data/", StringComparison.Ordinal)
-                ? "已保存：该目录是应用私有目录，文件管理器看不到，请在「备份文件管理」里分享"
-                : "备份路径已更新");
+            var choice = await BackupFolderPicker.PickAsync();
+            if (choice == null) return;
+
+            _s.BackupTreeUri = choice.TreeUri;
+            _s.BackupPath = choice.TreeUri.Length == 0 ? choice.DisplayPath : "";
+            row.ValueText = choice.DisplayPath;
+            await Toast("备份文件夹已更新");
         }
         catch (Exception ex)
         {
-            await Shell.Current.DisplayAlert("设置失败", ex.Message, "好");
+            AppDiagnostics.Log("选择备份文件夹失败。", ex);
+            await UiFeedback.AlertAsync(Shell.Current?.CurrentPage, "选择失败",
+                $"无法使用所选文件夹：{ex.Message}\n\n仍可使用默认备份目录，或改选应用专属目录。");
         }
+    }
+
+    private async Task PickScheduleModeAsync(BackupRow row)
+    {
+        var labels = new[] { "关闭", "每天", "每周", "每月", "每年" };
+        var choice = await Shell.Current.DisplayActionSheet("按日期自动备份", "取消", null, labels);
+        var index = Array.IndexOf(labels, choice);
+        if (index < 0) return;
+
+        var mode = BackupSchedule.Modes[index];
+        _s.ScheduleBackupMode = mode;
+        row.ValueText = BackupSchedule.Display(mode);
+
+        if (mode != "off")
+        {
+            var runNow = await Shell.Current.DisplayAlert("已开启定时备份",
+                "应用启动或切到后台时会检查是否到期。是否立即备份一次？", "立即备份", "暂不");
+            if (runNow)
+            {
+                var name = await _backup.BackupAsync();
+                _s.LastScheduleBackupAt = DateTime.Now;
+                await Toast($"备份成功：{name}");
+            }
+        }
+    }
+
+    private async Task PickScheduleKeepAsync(BackupRow row)
+    {
+        var options = new[] { "5 份", "10 份", "20 份", "30 份", "不自动清理" };
+        var choice = await Shell.Current.DisplayActionSheet("定时备份保留份数", "取消", null, options);
+        if (choice == null || choice == "取消") return;
+
+        var keep = choice switch
+        {
+            "5 份" => 5,
+            "10 份" => 10,
+            "20 份" => 20,
+            "30 份" => 30,
+            _ => 0,
+        };
+        _s.ScheduleBackupKeep = keep;
+        row.ValueText = keep <= 0 ? "不自动清理" : $"{keep} 份";
+        await Toast("设置已保存，下次定时备份后按新数量清理");
     }
 
     private async Task ShareLatestBackupAsync()
     {
-        var list = _backup.ListBackups();
+        var list = await _backup.ListBackupsAsync();
         if (list.Count == 0)
         {
-            var name = await _backup.BackupAsync();
-            list = _backup.ListBackups();
+            await _backup.BackupAsync();
+            list = await _backup.ListBackupsAsync();
             if (list.Count == 0) { await Toast("没有可分享的备份"); return; }
-            _ = name;
         }
         var latest = list[0];
-        await _backup.ShareAsync(latest.Path);
+        await _backup.ShareAsync(latest.Path, latest.Name);
     }
 
     private static Task Toast(string msg) => UiFeedback.ToastAsync(msg);

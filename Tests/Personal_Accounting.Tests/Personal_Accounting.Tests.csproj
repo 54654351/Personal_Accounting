@@ -28,6 +28,7 @@
     <Compile Include="..\..\Personal_Accounting\Utilities\LunarHelper.cs" Link="Sources\LunarHelper.cs" />
     <Compile Include="..\..\Personal_Accounting\Utilities\RecurringDateRules.cs" Link="Sources\RecurringDateRules.cs" />
     <Compile Include="..\..\Personal_Accounting\Services\BillFileService.cs" Link="Sources\BillFileService.cs" />
+    <Compile Include="..\..\Personal_Accounting\Services\BackupSchedule.cs" Link="Sources\BackupSchedule.cs" />
   </ItemGroup>
 
   <!--

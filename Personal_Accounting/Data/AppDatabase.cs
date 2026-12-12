@@ -59,7 +59,7 @@ public sealed class AppDatabase
     /// 用备份文件覆盖当前数据库：先校验备份完整性和表结构，自动留一份恢复前备份，
     /// 再清理连接池并替换文件。任何校验失败都不会改动现有数据。
     /// </summary>
-    public async Task RestoreFromFileAsync(string backupPath, string? safetyDirectory = null)
+    public async Task RestoreFromFileAsync(string backupPath, string? safetyDirectory = null, bool createSafetyBackup = true)
     {
         if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
             throw new FileNotFoundException("备份文件不存在，无法恢复。", backupPath);
@@ -69,16 +69,19 @@ public sealed class AppDatabase
         await _gate.WaitAsync();
         try
         {
-            // 恢复前自动留底，文件名使用统一前缀，便于在「备份文件管理」中找到。
-            var dir = string.IsNullOrWhiteSpace(safetyDirectory)
-                ? Path.Combine(FileSystem.AppDataDirectory, "backups")
-                : safetyDirectory;
-            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-            var safetyPath = Path.Combine(dir, $"sherry_backup_before_restore_{DateTime.Now:yyyyMMdd_HHmmss}.db");
-            await using (var conn = await OpenAsync())
-                await conn.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);");
-            if (File.Exists(_dbPath)) File.Copy(_dbPath, safetyPath, overwrite: true);
-            AppDiagnostics.Log($"恢复前已自动备份：{safetyPath}");
+            if (createSafetyBackup)
+            {
+                // 恢复前自动留底，文件名使用统一前缀，便于在「备份文件管理」中找到。
+                var dir = string.IsNullOrWhiteSpace(safetyDirectory)
+                    ? Path.Combine(FileSystem.AppDataDirectory, "backups")
+                    : safetyDirectory;
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                var safetyPath = Path.Combine(dir, $"sherry_backup_before_restore_{DateTime.Now:yyyyMMdd_HHmmss}.db");
+                await using (var conn = await OpenAsync())
+                    await conn.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);");
+                if (File.Exists(_dbPath)) File.Copy(_dbPath, safetyPath, overwrite: true);
+                AppDiagnostics.Log($"恢复前已自动备份：{safetyPath}");
+            }
 
             // 必须清空连接池，否则旧连接仍指向被删除的文件。
             SqliteConnection.ClearAllPools();
@@ -198,7 +201,9 @@ public sealed class AppDatabase
                 CreatedAt TEXT NOT NULL,
                 UpdatedAt TEXT NOT NULL,
                 ExcludeFromIncome INTEGER NOT NULL DEFAULT 0,
-                ExcludeFromBudget INTEGER NOT NULL DEFAULT 0
+                ExcludeFromBudget INTEGER NOT NULL DEFAULT 0,
+                Currency TEXT NOT NULL DEFAULT '',
+                OriginalAmount INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS TxTag(
@@ -265,6 +270,9 @@ public sealed class AppDatabase
         // 1.7.5：账单级「不计入收支 / 不计入预算」标记，旧库补列后默认 0（全部计入）
         await EnsureColumnAsync(conn, "TxRecord", "ExcludeFromIncome", "INTEGER NOT NULL", "0");
         await EnsureColumnAsync(conn, "TxRecord", "ExcludeFromBudget", "INTEGER NOT NULL", "0");
+        // 1.11.0：离线多币种，记录原币种与原币金额（Amount 仍是折算后的人民币分）
+        await EnsureColumnAsync(conn, "TxRecord", "Currency", "TEXT", "''");
+        await EnsureColumnAsync(conn, "TxRecord", "OriginalAmount", "INTEGER NOT NULL", "0");
 
         // 旧库回填兜底分类标记：「其他支出 / 其他收入」（仅在尚未标记时执行一次）
         await conn.ExecuteAsync("""

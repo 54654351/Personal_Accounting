@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using NPOI.HSSF.UserModel;
 using NPOI.SS.UserModel;
@@ -19,6 +20,8 @@ public class BillExportRow
     public string Ledger { get; set; } = "";
     public string Note { get; set; } = "";
     public string Tags { get; set; } = "";
+    /// <summary>多币种：原币金额描述，如「USD 12.34」；人民币账单为空。</summary>
+    public string Currency { get; set; } = "";
 }
 
 /// <summary>从文件解析出来的一条待导入账单</summary>
@@ -83,6 +86,7 @@ public static class BillFileService
             row.CreateCell(6).SetCellValue(r.Ledger);
             row.CreateCell(9).SetCellValue(r.Note);
             row.CreateCell(10).SetCellValue(r.Tags);
+            row.CreateCell(14).SetCellValue(r.Currency);
         }
 
         sheet.SetColumnWidth(0, 18 * 256);
@@ -113,11 +117,62 @@ public static class BillFileService
             cells[6] = r.Ledger;
             cells[9] = r.Note;
             cells[10] = r.Tags;
+            cells[14] = r.Currency;
             for (var i = 0; i < cells.Length; i++) cells[i] ??= "";
             sb.AppendLine(string.Join(",", cells.Select(Escape)));
         }
 
         return new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetBytes(sb.ToString());
+    }
+
+    /// <summary>
+    /// 把账单表格打成 ZIP：压缩包内放一个同名 Excel 文件，便于归档和直接转发。
+    /// </summary>
+    public static byte[] CreateZip(IReadOnlyList<BillExportRow> rows, string entryName = "账单.xlsx")
+    {
+        var xlsx = CreateXlsx(rows);
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = zip.CreateEntry(entryName, CompressionLevel.Optimal);
+            using var entryStream = entry.Open();
+            entryStream.Write(xlsx, 0, xlsx.Length);
+        }
+        return ms.ToArray();
+    }
+
+    /// <summary>
+    /// 读取 ZIP 中第一个可识别的账单文件（.xlsx/.xls/.csv）。
+    /// 返回 null 表示不是 ZIP 或包内没有可导入的表格。
+    /// </summary>
+    public static List<string[]>? ReadZipTable(byte[] bytes)
+    {
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+            var candidates = zip.Entries
+                .Where(e => !string.IsNullOrEmpty(e.Name))
+                .OrderByDescending(e => e.FullName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(e => e.FullName.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(e => e.FullName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+                .ThenBy(e => e.FullName, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var entry in candidates)
+            {
+                var ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                if (ext is not (".xlsx" or ".xls" or ".csv" or ".txt")) continue;
+
+                using var stream = entry.Open();
+                using var ms = new MemoryStream();
+                stream.CopyTo(ms);
+                return ReadTable(new MemoryStream(ms.ToArray()), entry.Name);
+            }
+        }
+        catch (InvalidDataException)
+        {
+            // 不是 ZIP，交给普通表格解析。
+        }
+        return null;
     }
 
     private static string Escape(string value)

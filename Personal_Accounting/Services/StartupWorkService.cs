@@ -13,17 +13,19 @@ public sealed class StartupWorkService
     private readonly BudgetRepository _budgets;
     private readonly LedgerContext _ledger;
     private readonly AppSettings _settings;
+    private readonly BackupService _backup;
     private readonly object _sync = new();
     private Task? _task;
 
     public StartupWorkService(AppDatabase db, RecurringBillService bills,
-        BudgetRepository budgets, LedgerContext ledger, AppSettings settings)
+        BudgetRepository budgets, LedgerContext ledger, AppSettings settings, BackupService backup)
     {
         _db = db;
         _bills = bills;
         _budgets = budgets;
         _ledger = ledger;
         _settings = settings;
+        _backup = backup;
     }
 
     public Task RunOnceAsync()
@@ -46,6 +48,9 @@ public sealed class StartupWorkService
                 // 「更多设置 → 自动预算」：本月已设预算、下月还没设时，按本月金额顺延生成
                 if (_settings.AutoBudget)
                     await EnsureNextMonthBudgetAsync();
+
+                // 到期的按日期定时备份（失败只写日志，不影响启动）
+                await _backup.RunScheduledBackupIfDueAsync();
             });
         }
         catch (Exception ex)

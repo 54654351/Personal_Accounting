@@ -41,8 +41,8 @@ namespace Personal_Accounting
             // 「本地自动备份」：Android 没有可靠的“退出应用”回调，返回键退出也只是切后台，
             // 因此把触发点放在窗口停止/销毁（切到后台、返回桌面、关闭窗口）上，由服务内部做 10 分钟节流。
             var backup = _services.GetRequiredService<BackupService>();
-            window.Stopped += (_, _) => _ = backup.AutoBackupAsync();
-            window.Destroying += (_, _) => _ = backup.AutoBackupAsync();
+            window.Stopped += (_, _) => _ = backup.RunBackgroundBackupAsync();
+            window.Destroying += (_, _) => _ = backup.RunBackgroundBackupAsync();
 
             return window;
         }

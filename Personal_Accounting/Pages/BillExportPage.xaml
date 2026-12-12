@@ -41,6 +41,24 @@
                         </Grid>
                         <BoxView Style="{StaticResource DividerBox}" />
 
+                        <!-- 自定义日期范围：选择「自定义」后出现起止日期 -->
+                        <VerticalStackLayout Spacing="0" IsVisible="{Binding IsCustomRange}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="2,10">
+                                <Label Text="开始日期" Style="{StaticResource RowLabel}" VerticalTextAlignment="Center" />
+                                <DatePicker Grid.Column="1" Date="{Binding CustomStart}" Format="yyyy-MM-dd" FontSize="14"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            </Grid>
+                            <BoxView Style="{StaticResource DividerBox}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="2,10">
+                                <Label Text="结束日期" Style="{StaticResource RowLabel}" VerticalTextAlignment="Center" />
+                                <DatePicker Grid.Column="1" Date="{Binding CustomEnd}" Format="yyyy-MM-dd" FontSize="14"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{AppThemeBinding Light={StaticResource TextPrimary}, Dark={StaticResource TextPrimaryDark}}" />
+                            </Grid>
+                            <BoxView Style="{StaticResource DividerBox}" />
+                        </VerticalStackLayout>
+
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="2,16">
                             <Label Text="账本" Style="{StaticResource RowLabel}" />
                             <Label Grid.Column="1" Text="{Binding LedgerText}" Style="{StaticResource RowLabel}"
@@ -78,6 +96,9 @@
 
                 <Label Style="{StaticResource MutedLabel}" FontSize="12" LineHeight="1.5"
                        Text="提示：如需备份或转移数据，请使用数据备份功能，请勿通过账单导出作为备份。选择「发送到邮箱」后可通过系统分享发送给邮件应用。" />
+
+                <Label Text="{Binding EncryptionHint}" IsVisible="{Binding HasEncryption}"
+                       Style="{StaticResource MutedLabel}" FontSize="12" LineHeight="1.5" />
 
                 <Label Text="{Binding CountText}" Style="{StaticResource MutedLabel}" Margin="2,2,0,0" />
 

@@ -11,12 +11,12 @@
 | 项 | 当前值 |
 | --- | --- |
 | 项目 | Personal_Accounting（.NET MAUI 记账 App） |
-| 迭代版本 | **1.9.2**（2026-12-11） |
-| 应用显示版本 | `1.9.2` / `ApplicationVersion=10902`（`Personal_Accounting.csproj`）；应用显示名 **周家记账**（Android 读 `Platforms/Android/Resources/values*/strings.xml`，Windows 等平台用 `ApplicationTitle`） |
+| 迭代版本 | **1.10.0**（2026-12-11） |
+| 应用显示版本 | `1.10.0` / `ApplicationVersion=11000`（`Personal_Accounting.csproj`）；应用显示名 **周家记账**（Android 读 `Platforms/Android/Resources/values*/strings.xml`，Windows 等平台用 `ApplicationTitle`） |
 | 最近已提交 | 本次改动**未提交**；上一提交 `158b16d`（1.4.2 冷启动第二轮） |
-| 工作区 | 有未提交改动：1.7.0~1.7.4（资产页重构、账单详情编辑、语音优化、应用名称、ML Kit 语音链路）、1.8.0 账单详情、1.9.0 首页汇总卡四项可配置（数据设置页）、**1.9.1 Windows 桌面运行支持** |
-| 构建 | Windows 目标 **0 警告 0 错误**；Android Debug 0 错误（3 条警告均为第三方：`BG8605`/`BG8606` 华为 ASR AAR 绑定解析、`XA0141` `libml-vadenergy.so` 非 16KB 页对齐）。⚠️ **AOT 增量构建曾产出缺 `libmonosgen-2.0.so` 的坏包导致冷启动 `UnsatisfiedLinkError`**，装机前务必 `unzip -l <apk> | grep monosgen` 校验；普通 Debug 构建会覆盖同一 APK 回 JIT 版 |
-| 测试 | xUnit 21/21 通过 |
+| 工作区 | 有未提交改动：1.7.0~1.7.4（资产页重构、账单详情编辑、语音优化、应用名称、ML Kit 语音链路）、1.8.0 账单详情、1.9.0 首页汇总卡、1.9.1 Windows 支持、1.9.2 自动备份落地、**1.10.0 返回键退出提示 + ZIP 账单 + SAF 选目录 + 按日期定时备份** |
+| 构建 | Windows 目标 **0 警告 0 错误**；Android Debug 0 错误（仅第三方 `XA0141` `libml-vadenergy.so` 非 16KB 页对齐）。⚠️ **AOT 增量构建曾产出缺 `libmonosgen-2.0.so` 的坏包导致冷启动 `UnsatisfiedLinkError`**，装机前务必 `unzip -l <apk> | grep monosgen` 校验；普通 Debug 构建会覆盖同一 APK 回 JIT 版 |
+| 测试 | xUnit 37/37 通过（新增 `BackupScheduleTests` 12 项、`BillZipTests` 2 项） |
 | Windows 桌面 | 已在本机（Win10 19045，未打包 `WindowsPackageType=None`）实跑：窗口 **430×880**、首帧 **T+1.3s**、无异常日志；数据目录 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry.db` |
 | 真机 | 荣耀 PGT-AN00 已安装 **1.8.0 Debug 包**（`lastUpdateTime=2026-12-11 08:59:33`，保留数据升级）；冷启动 `COLD 2631ms`、pid 存活、无 FATAL、无 `no such column` → 旧库补列迁移成功；按约定不截图，功能待用户手测 |
 | 分支 | 本地 `master`/`main`，无 tag，无远端（本机未装 `git` 时，文档中的提交锚点仅作历史参照） |
@@ -49,6 +49,8 @@
 - 账单详情（1.8.0）：①「账单日期」整行可点，弹自定义日历弹层（大号月份 + 年份、农历/节气/常见节日、绿色实心圆选中日、翻月箭头、可收起的时:分 `WheelPicker`、取消/确定），确定后按选中日期 + 时分落库并刷新本页与首页；②「不计入收支 / 不计入预算」两个禁用假开关改为可切换并持久化——`Transaction` 实体与 `TxRecord` 表补 `ExcludeFromIncome` / `ExcludeFromBudget` 两列（含 `EnsureColumnAsync` 旧库迁移），`RecurringBillService` 生成账单时带上标记；统计口径：**不计入收支** → 从收支/结余/日历日汇总/统计/搜索汇总剔除但**仍计入预算**，**不计入预算** → 只从预算剔除（首页 `budgetExpense` 与 `expense` 分开累加）；③分类标题下按开关显示浅绿胶囊标签；④日期文案改中文 `yyyy年M月d日 HH:mm`；⑤编辑页保存不再清零原时分。详见迭代日志 [1.8.0]。
 - 首页汇总卡可配置（1.9.0）：点首页汇总卡整块进入「数据设置」页（`datasettings`），上方是与首页一致的实时预览卡，下方四行「首行第一个/第二个/第三个、次行第一个」，点行从右侧滑出全高列表，26 个指标（本月/预算/日均/资产/本年/今日/本周/总收支/待报销）任选，右上「保存」写入 `Preferences`（`home_stat_slot1~4`）后返回即生效；新增 `Services/HomeStatsService.cs` 统一指标定义、取数与格式化，首页默认四项仍只跑原来那一次月度查询；「更多设置 → 默认账户」原「首页预算显示」开关改为「首页数据显示」入口。详见迭代日志 [1.9.0]。
 - Windows 桌面支持（1.9.1）：未打包 WinUI 实跑通过（窗口 430×880，首帧 T+1.3s）。①`App.CreateWindow` 加 `#if WINDOWS` 默认窗口尺寸 430×880 / 最小 380×600，界面保持手机竖屏比例；②新增 `Services/UiFeedback.cs`：`AlertAsync` 在页面尚未挂到窗口树（Windows 上 `DisplayAlert` 抛 “no XamlRoot” 会导致进程 fail-fast）时短暂重试、始终失败只写日志；`ToastAsync` 捕获通知不可用异常；首页 / 快速记账启动加载失败、全部 Toast 调用点已接入；③新增 `BillTransferActions.ShareAsync`：系统分享不可用（未打包桌面应用常见）时自动退回「另存为」，备份分享、诊断日志、账单导出共用；④`Platforms/Windows/App.xaml.cs` 增加 WinUI 层未处理异常写 `crash.log`；⑤`Package.appxmanifest` 的 `PublisherDisplayName` 由模板占位 `User Name` 改为 `Sherry`，桌面数据目录随之变为 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data`。详见迭代日志 [1.9.1]。
+- 本地自动备份（1.9.2）：此前「离开应用时自动备份」开关**只存 Preferences、没有任何实现**，且默认目录是 `/data/user/0/...` 私有目录（文件管理器看不到）。现在：①`BackupService.AutoBackupAsync` 在 `Window.Stopped` / `Window.Destroying`（切后台、返回桌面、关窗口）触发，10 分钟节流、自动备份保留最近 10 份（`sherry_backup_auto_*`），失败只写 `crash.log`；②Android 默认目录改为应用专属外部目录 `/storage/emulated/0/Android/data/com.sherry.accounting/files/backups`（USB/部分文件管理器可见），旧私有目录的历史备份仍会出现在「备份文件管理」；③「配置备份路径」支持留空恢复默认、校验必须以 `/` 开头，并提示私有目录不可见；④恢复前安全备份改为写入当前配置目录。详见迭代日志 [1.9.2]。
+- 备份/退出/导出增强（1.10.0）：①设置「退出时手势模式」改为真实可用的「退出时提示」（`ExitConfirm`，默认开）：五个主页按返回键，2 秒内再按退出并 Toast「再按一次…」；关闭则一次 `MoveTaskToBack(true)` 回桌面；子页面仍由 Shell 正常返回。②账单导出新增 **ZIP 压缩包**（内含同名 xlsx），导入支持自动解包读取其中第一个 xlsx/xls/csv（`BillFileService.CreateZip/ReadZipTable`）。③备份目录改为**系统文件夹选择器**：Android 用 `ACTION_OPEN_DOCUMENT_TREE` + `TakePersistableUriPermission`，`SafBackupStore` 以 `DocumentsContract` 读写/列举/删除 content Uri；非 Android 用 CommunityToolkit `FolderPicker`；「恢复默认文件夹」清除 SAF 配置。④新增「按日期自动备份」：关闭/每天/每周/每月/每年（自然日历，周一为周首），启动后台任务和切后台时检查，到期生成 `sherry_backup_schedule_*.db`，保留份数可选 5/10/20/30/不清理，超限自动删最旧。注意：不是精确定时闹钟，应用长期不打开时不会在后台唤醒执行。详见迭代日志 [1.10.0]。
 
 ### 性能治理（贯穿多轮）
 - 通用手法：集合只建一次并整体赋值、`DataVersion` 缓存、重活挪到转场动画之后、控件虚拟化、`IReadOnlyList` 一次通知。
@@ -91,6 +93,9 @@
 - [ ] **1.8.0 待手测**：①点账单详情「账单日期」行弹日历，选日期 + 滚轮改时分后确定，返回首页/日历确认该笔挪到新日期、统计按新日期归属；②翻月箭头、农历/节气/节日显示、「设置时间」收起/展开、取消与点遮罩关闭；③「不计入收支」开启后首页本月支出/结余、日历日汇总、统计减少该笔金额但**剩余预算不变**，分类标题下出现绿色胶囊；④「不计入预算」开启后剩余预算增加该笔金额、本月支出不变，标签出现；⑤两个都开/都关的组合；⑥周期规则里带这两个开关生成的账单是否继承标记；⑦编辑页保存后时分不丢失。
 - [ ] **1.9.0 待手测**：①点首页汇总卡进入数据设置，改任一行后预览与保存后首页是否一致；②四行分别选不同指标（含资产类、今日/本周/本年、总收入支出、待报销）数字是否与资产页/统计页一致；③未设预算时「剩余预算 / 剩余日预算 / 预算日消费」显示「未设置」；④不保存直接返回，首页是否保持原配置；⑤「更多设置 → 首页数据显示」入口可进入同一页。
 - [ ] **1.9.1 Windows 待手测**：①双击 `Personal_Accounting/bin/Debug/net9.0-windows10.0.19041.0/win10-x64/Personal_Accounting.exe` 能正常出窗口（430×880）；②五个 Tab、记账、日历、统计、账单详情编辑可用；③导出账单「另存为」、备份分享（无系统分享时自动另存为）、诊断日志导出；④长按语音入口提示「当前平台暂不支持语音输入」；⑤关闭重开数据仍在（`%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry.db`）。
+- [ ] **1.9.2 待手测**：①「数据备份 → 本地自动备份」打开「离开应用时自动备份一次」，记一笔账后按 Home 切后台，等 10 秒再用文件管理器进 `内部存储/Android/data/com.sherry.accounting/files/backups`，应出现 `sherry_backup_auto_*.db`；②连续切前后台多次，10 分钟内不应重复生成；③「配置备份路径」留空保存后应恢复默认路径，输入相对路径应被拦下；④「备份文件管理」能看到手动 + 自动两类备份并可分享/恢复。
+- [ ] **1.10.0 待手测**：①更多设置 → 退出：默认开启时首页按返回键出现「再按一次返回键退出应用」，2 秒内再按退出；关闭后按一次直接回桌面且应用在后台；进入记账/设置等子页返回键仍正常返回上一页；②导出格式选「ZIP 压缩包」，导出后用解压软件确认内含 xlsx；再到账单导入选该 zip 能识别并进入预览；③备份页点「备份文件夹」能拉起系统目录选择器，选 `Download/备份` 后立即执行本地备份，文件出现在该目录；杀掉应用重开后备份文件管理仍能列出/分享/删除（验证持久授权）；「恢复默认文件夹」后写入默认目录；④按日期自动备份选「每天」并选择立即备份，再把系统日期往后调一天（或改 Preferences 时间）后切后台，生成 `sherry_backup_schedule_*.db`；保留份数设 5，连续生成 6 份后最旧一份被删；⑤从系统文件选择器选 `.db` 恢复、从备份列表恢复均成功，SAF 目录中的备份可恢复/分享。
+- [ ] 1.10.0 已知边界：定时备份只在**应用启动或切到后台**时检查到期，不是后台精确定时任务；若需要“长期不开 App 也按点备份”，后续需接入 WorkManager/AlarmManager。
 - [ ] 桌面验证遗留两个临时数据库可手动删除：`%LOCALAPPDATA%\User Name\com.sherry.accounting\`（旧占位目录）与 `%LOCALAPPDATA%\Sherry\com.sherry.accounting\Data\sherry_wincheck.db*`（验证用，正式版用 `sherry.db`）。
 - [ ] AOT 增量包曾缺 `libmonosgen-2.0.so` 导致冷启动 `UnsatisfiedLinkError`；出包后固定 `unzip -l <apk> | grep monosgen` 校验，必要时改走完整 `--no-incremental` 构建。
 
@@ -183,6 +188,10 @@ Pages(XAML) ─绑定→ PageModels ─调用→ Repositories ─→ AppDatabase
 23. **Windows 桌面弹窗必须走 `UiFeedback.AlertAsync`**：未打包 WinUI 应用在页面还没挂到窗口树时调 `DisplayAlert`，MAUI 会抛 `ArgumentException: This element does not have a XamlRoot`，该异常在 WinUI 里是 fail-fast，**直接终止进程**（表现为 `0xc000027b` / `Microsoft.UI.Xaml.dll` 崩溃，无托管堆栈）。启动阶段（首页 / 快速记账加载失败）尤其不能直接 `DisplayAlert`。
 24. **Windows Toast 在未打包应用里可能没有通知权限**：统一用 `UiFeedback.ToastAsync`（捕获异常降级为 `crash.log`），不要再直接 `Toast.Make(...).Show()`。
 25. **Windows 数据目录由 `Package.appxmanifest` 的 `PublisherDisplayName` 决定**：未打包应用为 `%LOCALAPPDATA%\{PublisherDisplayName}\{ApplicationId}\Data`，当前为 `Sherry\com.sherry.accounting\Data`；改动该值等于换数据目录，需要迁移方案。
+26. **Android 没有可靠的“应用正常退出”回调**：返回键只是退到后台，从最近任务划掉可能直接杀进程，`OnStop`/`Window.Stopped` 都不保证一定触发。任何“退出时做一次”的需求都要改成“切后台/停止时做 + 节流”，例如本地自动备份挂在 `Window.Stopped` / `Window.Destroying` 上。
+27. **备份默认目录不能用 `FileSystem.AppDataDirectory`**：那是 `/data/user/0/<包名>/files`，用户和文件管理器都看不到。Android 要用 `Application.Context.GetExternalFilesDir(null)`（`/storage/emulated/0/Android/data/<包名>/files`）；Android 11+ 系统文件管理器仍可能限制 `Android/data`，兜底方案是「备份文件管理 → 分享」。
+28. **Android 11+ 不要尝试用普通 `File` API 写用户任选目录**：`FolderPicker` 第三方实现即使能还原出物理路径，直接写 `Download/Documents` 也会因分区存储失败。正解是 `ACTION_OPEN_DOCUMENT_TREE` + `TakePersistableUriPermission`，所有读写走 `ContentResolver` / `DocumentsContract`，列表项保存 `content://` Uri 作为定位符；恢复/分享前先复制到 `FileSystem.CacheDirectory`。
+29. **MAUI Shell 主页返回键判断**：`Shell.Current.Navigation.NavigationStack.Count <= 1` 且无 Modal 才是主页；子页面应把返回键交回 `OnBackPressedDispatcher`（临时 `Enabled=false` 后再 `OnBackPressed()`），否则会吞掉所有子页返回。`OnBackPressedCallback` 的命名空间是 `AndroidX.Activity`（不是 `.OnBackPressed`）。
 
 ---
 

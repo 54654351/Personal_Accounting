@@ -8,9 +8,9 @@ namespace Personal_Accounting.PageModels;
 
 public partial class BillExportPageModel : ObservableObject
 {
-    private static readonly string[] DateRanges = { "所有时间", "本月", "上月", "今年" };
+    private static readonly string[] DateRanges = { "所有时间", "本月", "上月", "今年", "自定义" };
     private static readonly string[] Methods = { "保存到本地", "发送到邮箱" };
-    private static readonly string[] Formats = { "Excel 文件", "CSV 文件" };
+    private static readonly string[] Formats = { "Excel 文件", "CSV 文件", "ZIP 压缩包" };
 
     private readonly TransactionRepository _transactions;
     private readonly CategoryRepository _categories;
@@ -42,14 +42,35 @@ public partial class BillExportPageModel : ObservableObject
     [ObservableProperty] private string countText = "共 0 条账单数据";
     [ObservableProperty] private bool isBusy;
 
+    /// <summary>是否选择了「自定义」日期范围：选中后页面上出现起止日期选择器。</summary>
+    [ObservableProperty] private bool isCustomRange;
+    [ObservableProperty] private DateTime customStart = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    [ObservableProperty] private DateTime customEnd = DateTime.Today;
+
+    /// <summary>已设置文件加密密码时，导出文件会追加 .enc 并在页面上给出提示。</summary>
+    [ObservableProperty] private bool hasEncryption;
+    [ObservableProperty] private string encryptionHint = "";
+
     public async Task LoadAsync()
     {
         await _ledger.EnsureValidAsync();
+        HasEncryption = await FileEncryptionService.HasPasswordAsync();
+        EncryptionHint = HasEncryption
+            ? "已开启文件加密：导出的文件会以 .enc 结尾，需要在本应用「账单导入」或「数据备份」中输入密码解密。"
+            : "";
         await RefreshCountAsync();
     }
 
-    partial void OnDateRangeTextChanged(string value) => _ = RefreshCountAsync();
+    partial void OnDateRangeTextChanged(string value)
+    {
+        IsCustomRange = value == "自定义";
+        _ = RefreshCountAsync();
+    }
+
     partial void OnLedgerTextChanged(string value) => _ = RefreshCountAsync();
+
+    partial void OnCustomStartChanged(DateTime value) => _ = RefreshCountAsync();
+    partial void OnCustomEndChanged(DateTime value) => _ = RefreshCountAsync();
 
     [RelayCommand]
     private async Task PickDateRangeAsync()
@@ -88,6 +109,12 @@ public partial class BillExportPageModel : ObservableObject
     {
         if (IsBusy) return;
 
+        if (IsCustomRange && CustomEnd.Date < CustomStart.Date)
+        {
+            await Shell.Current.DisplayAlert("日期范围有误", "结束日期不能早于开始日期，请重新选择。", "好");
+            return;
+        }
+
         try
         {
             IsBusy = true;
@@ -99,10 +126,32 @@ public partial class BillExportPageModel : ObservableObject
                 return;
             }
 
-            var isExcel = FormatText.StartsWith("Excel");
             var stamp = DateTime.Now.ToString("yyyyMMdd_HHmm");
-            var fileName = $"账单_{stamp}{(isExcel ? ".xlsx" : ".csv")}";
-            var bytes = isExcel ? BillFileService.CreateXlsx(rows) : BillFileService.CreateCsv(rows);
+            byte[] bytes;
+            string fileName;
+            if (FormatText.StartsWith("ZIP"))
+            {
+                fileName = $"账单_{stamp}.zip";
+                bytes = BillFileService.CreateZip(rows, $"账单_{stamp}.xlsx");
+            }
+            else if (FormatText.StartsWith("Excel"))
+            {
+                fileName = $"账单_{stamp}.xlsx";
+                bytes = BillFileService.CreateXlsx(rows);
+            }
+            else
+            {
+                fileName = $"账单_{stamp}.csv";
+                bytes = BillFileService.CreateCsv(rows);
+            }
+
+            // 用户设置过文件加密密码时，三种格式统一用口令加密后再保存 / 分享。
+            var password = await FileEncryptionService.GetPasswordAsync();
+            if (!string.IsNullOrEmpty(password))
+            {
+                bytes = FileEncryptionService.Encrypt(bytes, password);
+                fileName = FileEncryptionService.WithSuffix(fileName);
+            }
 
             if (MethodText == "发送到邮箱")
                 await BillTransferActions.ShareFileAsync(fileName, bytes);
@@ -153,8 +202,18 @@ public partial class BillExportPageModel : ObservableObject
             "本月" => (new DateTime(now.Year, now.Month, 1), new DateTime(now.Year, now.Month, 1).AddMonths(1)),
             "上月" => (new DateTime(now.Year, now.Month, 1).AddMonths(-1), new DateTime(now.Year, now.Month, 1)),
             "今年" => (new DateTime(now.Year, 1, 1), new DateTime(now.Year + 1, 1, 1)),
+            "自定义" => CustomRange(),
             _ => (new DateTime(2000, 1, 1), now.Date.AddDays(1)),
         };
+    }
+
+    /// <summary>自定义区间：起止日期都包含当天；用户把先后顺序选反时自动交换。</summary>
+    private (DateTime Start, DateTime EndExclusive) CustomRange()
+    {
+        var start = CustomStart.Date;
+        var end = CustomEnd.Date;
+        if (end < start) (start, end) = (end, start);
+        return (start, end.AddDays(1));
     }
 
     private async Task<List<BillExportRow>> BuildRowsAsync()
@@ -205,6 +264,9 @@ public partial class BillExportPageModel : ObservableObject
                         : accounts.GetValueOrDefault(tx.AccountId) ?? "",
                     Ledger = ledgerNames.GetValueOrDefault(tx.LedgerId) ?? ledger.Name,
                     Note = tx.Note,
+                    Currency = string.IsNullOrEmpty(tx.Currency) || tx.OriginalAmount <= 0
+                        ? ""
+                        : CurrencyService.FormatOriginal(tx.Currency, tx.OriginalAmount),
                     Tags = string.Join(",", tx.TagIds
                         .Select(id => tags.GetValueOrDefault(id))
                         .Where(n => !string.IsNullOrEmpty(n))),

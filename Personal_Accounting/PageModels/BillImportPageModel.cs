@@ -15,9 +15,9 @@ public partial class BillImportPageModel : ObservableObject
             "text/csv", "text/comma-separated-values",
             "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/octet-stream", "*/*",
+            "application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*",
         },
-        [DevicePlatform.WinUI] = new[] { ".csv", ".txt", ".xls", ".xlsx" },
+        [DevicePlatform.WinUI] = new[] { ".csv", ".txt", ".xls", ".xlsx", ".zip", ".enc" },
         [DevicePlatform.iOS] = new[] { "public.data", "public.comma-separated-values-text" },
     });
 
@@ -64,7 +64,39 @@ public partial class BillImportPageModel : ObservableObject
             StatusText = "正在导入…";
 
             await using var stream = await file.OpenReadAsync();
-            var table = BillFileService.ReadTable(stream, file.FileName);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            // 加密导出文件：先用已保存的密码尝试解密，失败时再让用户手动输入。
+            if (FileEncryptionService.IsEncrypted(bytes))
+            {
+                var password = await FileEncryptionService.GetPasswordAsync();
+                var plain = FileEncryptionService.TryDecrypt(bytes, password);
+                if (plain == null)
+                {
+                    var input = await Shell.Current.DisplayPromptAsync("文件已加密",
+                        "该文件使用密码加密，请输入文件加密密码。", "解密", "取消", "请输入密码", 32);
+                    if (string.IsNullOrEmpty(input))
+                    {
+                        StatusText = "已取消导入：未输入解密密码。";
+                        return;
+                    }
+
+                    plain = FileEncryptionService.TryDecrypt(bytes, input);
+                    if (plain == null)
+                    {
+                        StatusText = "密码错误，无法解密该文件。";
+                        return;
+                    }
+                }
+
+                bytes = plain;
+            }
+
+            // ZIP 里通常是导出的 Excel/CSV；优先解包读取，普通文件继续走表格解析。
+            var table = BillFileService.ReadZipTable(bytes)
+                        ?? BillFileService.ReadTable(new MemoryStream(bytes), FileEncryptionService.WithoutSuffix(file.FileName));
             var bills = BillFileService.ToBills(table);
 
             if (bills.Count == 0)

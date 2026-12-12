@@ -118,6 +118,10 @@ public class Transaction
     public bool ExcludeFromIncome { get; set; }
     /// <summary>不计入预算：账单仍在列表与收支统计显示，但不占用当月预算。</summary>
     public bool ExcludeFromBudget { get; set; }
+    /// <summary>原币种代码（空表示人民币）；Amount 始终是折算后的人民币分。</summary>
+    public string Currency { get; set; } = "";
+    /// <summary>原币金额（分），仅当 Currency 非空时有效。</summary>
+    public long OriginalAmount { get; set; }
 }
 
 public class Budget
